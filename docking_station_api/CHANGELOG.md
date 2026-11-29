@@ -2,6 +2,14 @@ Each version is tagged `docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and tagged `admission_vocabulary-vX.Y.Z`.
 
+## 0.12.1
+
+- `RelayedEvent.at`'s doc no longer says a relay must never use its own
+  clock. 0.12.0 said it must, and that was wrong: nothing in the docking
+  station orders or deduplicates by `at`, and a redelivery that becomes a
+  new entry is decided once by its `EventKey`. `at` is whatever time its
+  relay records, its own clock or one the source gave. Documentation only.
+
 ## 0.12.0
 
 Breaking for imports only; the wire doesn't change.
