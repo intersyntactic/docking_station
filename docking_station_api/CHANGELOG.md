@@ -2,6 +2,19 @@ Each version is tagged `docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and tagged `admission_vocabulary-vX.Y.Z`.
 
+## 0.12.0
+
+Breaking for imports only; the wire doesn't change.
+
+- `AddressInExternalSystem` now comes from is_conversation_vocabulary
+  (^0.2.1), which declares it once for every package. This package no
+  longer declares or re-exports it: import it from
+  `package:is_conversation_vocabulary/is_conversation_vocabulary.dart`.
+  It parses exactly the addresses it did before.
+- `RelayedEvent.at` is documented as when the event happened, as its source
+  reports it. It is hashed with the rest of the entry, so a relay that
+  stamped its own clock would turn every redelivery into a new entry.
+
 ## 0.11.0
 
 Breaking. Every entry already in a logbook still reads, but a 0.10 reader

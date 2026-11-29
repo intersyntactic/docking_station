@@ -19,6 +19,7 @@ import 'package:checked_json/checked_json.dart'
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
+        AddressInExternalSystem,
         ConversationKind,
         ReplyEndpoint,
         SourceMessageId,
@@ -89,7 +90,9 @@ final class RelayedEvent {
   /// the event by.
   final ObjectId entry;
 
-  /// When the relay took it in.
+  /// When the event happened, as its source reports it. Never the relay's
+  /// clock: [at] is part of the entry hashed, so a relay's clock would make
+  /// every redelivery of the same event a new entry.
   final DateTime at;
 
   /// Where it came from, as its entry's kind says.
@@ -424,37 +427,6 @@ final class PersonAskedToCloseTrajectory extends AddressedEvent {
 
   /// The trajectory [message] was sent in, as the reply carries it.
   final TrajectoryId trajectory;
-}
-
-/// An address in an external system: a Teams chat, channel or channel thread, a
-/// Slack channel. The docking station keeps each one under a trajectory,
-/// and one that others sit inside, such as a channel, as a mission.
-///
-/// Written like an [ActorId], a source, a colon and the rest, such as
-/// `teams:19:abc@thread.v2`, so two modules never name two addresses
-/// alike.
-final class AddressInExternalSystem {
-  const AddressInExternalSystem._(this.value);
-
-  /// The id, as text.
-  final String value;
-
-  /// [s] as an address; null unless it is a source, a colon, and the
-  /// rest, with the rest printable ASCII and no spaces.
-  static AddressInExternalSystem? parse(String s) =>
-      _id.hasMatch(s) ? AddressInExternalSystem._(s) : null;
-
-  static final _id = RegExp(r'^[a-z][a-z0-9-]*:[\x21-\x7e]+$');
-
-  @override
-  bool operator ==(Object other) =>
-      other is AddressInExternalSystem && other.value == value;
-
-  @override
-  int get hashCode => value.hashCode;
-
-  @override
-  String toString() => value;
 }
 
 /// One event's key within its address, in the module's own terms. Not

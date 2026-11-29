@@ -12,6 +12,7 @@ import 'package:is_annotation_shapes/is_annotation_shapes.dart'
     show VerdictOnShownMessage;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
+        AddressInExternalSystem,
         ConversationKind,
         SourceMessageId,
         UserSaid,

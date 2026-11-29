@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
+        AddressInExternalSystem,
         ReplyEndpoint,
         SourceMessageId,
         decodeReplyEndpoint,
