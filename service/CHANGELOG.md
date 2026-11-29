@@ -1,6 +1,16 @@
 Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
 deploy names the tag.
 
+## 0.12.1
+
+Re-locked only, with no code change, so the api 0.11 window's builds agree
+on every shared package: teams_module v0.0.20 (commit f55aa72, pinned by
+sha), checked_json 0.4.2 and is_web_request_vocabulary 0.1.1, the versions
+is_airlock-v0.8.0 locks. checked_json 0.4.0 could overflow the stack on
+deeply nested JSON; this service reads only logbook entries and its own
+files, so it was not exposed. Deploys in the same window and order as
+0.12.0.
+
 ## 0.12.0
 
 The 0.11 set: is_docking_station_api ^0.11.0, is_flight_rules ^0.12.0,
