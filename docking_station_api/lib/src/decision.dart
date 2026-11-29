@@ -27,7 +27,7 @@ library;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show ReplyEndpoint, SourceMessageId;
+    show AddressInExternalSystem, ReplyEndpoint, SourceMessageId;
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind, ObjectId;
 import 'package:is_shapes/is_shapes.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;

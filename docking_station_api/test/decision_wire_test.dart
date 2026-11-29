@@ -9,6 +9,7 @@ import 'package:is_annotation_shapes/is_annotation_shapes.dart'
     show ProposedCorrectionVerdict;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
+        AddressInExternalSystem,
         ConversationKind,
         Deleted,
         Edited,
