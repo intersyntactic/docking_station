@@ -114,11 +114,8 @@ final class _Logbook {
   /// A rules version, as the operator's command writes one. Its body is
   /// never read by the docking station, so any object stands in for a
   /// table.
-  Entry writeRules() => add(
-    DockingStationEntryKind.rulesVersion.name,
-    null,
-    utf8.encode('{}'),
-  );
+  Entry writeRules() =>
+      add(DockingStationEntryKind.rulesVersion.name, null, utf8.encode('{}'));
 
   /// [decision], sent by another docking station, naming the tip.
   void decideElsewhere(AdmissionDecision decision) {
@@ -271,15 +268,19 @@ final class _EverySaid implements TurnRule {
   bool startsTurn(MessageSaid said, WhereSaidGoes where) => true;
 }
 
-Future<void> _run(_Logbook logbook, _Translator translator) =>
-    runDockingStation(
-      subscribe: logbook.subscribe,
-      send: logbook.send,
-      startKind: Kind.parse(_startKind)!,
-      translators: [translator],
-      missions: const _TakesIn(),
-      turns: const _EverySaid(),
-    );
+Future<void> _run(
+  _Logbook logbook,
+  _Translator translator, {
+  List<String>? notes,
+}) => runDockingStation(
+  subscribe: logbook.subscribe,
+  send: logbook.send,
+  startKind: Kind.parse(_startKind)!,
+  translators: [translator],
+  missions: const _TakesIn(),
+  turns: const _EverySaid(),
+  note: (notes ?? <String>[]).add,
+);
 
 /// Runs the docking station on [logbook] until it has done all it can, then
 /// ends the logbook and waits for it to finish.
@@ -348,16 +349,23 @@ void main() {
   test('decides nothing until a rules version is in, then decides each '
       'waiting event', () async {
     final logbook = _Logbook(rulesWritten: false);
-    final running = _run(logbook, _Translator());
+    final notes = <String>[];
+    final running = _run(logbook, _Translator(), notes: notes);
     final a = logbook.recordEvent({'said': 'hello', 'key': 'a'});
     await pumpEventQueue();
     expect(logbook.sent, isEmpty);
+    // Said once, however many events wait.
+    expect(notes, [
+      'caught up, but no rules-version entry is in the logbook: '
+          'deciding nothing until one is written',
+    ]);
 
-    logbook.writeRules();
+    final rules = logbook.writeRules();
     await pumpEventQueue();
     await logbook.close();
     await running;
     expect(logbook.decisions.map((d) => d.event), [a.id]);
+    expect(notes.last, 'rules version ${rules.id.hex} read');
   });
 
   test('takes the decisions in the logbook, and decides only what is left, '
