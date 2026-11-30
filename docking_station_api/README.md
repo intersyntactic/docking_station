@@ -67,7 +67,8 @@ entry for what a follower of trajectories acts on, as one case of
 
 | Case | The entry |
 |---|---|
-| `TrajectoryStarts` | admits an event and starts a trajectory with it: its mission, rules and reply endpoint |
+| `RulesVersionRead` | is a version of the rules table, named by the entry's hash |
+| `TrajectoryStarts` | admits an event and starts a trajectory with it: its mission, address, makeup and reply endpoint |
 | `EventGoesOnTrajectory` | admits an event onto a trajectory already started |
 | `EventJoinsMission` | admits an event into a mission and starts no trajectory: a join |
 | `EventNotAdmittedRead` | admits nothing |
@@ -79,7 +80,9 @@ entry for what a follower of trajectories acts on, as one case of
 The airlock and the loop launcher read with it. It never decodes the
 translated event, which is what strangers sent, and a test walks its import
 graph to hold that. A reader that enforces rules stops on
-`UnreadableForTrajectoryFollowers`.
+`UnreadableForTrajectoryFollowers`. The operator writes rules version 1
+before the docking station admits anything, so a start met before any rules
+version is one to stop on too.
 
 ## Versions
 

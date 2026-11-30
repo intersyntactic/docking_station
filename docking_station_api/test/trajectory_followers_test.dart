@@ -15,10 +15,11 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         RepliesThroughDriverToAddress,
         RepliesWithPinnedBodyFields,
         encodeReplyEndpoint;
+
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_docking_station_api/trajectory_followers.dart';
 import 'package:is_shapes/is_shapes.dart'
-    show DecidedBy, MissionId, TrajectoryId;
+    show DecidedBy, EntryId, MissionId, TrajectoryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin, WebPath;
 import 'package:test/test.dart';
@@ -29,7 +30,7 @@ import 'decision_wire_test.dart'
         everyDecisionMission,
         everyDecisionTrajectory,
         event,
-        rules,
+        makeup,
         said;
 
 final _b = 'b' * 64, _c = 'c' * 64;
@@ -44,14 +45,27 @@ Uint8List _entry(AdmissionDecision decision, {String previous = '-'}) {
 Uint8List _raw(String kind, Map<String, Object?> json) =>
     Uint8List.fromList(utf8.encode('$kind\n-\n${jsonEncode(json)}'));
 
-DecisionReadForTrajectoryFollowers<JsonObject> _read(Uint8List entry) =>
-    readForTrajectoryFollowers(entry, rules: JsonObject.parse);
+DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
+  Uint8List entry,
+) => readForTrajectoryFollowers(
+  entry,
+  trajectoryMakeup: (json) => json,
+  rulesTable: (json) => json,
+);
 
 void main() {
-  test('names the four kinds DecisionEntryKind does', () {
+  test('names the four decision kinds DecisionEntryKind does, and its rules '
+      'version', () {
     expect(
       {for (final k in DecisionKindForTrajectoryFollowers.values) k.wire},
-      {for (final k in DecisionEntryKind.all) k.name},
+      {
+        for (final k in DecisionEntryKind.all) k.name,
+        DecisionEntryKind.rulesVersion.name,
+      },
+    );
+    expect(
+      DecisionEntryKind.all,
+      isNot(contains(DecisionEntryKind.rulesVersion)),
     );
   });
 
@@ -72,19 +86,22 @@ void main() {
           ):
             switch (placement) {
               case OnTrajectory(:final trajectory):
-                final on = narrow as EventGoesOnTrajectory<JsonObject>;
+                final on =
+                    narrow as EventGoesOnTrajectory<JsonObject, JsonObject>;
                 expect(on.trajectory, trajectory, reason: reason);
                 expect(on.event, admitted);
                 expect(on.by, decidedBy);
               case IntoMission(mission: final into):
-                final joins = narrow as EventJoinsMission<JsonObject>;
+                final joins =
+                    narrow as EventJoinsMission<JsonObject, JsonObject>;
                 expect(joins.mission, switch (into) {
                   InMission(:final mission) => mission,
                   StartsMission() => MissionId.of(entry),
                 }, reason: reason);
                 expect(joins.event, admitted);
               case StartsTrajectory(mission: final into):
-                final starts = narrow as TrajectoryStarts<JsonObject>;
+                final starts =
+                    narrow as TrajectoryStarts<JsonObject, JsonObject>;
                 expect(starts.event, admitted);
                 expect(starts.by, decidedBy);
                 expect(starts.trajectory, TrajectoryId.of(entry));
@@ -93,16 +110,18 @@ void main() {
                   StartsMission() => MissionId.of(entry),
                 });
                 expect(
-                  starts.rules.asUncheckedMap(),
-                  full.rules!.asUncheckedMap(),
+                  starts.trajectoryMakeup.asUncheckedMap(),
+                  full.trajectoryMakeup!.asUncheckedMap(),
                 );
+                expect(starts.address, full.addressInExternalSystem);
+                expect(starts.containingAddress, full.containingAddress);
                 expect(starts.replyEndpoint, full.replyEndpoint);
                 expect(starts.replyEndpoint, isNotNull);
             }
           case EventNotAdmittedToMission():
             expect(
               narrow,
-              isA<EventNotAdmittedRead<JsonObject>>(),
+              isA<EventNotAdmittedRead<JsonObject, JsonObject>>(),
               reason: reason,
             );
           case MissionEnded(:final mission):
@@ -120,12 +139,12 @@ void main() {
         _read(_entry(decision)).runtimeType,
     };
     expect(seen, {
-      TrajectoryStarts<JsonObject>,
-      EventGoesOnTrajectory<JsonObject>,
-      EventJoinsMission<JsonObject>,
-      EventNotAdmittedRead<JsonObject>,
-      MissionEndedRead<JsonObject>,
-      TrajectoryClosedRead<JsonObject>,
+      TrajectoryStarts<JsonObject, JsonObject>,
+      EventGoesOnTrajectory<JsonObject, JsonObject>,
+      EventJoinsMission<JsonObject, JsonObject>,
+      EventNotAdmittedRead<JsonObject, JsonObject>,
+      MissionEndedRead<JsonObject, JsonObject>,
+      TrajectoryClosedRead<JsonObject, JsonObject>,
     });
     expect(everyDecisionMission, MissionId.parse(_b));
     expect(everyDecisionTrajectory, TrajectoryId.parse(_c));
@@ -180,7 +199,7 @@ void main() {
           forTheAgent: said.forTheAgent,
         ),
         placement: const StartsTrajectory(StartsMission()),
-        rules: rules,
+        trajectoryMakeup: makeup,
         startsTurn: true,
       );
 
@@ -290,7 +309,7 @@ void main() {
       by: DecidedBy.rules,
       translatedEvent: said,
       placement: const StartsTrajectory(StartsMission()),
-      rules: rules,
+      trajectoryMakeup: makeup,
       startsTurn: true,
     );
     final a = _read(_entry(decision)) as TrajectoryStarts;
@@ -299,32 +318,55 @@ void main() {
   });
 
   test('a kind the docking station never writes is not a decision', () {
-    for (final kind in ['teams-event', 'rules-version', 'x']) {
-      expect(_read(_raw(kind, {})), isA<NotADecision<JsonObject>>());
+    for (final kind in ['teams-event', 'rules-table', 'x']) {
+      expect(
+        _read(_raw(kind, {})),
+        isA<NotADecision<JsonObject, JsonObject>>(),
+      );
     }
   });
 
   test('anything else is unreadable', () {
+    final saidAt = <String, Object?>{
+      'case': 'message-said',
+      'addressInExternalSystem': 'teams:19:x/1',
+      'node': 'never decoded',
+    };
     final good = {
       'event': 'a' * 64,
       'by': 'rules',
-      'translatedEvent': {'case': 'message-said', 'node': 'never decoded'},
+      'translatedEvent': saidAt,
       'startsTrajectory': true,
       'startsMission': true,
-      'rules': {'tools': 'all'},
+      'trajectoryMakeup': {'tools': 'all'},
       'startsTurn': true,
     };
     expect(
       _read(_raw('event-admitted-to-mission', good)),
-      isA<TrajectoryStarts<JsonObject>>(),
+      isA<TrajectoryStarts<JsonObject, JsonObject>>()
+          .having((s) => s.address.value, 'address', 'teams:19:x/1')
+          .having((s) => s.containingAddress, 'containingAddress', isNull),
+    );
+    expect(
+      _read(
+        _raw('event-admitted-to-mission', {
+          ...good,
+          'translatedEvent': {...saidAt, 'containingAddress': 'teams:19:x'},
+        }),
+      ),
+      isA<TrajectoryStarts<JsonObject, JsonObject>>().having(
+        (s) => s.containingAddress?.value,
+        'containingAddress',
+        'teams:19:x',
+      ),
     );
     final under = {...good, 'trajectory': _c}
       ..remove('startsTrajectory')
       ..remove('startsMission')
-      ..remove('rules');
+      ..remove('trajectoryMakeup');
     expect(
       _read(_raw('event-admitted-to-mission', under)),
-      isA<EventGoesOnTrajectory<JsonObject>>(),
+      isA<EventGoesOnTrajectory<JsonObject, JsonObject>>(),
     );
     final ended = {'event': 'a' * 64, 'by': 'rules', 'mission': _b};
     final closed = {
@@ -343,11 +385,11 @@ void main() {
     };
     expect(
       _read(_raw('trajectory-closed', closed)),
-      isA<TrajectoryClosedRead<JsonObject>>(),
+      isA<TrajectoryClosedRead<JsonObject, JsonObject>>(),
     );
     expect(
       _read(_raw('trajectory-closed', closedByOperator)),
-      isA<TrajectoryClosedRead<JsonObject>>(),
+      isA<TrajectoryClosedRead<JsonObject, JsonObject>>(),
     );
 
     final bad = <Uint8List>[
@@ -363,11 +405,29 @@ void main() {
         ...good,
         'translatedEvent': <String, Object?>{},
       }),
-      _raw('event-admitted-to-mission', {...good}..remove('rules')),
-      _raw('event-admitted-to-mission', {...good, 'rules': 'all'}),
+      _raw('event-admitted-to-mission', {...good}..remove('trajectoryMakeup')),
+      _raw('event-admitted-to-mission', {...good, 'trajectoryMakeup': 'all'}),
       _raw('event-admitted-to-mission', {
         ...under,
+        'trajectoryMakeup': {'tools': 'all'},
+      }),
+      // The field's name before 0.15.0.
+      _raw('event-admitted-to-mission', {
+        ...{...good}..remove('trajectoryMakeup'),
         'rules': {'tools': 'all'},
+      }),
+      // A start must say where it was said.
+      _raw('event-admitted-to-mission', {
+        ...good,
+        'translatedEvent': {...saidAt}..remove('addressInExternalSystem'),
+      }),
+      _raw('event-admitted-to-mission', {
+        ...good,
+        'translatedEvent': {...saidAt, 'addressInExternalSystem': 'no colon'},
+      }),
+      _raw('event-admitted-to-mission', {
+        ...good,
+        'translatedEvent': {...saidAt, 'containingAddress': null},
       }),
       _raw('event-admitted-to-mission', {...good}..remove('startsTurn')),
       _raw('event-admitted-to-mission', {...good, 'startsTurn': 'yes'}),
@@ -401,9 +461,84 @@ void main() {
     for (final entry in bad) {
       expect(
         _read(entry),
-        isA<UnreadableForTrajectoryFollowers<JsonObject>>(),
+        isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>(),
         reason: utf8.decode(entry, allowMalformed: true),
       );
     }
+  });
+
+  group('a rules version', () {
+    final table = {
+      'format': 'v1',
+      'startingModel': {'signIn': 'claude-team', 'model': 'claude-opus-5-5'},
+      'people': <String, Object?>{},
+      'rules': <Object?>[],
+    };
+
+    test('reads as its table, named by the hash of the whole entry', () {
+      final entry = _raw('rules-version', table);
+      final read = _read(entry) as RulesVersionRead<JsonObject, JsonObject>;
+      expect(read.version, EntryId.of(entry));
+      expect(read.table.asUncheckedMap(), table);
+      // The header is in the hash, so the same table written again is a
+      // version of its own.
+      final again = Uint8List.fromList(
+        utf8.encode('rules-version\n$_b\n${jsonEncode(table)}'),
+      );
+      expect((_read(again) as RulesVersionRead).version, isNot(read.version));
+    });
+
+    test('is never read as a decision: it has no `by`, `event` or format', () {
+      expect(
+        _read(_raw('rules-version', {...table, 'decisionFormat': 7})),
+        isA<RulesVersionRead<JsonObject, JsonObject>>(),
+        reason: 'the table parser, not the decision format, judges the body',
+      );
+    });
+
+    test('is unreadable when the table parser refuses it, with its reason', () {
+      final read = readForTrajectoryFollowers<JsonObject, JsonObject>(
+        _raw('rules-version', table),
+        trajectoryMakeup: (json) => json,
+        rulesTable: (json) => throw const FormatException('no `who`'),
+      );
+      expect(
+        read,
+        isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
+          (u) => u.why,
+          'why',
+          contains('no `who`'),
+        ),
+      );
+      expect(
+        _read(Uint8List.fromList(utf8.encode('rules-version\n-\n[1]'))),
+        isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>(),
+      );
+    });
+  });
+
+  test('a start whose makeup the parser refuses is unreadable, with its '
+      'reason', () {
+    final decision = EventAdmittedToMission(
+      event,
+      by: DecidedBy.rules,
+      translatedEvent: said,
+      placement: const StartsTrajectory(StartsMission()),
+      trajectoryMakeup: makeup,
+      startsTurn: true,
+    );
+    final read = readForTrajectoryFollowers<JsonObject, JsonObject>(
+      _entry(decision),
+      trajectoryMakeup: (json) => throw const FormatException('givenTools'),
+      rulesTable: (json) => json,
+    );
+    expect(
+      read,
+      isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
+        (u) => u.why,
+        'why',
+        contains('givenTools'),
+      ),
+    );
   });
 }

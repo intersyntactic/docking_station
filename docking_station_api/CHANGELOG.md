@@ -2,6 +2,39 @@ Each version is tagged `docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and tagged `admission_vocabulary-vX.Y.Z`.
 
+## 0.15.0
+
+Breaking, for the rules-table batch (live rules, in a fresh logbook): a
+trajectory's start carries its makeup, and what may leave the machine is
+the newest rules version's.
+
+- An admission that starts something holds `trajectoryMakeup` where it
+  held `rules`: flight_rules' `TrajectoryMakeup`, passed through unread as
+  before. `EventAdmittedToMission.rules` is `trajectoryMakeup`. Decision
+  format 1 now means this field, so a logbook with the old one isn't read
+  by this version, nor this one's by the old.
+- A `rules-version` entry, `DecisionEntryKind.rulesVersion`, is a version
+  of the rules table: its body is the table as `RulesTable.toJson` writes
+  it, and the version is the entry's own hash, as an `EntryId` so
+  flight_rules' `RulesVersion` takes it as it is. An operator command
+  writes it as a user of its own, never the service, version 1 before any
+  admission. It is not a decision, so `DecisionEntryKind.all` leaves it
+  out.
+- `readForTrajectoryFollowers<M, T>` takes `trajectoryMakeup:` and
+  `rulesTable:`, each a parser that throws a `FormatException` for JSON
+  that isn't one, as `TrajectoryMakeup.fromJson` and `RulesTable.fromJson`
+  do, so either can be passed as it is. The reason a parser gives is the
+  `UnreadableForTrajectoryFollowers` reason. Every case takes the two type
+  parameters.
+- A new case, `RulesVersionRead(version, table)`.
+- `TrajectoryStarts` has `trajectoryMakeup` for `rules`, and the start's
+  `address` and `containingAddress`, read from the translated event's two
+  plain address strings without decoding the rest. `missionAddress` of the
+  two is what a rules row's `where` is matched against. A start whose
+  translated event has no valid address is unreadable.
+- The reader's library states the guarantee followers rely on: in logbook
+  order, every trajectory's start comes after some rules version.
+
 ## 0.14.0
 
 Breaking: on is_conversation_vocabulary ^0.3.0, whose types this package's

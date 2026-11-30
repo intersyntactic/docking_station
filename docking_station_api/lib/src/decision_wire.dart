@@ -43,7 +43,9 @@ import 'translated_event_wire.dart';
         case IntoMission(:final mission):
           _mission(json, mission);
       }
-      if (decision.rules case final rules?) json['rules'] = rules;
+      if (decision.trajectoryMakeup case final makeup?) {
+        json['trajectoryMakeup'] = makeup;
+      }
       if (decision.replyEndpoint case final endpoint?) {
         json['replyEndpoint'] = encodeReplyEndpoint(endpoint);
       }
@@ -280,11 +282,11 @@ EventAdmittedToMission? _admitted(
       placement = IntoMission(mission);
     }
   }
-  JsonObject? rules;
-  if (json.has('rules')) {
-    rules = JsonObject.parse(json.raw('rules'));
-    if (rules == null) return null;
-    fields.add('rules');
+  JsonObject? trajectoryMakeup;
+  if (json.has('trajectoryMakeup')) {
+    trajectoryMakeup = JsonObject.parse(json.raw('trajectoryMakeup'));
+    if (trajectoryMakeup == null) return null;
+    fields.add('trajectoryMakeup');
   }
   ReplyEndpoint? replyEndpoint;
   if (json.has('replyEndpoint')) {
@@ -308,7 +310,9 @@ EventAdmittedToMission? _admitted(
     fields.add('startsTurn');
   }
   if (json.keys.length != fields.length) return null;
-  if ((rules != null) != EventAdmittedToMission.starts(placement)) return null;
+  if ((trajectoryMakeup != null) != EventAdmittedToMission.starts(placement)) {
+    return null;
+  }
   if ((startsTurn != null) != (translatedEvent is MessageSaid)) return null;
   if (placement is StartsTrajectory && startsTurn == false) return null;
   final decision = EventAdmittedToMission(
@@ -316,7 +320,7 @@ EventAdmittedToMission? _admitted(
     by: by,
     translatedEvent: translatedEvent,
     placement: placement,
-    rules: rules,
+    trajectoryMakeup: trajectoryMakeup,
     startsTurn: startsTurn,
   );
   // The copy is exactly the translated event's endpoint on an entry that
