@@ -29,6 +29,16 @@ Breaking for readers of `path_start.dart`; the wire doesn't change.
 - `OperatorName` is in a file of its own, which imports nothing, so both
   readers share its rule. The main library still exports it.
 
+## 0.12.2
+
+Published from the `release/api-0.12` branch, after 0.13.0: 0.13.0's reader,
+added beside `path_start.dart`, so a package that never imported
+`path_start.dart` needs no move to 0.13. The wire doesn't change.
+
+- `trajectory_followers.dart` and everything 0.13.0 lists above, unchanged.
+- `path_start.dart` and `readTrajectoryStart` are kept, unchanged, and
+  documented as superseded by `trajectory_followers.dart`.
+
 ## 0.12.1
 
 - `RelayedEvent.at`'s doc no longer says a relay must never use its own
