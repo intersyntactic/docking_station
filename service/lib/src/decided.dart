@@ -31,7 +31,7 @@ final class DecidedSoFar {
   final _trajectories = <AddressInExternalSystem, TrajectoryId>{};
   final _trajectoryMissions = <TrajectoryId, MissionId>{};
   final _missions = <AddressInExternalSystem, MissionId>{};
-  final _rules = <MissionId, JsonObject>{};
+  final _makeups = <MissionId, JsonObject>{};
   final _messages =
       <(AddressInExternalSystem, SourceMessageId), TrajectoryId>{};
 
@@ -59,9 +59,10 @@ final class DecidedSoFar {
   /// it starts.
   MissionId? missionOf(AddressInExternalSystem outside) => _missions[outside];
 
-  /// The rules [mission] was admitted under. Only for a mission that
-  /// [missionOf] has given, since every entry that starts one records them.
-  JsonObject rulesOf(MissionId mission) => _rules[mission]!;
+  /// The trajectory makeup [mission] started with, which each trajectory it
+  /// starts copies. Only for a mission that [missionOf] has given, since
+  /// every entry that starts one records it.
+  JsonObject makeupOf(MissionId mission) => _makeups[mission]!;
 
   /// The mission [trajectory] was started in. Only for a trajectory that
   /// [trajectoryOf] has given, since the entry that starts one names its
@@ -148,21 +149,22 @@ final class DecidedSoFar {
       containingAddress: admitted.containingAddress,
     );
 
-    MissionId mission(MissionPlacement placement) => switch (placement) {
-      InMission(:final mission) => mission,
-      StartsMission() => _start(entry, outside, admitted.rules!),
-    };
-
     final TrajectoryId? on;
-    switch (admitted.placement) {
-      case OnTrajectory(:final trajectory):
+    switch (admitted) {
+      case SaidOnTrajectory(:final trajectory) ||
+          EventAboutEarlierMessageOnTrajectory(:final trajectory):
         on = trajectory;
-      case StartsTrajectory(mission: final placement):
+      case SaidStartsTrajectory(:final mission, :final trajectoryMakeup):
         final started = on = TrajectoryId.parse(entry.hex)!;
         _trajectories[addressInExternalSystem] = started;
-        _trajectoryMissions[started] = mission(placement);
-      case IntoMission(mission: final placement):
-        mission(placement);
+        _trajectoryMissions[started] = switch (mission) {
+          InMission(:final mission) => mission,
+          StartsMission() => _start(entry, outside, trajectoryMakeup),
+        };
+      case JoinStartsMission(:final trajectoryMakeup):
+        _start(entry, outside, trajectoryMakeup);
+        on = null;
+      case JoinIntoMission():
         on = null;
     }
     if ((on, message) case (final trajectory?, final message?)) {
@@ -170,14 +172,14 @@ final class DecidedSoFar {
     }
   }
 
-  /// Starts the mission [outside] is, named by [entry], under [rules].
+  /// Starts the mission [outside] is, named by [entry], with [makeup].
   MissionId _start(
     ObjectId entry,
     AddressInExternalSystem outside,
-    JsonObject rules,
+    JsonObject makeup,
   ) {
     final mission = _missions[outside] = MissionId.parse(entry.hex)!;
-    _rules[mission] = rules;
+    _makeups[mission] = makeup;
     return mission;
   }
 }

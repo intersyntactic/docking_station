@@ -7,18 +7,21 @@
 ///     --write-socket=PATH                  the logbook's write socket
 ///     --config=/etc/.../config.json        the addresses let in, as
 ///                                          [AddressesLetIn] reads them
-///     --flight-rules=/etc/.../flight-rules.json
-///                                          the flight rules each mission
-///                                          starts under, read as
-///                                          [FlightRulesByMissionAddress]
+///     --trajectory-makeup=/etc/.../trajectory-makeup.json
+///                                          the trajectory makeup each
+///                                          mission starts with, read as
+///                                          [TrajectoryMakeupByMissionAddress]
 ///     --start-kind=KIND                    the kind of the start entry,
 ///                                          written once at setup
+///
+/// It decides nothing until the logbook holds a `rules-version` entry,
+/// which bin/write_rules_version.dart writes.
 ///
 /// It exits non-zero whenever the docking station stops, whether it returns
 /// or throws: it should run for as long as the logbook does, so the service
 /// manager starts it again, and it reads back whatever got in. Except for
 /// what a restart can't change: 64 for bad arguments, 78 for a config or
-/// rules file it can't read, 65 for a logbook it can't go on from (a second
+/// makeup file it can't read, 65 for a logbook it can't go on from (a second
 /// start entry, a decision before the first or one it can't read, a refused
 /// decision).
 library;
@@ -35,7 +38,7 @@ const _options = {
   'read-socket',
   'write-socket',
   'config',
-  'flight-rules',
+  'trajectory-makeup',
   'start-kind',
 };
 
@@ -57,15 +60,15 @@ Future<void> main(List<String> arguments) async {
   final startKind =
       Kind.parse(given['start-kind']!) ??
       _abort('--start-kind "${given['start-kind']}" is not a kind', 64);
-  final flightRules = await _read(
-    given['flight-rules']!,
-    'the rules file',
-    FlightRulesByMissionAddress.parse,
+  final makeups = await _read(
+    given['trajectory-makeup']!,
+    'the makeup file',
+    TrajectoryMakeupByMissionAddress.parse,
   );
   final addressesLetIn = await _read(
     given['config']!,
     'the config',
-    (text) => AddressesLetIn.parse(text, flightRules: flightRules),
+    (text) => AddressesLetIn.parse(text, makeups: makeups),
   );
 
   final reader = LogbookReader(given['read-socket']!);

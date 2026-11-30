@@ -1,6 +1,6 @@
-// What the service's config file lets in, and the flight rules each mission
-// it lets in starts under: which files it reads, which it refuses to start
-// with, and what the list then takes in.
+// What the service's config file lets in, and the trajectory makeup each
+// mission it lets in starts with: which files it reads, which it refuses to
+// start with, and what the list then takes in.
 import 'dart:convert';
 
 import 'package:docking_station_service/docking_station_service.dart';
@@ -13,45 +13,40 @@ import 'package:test/test.dart';
 const _channel = 'teams:19:channel@thread.tacv2';
 const _chat = 'teams:19:chat@thread.v2';
 
-/// What may leave this machine, allowing model calls as [signIns].
-Map<String, Object?> _whatMayLeave(List<String> signIns) => {
-  'modelSignInsCallsMayGoOutAs': signIns,
-  'fetchesMayReach': <Object?>[],
-  'webRequestsMayReach': <Object?>[],
-  'programsNetwork': 'noNetworkOfTheirOwn',
-};
-
-/// Flight rules starting on [model] as [signIn], allowing only it, running
-/// no programs and giving no tools.
-Map<String, Object?> _flightRules(String signIn, String model) => {
-  'whatMayLeaveThisMachine': _whatMayLeave([signIn]),
-  'startingModel': {'signIn': signIn, 'model': model},
-  'programsItMayRun': <Object?>[],
-  'programsItNeeds': <Object?>[],
+/// A makeup whose programs have [network], that may run [mayRun] and needs
+/// [needs], given no tools.
+Map<String, Object?> _makeup(
+  String network, {
+  List<String> mayRun = const [],
+  List<String> needs = const [],
+}) => {
+  'programsNetwork': network,
+  'programsItMayRun': mayRun,
+  'programsItNeeds': needs,
   'givenTools': <Object?>[],
 };
 
-final _claude = _flightRules('claude-team', 'claude-opus-5-5');
-final _chatGpt = _flightRules('cam-chatgpt', 'gpt-6.2-sol');
+final _closed = _makeup('noNetworkOfTheirOwn');
+final _open = _makeup('sharesThisMachinesNetwork', mayRun: ['git']);
 
-/// A rules file: Claude by default, ChatGPT for [_chat].
-final _rulesFile = {
-  'default': _claude,
-  'byMissionAddress': [
-    {'address': _chat, 'rules': _chatGpt},
-  ],
+/// A makeup file: [_closed] by default, [_open] for [_chat].
+final _makeupFile = {
+  'default': _closed,
+  'byMissionAddress': {_chat: _open},
 };
 
-FlightRulesByMissionAddress _readRules(Object? json) =>
-    FlightRulesByMissionAddress.parse(jsonEncode(json));
+TrajectoryMakeupByMissionAddress _readMakeups(Object? json) =>
+    TrajectoryMakeupByMissionAddress.parse(jsonEncode(json));
 
-final _rules = _readRules(_rulesFile);
+final _makeups = _readMakeups(_makeupFile);
 
 String _config(Object? addressesLetIn) =>
     jsonEncode({'addressesLetIn': addressesLetIn});
 
-AddressesLetIn _parse(String config, {FlightRulesByMissionAddress? rules}) =>
-    AddressesLetIn.parse(config, flightRules: rules ?? _rules);
+AddressesLetIn _parse(
+  String config, {
+  TrajectoryMakeupByMissionAddress? makeups,
+}) => AddressesLetIn.parse(config, makeups: makeups ?? _makeups);
 
 /// Something said at [address], in [containing], [forTheAgent] or not.
 MessageSaid _said(
@@ -82,31 +77,29 @@ Object? _asWritten(Object? json) => jsonDecode(jsonEncode(json));
 void main() {
   final list = _parse(_config([_channel, _chat]));
 
-  group('takes in, under the flight rules for its mission address', () {
-    test('a thread of a channel the rules file names no address for, under '
+  group('takes in, with the makeup for its mission address', () {
+    test('a thread of a channel the makeup file names no address for, with '
         'the default', () {
       expect(
         _asWritten(
           list.takeIn(_said('$_channel;messageid=1', containing: _channel)),
         ),
-        _claude,
+        _closed,
       );
     });
 
-    test('a chat the rules file names, under its own', () {
-      expect(_asWritten(list.takeIn(_said(_chat))), _chatGpt);
+    test('a chat the makeup file names, with its own', () {
+      expect(_asWritten(list.takeIn(_said(_chat))), _open);
     });
 
     test(
-      'a thread of a channel the rules file names, under the channel\'s',
+      'a thread of a channel the makeup file names, with the channel\'s',
       () {
         final byChannel = _parse(
           _config([_channel]),
-          rules: _readRules({
-            'default': _claude,
-            'byMissionAddress': [
-              {'address': _channel, 'rules': _chatGpt},
-            ],
+          makeups: _readMakeups({
+            'default': _closed,
+            'byMissionAddress': {_channel: _open},
           }),
         );
         expect(
@@ -115,7 +108,7 @@ void main() {
               _said('$_channel;messageid=1', containing: _channel),
             ),
           ),
-          _chatGpt,
+          _open,
         );
       },
     );
@@ -139,9 +132,9 @@ void main() {
       // Only the address a thread sits in is asked about.
       final threadOnly = _parse(
         _config(['$_channel;messageid=1']),
-        rules: _readRules({
-          'default': _claude,
-          'byMissionAddress': <Object?>[],
+        makeups: _readMakeups({
+          'default': _closed,
+          'byMissionAddress': <String, Object?>{},
         }),
       );
       expect(
@@ -194,89 +187,76 @@ void main() {
       refuses('not json');
     });
 
-    test('flight rules for an address it does not let in', () {
-      // The rules file names _chat; this list lets in only the channel.
+    test('a makeup for an address it does not let in', () {
+      // The makeup file names _chat; this list lets in only the channel.
       refuses(_config([_channel]));
     });
   });
 
-  group('refuses a rules file with', () {
+  group('refuses a makeup file with', () {
     void refuses(Object? json) =>
-        expect(() => _readRules(json), throwsA(isA<FormatException>()));
+        expect(() => _readMakeups(json), throwsA(isA<FormatException>()));
 
-    test('a key it does not know, at the top, in an entry, or inside the '
-        'flight rules', () {
-      refuses({..._rulesFile, 'note': 'x'});
+    test('a key it does not know, at the top or inside a makeup', () {
+      refuses({..._makeupFile, 'note': 'x'});
       refuses({
-        'default': _claude,
-        'byMissionAddress': [
-          {'address': _chat, 'rules': _chatGpt, 'note': 'x'},
-        ],
+        'default': {..._closed, 'note': 'x'},
+        'byMissionAddress': <String, Object?>{},
       });
       refuses({
-        'default': {..._claude, 'note': 'x'},
-        'byMissionAddress': <Object?>[],
-      });
-      refuses({
-        'default': {
-          ..._claude,
-          'startingModel': {
-            'signIn': 'claude-team',
-            'model': 'claude-opus-5-5',
-            'effort': 'high',
-          },
+        'default': _closed,
+        'byMissionAddress': {
+          _chat: {..._open, 'note': 'x'},
         },
-        'byMissionAddress': <Object?>[],
       });
     });
 
-    test('no default', () {
-      refuses({..._rulesFile}..remove('default'));
+    test('no default, or no byMissionAddress', () {
+      refuses({..._makeupFile}..remove('default'));
+      refuses({..._makeupFile}..remove('byMissionAddress'));
     });
 
-    test('no starting model', () {
+    test('a makeup that needs a program it may not run', () {
       refuses({
-        'default': {..._claude}..remove('startingModel'),
-        'byMissionAddress': <Object?>[],
+        'default': _makeup('noNetworkOfTheirOwn', needs: ['git']),
+        'byMissionAddress': <String, Object?>{},
       });
     });
 
-    test('a starting model whose sign-in model calls may not go out as', () {
+    test('a network that is not one', () {
       refuses({
-        'default': {
-          'whatMayLeaveThisMachine': _whatMayLeave(['claude-team']),
-          'startingModel': {'signIn': 'cam-chatgpt', 'model': 'gpt-6.2-sol'},
-        },
-        'byMissionAddress': <Object?>[],
+        'default': _makeup('someNetwork'),
+        'byMissionAddress': <String, Object?>{},
       });
     });
 
-    test('an address that is not one, or one named twice', () {
+    test('a key that is not an address', () {
       refuses({
-        'default': _claude,
+        'default': _closed,
+        'byMissionAddress': {'19:chat@thread.v2': _open},
+      });
+    });
+
+    test('byMissionAddress as a list', () {
+      refuses({
+        'default': _closed,
         'byMissionAddress': [
-          {'address': '19:chat@thread.v2', 'rules': _chatGpt},
-        ],
-      });
-      refuses({
-        'default': _claude,
-        'byMissionAddress': [
-          {'address': _chat, 'rules': _chatGpt},
-          {'address': _chat, 'rules': _claude},
+          {'address': _chat, 'makeup': _open},
         ],
       });
     });
 
     test('something that is not a JSON object', () {
-      refuses([_rulesFile]);
+      refuses([_makeupFile]);
     });
 
-    test('a key named twice, even with the same value both times', () {
-      final fields = jsonEncode(_rulesFile);
-      final inner = fields.substring(1, fields.length - 1);
-      final rules = jsonEncode(_claude);
+    test('an address named twice, even with the same makeup both times', () {
+      final makeup = jsonEncode(_open);
       expect(
-        () => FlightRulesByMissionAddress.parse('{$inner, "default": $rules}'),
+        () => TrajectoryMakeupByMissionAddress.parse(
+          '{"default": ${jsonEncode(_closed)}, "byMissionAddress": '
+          '{"$_chat": $makeup, "$_chat": $makeup}}',
+        ),
         throwsA(isA<FormatException>()),
       );
     });
@@ -288,7 +268,7 @@ void main() {
       for (final forTheAgent in WhetherForTheAgent.values)
         forTheAgent: const StartsATurnWhenForTheAgent().startsTurn(
           _said(_chat, forTheAgent: forTheAgent),
-          const StartsTrajectory(StartsMission()),
+          const SaidWouldStartTrajectory(StartsMission()),
         ),
     };
     expect(startsTurn, {

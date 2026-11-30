@@ -2,7 +2,7 @@ name: docking_station_service
 description: >-
   The docking station run as a service: it reads the logbook through its
   read socket and sends each decision through its write socket.
-version: 0.13.0
+version: 0.14.0
 repository: https://github.com/intersyntactic/docking_station
 publish_to: none
 
@@ -11,9 +11,9 @@ environment:
 
 dependencies:
   checked_json: ^0.4.0
-  is_docking_station_api: ^0.12.2
-  is_conversation_vocabulary: ^0.2.1
-  is_flight_rules: ^0.12.0
+  is_docking_station_api: ^0.15.0
+  is_conversation_vocabulary: ^0.3.0
+  is_flight_rules: ^0.15.0
   is_logbook_client: ^0.4.0
   is_shapes: ^0.6.0
   # is_teams_module-v0.0.23
@@ -30,3 +30,17 @@ dependencies:
 dev_dependencies:
   lints: ^6.1.0
   test: ^1.33.0
+
+# TEMPORARY, until is_relay 0.11.0 and the modules' tags on it publish.
+dependency_overrides:
+  is_relay: ^0.11.0
+  is_docking_station_api: ^0.15.0
+  is_airlock_api: ^0.28.0
+  is_teams_module:
+    git:
+      url: https://github.com/intersyntactic/teams_module.git
+      ref: 33b8a6372a08c5f00b506520aa69beabd11f5ae8
+  is_whatsapp_module:
+    git:
+      url: https://github.com/intersyntactic/whatsapp_module.git
+      ref: b80ff4478b0d523c4fe938e0b5ee8ee7f97000f8

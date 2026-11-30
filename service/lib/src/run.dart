@@ -43,10 +43,11 @@ final class LogbookNoRestartChanges implements Exception {
 ///
 /// It reads the logbook from its start, subscribing with [subscribe] to the
 /// events of its [translators]' sources, each the entries of that source's
-/// kind, its decisions and its start entry, the one entry of [startKind].
-/// Each event is translated by the one of [translators] for its source, in
-/// the logbook's order, and each decision is taken into a [DecidedSoFar]. Once
-/// the subscription has caught up, each event after the start entry with no
+/// kind, its decisions, the rules versions and its start entry, the one entry
+/// of [startKind]. Each event is translated by the one of [translators] for
+/// its source, in the logbook's order, and each decision is taken into a
+/// [DecidedSoFar]. Once the subscription has caught up and at least one rules
+/// version is in, each event after the start entry with no
 /// decision is decided under [missions] and [turns], in order, and sent with
 /// [send], naming the decision before it as previous, or the start entry for
 /// the first; so is each event after that, as it comes. [subscribe] and
@@ -100,12 +101,14 @@ Future<void> runDockingStation({
   // A translator added later is given its source's events from the start
   // entry on, since none of them were subscribed to before.
   final eventKinds = {for (final source in bySource.keys) source.kind};
+  final rulesVersionKind = DockingStationEntryKind.rulesVersion;
   if (RelayedEventSource.ofKind(startKind) != null ||
-      DecisionEntryKind.all.contains(startKind)) {
+      DockingStationEntryKind.decisions.contains(startKind) ||
+      startKind == rulesVersionKind) {
     throw ArgumentError.value(
       startKind,
       'startKind',
-      'is the kind of an event or a decision',
+      'is the kind of an event, a decision or a rules version',
     );
   }
   final decided = DecidedSoFar();
@@ -146,9 +149,20 @@ Future<void> runDockingStation({
   }
 
   var caughtUp = false;
-  final kinds = {...eventKinds, ...DecisionEntryKind.all, startKind};
+  // Whether any rules version is in the logbook. Its content is the
+  // airlock's to read; until one is written, every trajectory would start
+  // with no rules to act under, so nothing is decided.
+  var rulesWritten = false;
+  final kinds = {
+    ...eventKinds,
+    ...DockingStationEntryKind.decisions,
+    rulesVersionKind,
+    startKind,
+  };
   await for (final item in subscribe(kinds)) {
     switch (item) {
+      case Entry(:final kind) when kind == rulesVersionKind:
+        rulesWritten = true;
       case Entry(:final id, :final kind) when eventKinds.contains(kind):
         // Translated whether or not it is decided, so a translator learns
         // from the events before the start entry too.
@@ -181,7 +195,7 @@ Future<void> runDockingStation({
       case CaughtUp():
         caughtUp = true;
     }
-    if (caughtUp && start != null) await decideWaiting(start);
+    if (caughtUp && rulesWritten && start != null) await decideWaiting(start);
   }
 }
 

@@ -97,7 +97,10 @@ Future<OperatorCloseOutcome> closeTrajectoryByOperator({
   for (var attempt = 0; attempt < attempts; attempt++) {
     final decided = DecidedSoFar();
     ObjectId? start;
-    await for (final item in subscribe({...DecisionEntryKind.all, startKind})) {
+    await for (final item in subscribe({
+      ...DockingStationEntryKind.decisions,
+      startKind,
+    })) {
       switch (item) {
         case Entry(:final id, :final kind) when kind == startKind:
           start ??= id;

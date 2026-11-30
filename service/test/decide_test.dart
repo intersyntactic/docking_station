@@ -4,7 +4,12 @@ import 'dart:convert';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem, ConversationKind, SourceMessageId, UserSaid;
+    show
+        AddressInExternalSystem,
+        ConversationKind,
+        Edited,
+        SourceMessageId,
+        UserSaid;
 import 'package:docking_station_service/docking_station_service.dart';
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_logbook_client/is_logbook_client.dart' show ObjectId;
@@ -17,13 +22,13 @@ final class _All implements DecidesWhichAddressStartsAMission, TurnRule {
   JsonObject takeIn(AdmissibleEvent first) => JsonObject.of({'tools': 'all'});
 
   @override
-  bool startsTurn(MessageSaid said, AdmittedPlacement placement) => true;
+  bool startsTurn(MessageSaid said, WhereSaidGoes where) => true;
 }
 
 /// Starts a turn only for something said that says `@agent`.
 final class _Mentions implements TurnRule {
   @override
-  bool startsTurn(MessageSaid said, AdmittedPlacement placement) =>
+  bool startsTurn(MessageSaid said, WhereSaidGoes where) =>
       said.node.text.contains('@agent');
 }
 
@@ -95,24 +100,17 @@ void main() {
     }
 
     expect(step('a', 'morning all'), isA<SaidStartsNoTurn>());
-    final started = step('b', '@agent hello') as EventAdmittedToMission;
-    expect(started.placement, isA<StartsTrajectory>());
-    expect(started.startsTurn, isTrue);
-    final context = step('c', 'lunch?') as EventAdmittedToMission;
+    expect(step('b', '@agent hello'), isA<SaidStartsTrajectory>());
     expect(
-      context.placement,
-      isA<OnTrajectory>().having(
-        (p) => p.trajectory.hex,
-        'trajectory',
-        _hash('decision b').hex,
-      ),
+      step('c', 'lunch?'),
+      isA<SaidOnTrajectory>()
+          .having((s) => s.trajectory.hex, 'trajectory', _hash('decision b').hex)
+          .having((s) => s.startsTurn, 'startsTurn', isFalse),
     );
-    expect(context.startsTurn, isFalse);
-    expect(context.rules, isNull);
   });
 
-  test('a trajectory started in a mission already admitted records the rules '
-      'the mission was admitted under, without asking the rule again', () {
+  test('a trajectory started in a mission already admitted records the makeup '
+      'the mission started with, without asking the rule again', () {
     final channel = AddressInExternalSystem.parse('test:channel')!;
     MessageSaid said(String thread, String key) => MessageSaid(
       addressInExternalSystem: AddressInExternalSystem.parse(
@@ -149,27 +147,35 @@ void main() {
     );
     expect(rule.asked, 1);
     expect(
-      (first as EventAdmittedToMission).placement,
-      isA<StartsTrajectory>(),
-    );
-    final placement = (second as EventAdmittedToMission).placement;
-    expect(
-      placement,
-      isA<StartsTrajectory>().having(
-        (p) => p.mission,
+      first,
+      isA<SaidStartsTrajectory>().having(
+        (s) => s.mission,
         'mission',
-        isA<InMission>().having(
-          (j) => j.mission,
-          'mission',
-          MissionId.parse(_hash('decision A').hex),
-        ),
+        isA<StartsMission>(),
       ),
     );
-    expect(second.rules?.asUncheckedMap(), {'asked': 1});
+    expect(
+      second,
+      isA<SaidStartsTrajectory>()
+          .having(
+            (s) => s.mission,
+            'mission',
+            isA<InMission>().having(
+              (j) => j.mission,
+              'mission',
+              MissionId.parse(_hash('decision A').hex),
+            ),
+          )
+          .having(
+            (s) => s.trajectoryMakeup.asUncheckedMap(),
+            'trajectoryMakeup',
+            {'asked': 1},
+          ),
+    );
   });
 
   test('after a mission ends, its address starts a new trajectory in the '
-      'same mission, under the same rules', () {
+      'same mission, with the same makeup', () {
     final channel = AddressInExternalSystem.parse('test:channel')!;
     MessageSaid said(String key) => MessageSaid(
       addressInExternalSystem: AddressInExternalSystem.parse(
@@ -201,16 +207,9 @@ void main() {
       return decision;
     }
 
-    final first = step('a') as EventAdmittedToMission;
+    final first = step('a') as SaidStartsTrajectory;
     final mission = MissionId.parse(_hash('decision a').hex)!;
-    expect(
-      step('b'),
-      isA<EventAdmittedToMission>().having(
-        (a) => a.placement,
-        'placement',
-        isA<OnTrajectory>(),
-      ),
-    );
+    expect(step('b'), isA<SaidOnTrajectory>());
     decided.take(
       _hash('end'),
       MissionEnded(
@@ -219,16 +218,15 @@ void main() {
         mission: mission,
       ),
     );
-    final again = step('c') as EventAdmittedToMission;
+    final again = step('c') as SaidStartsTrajectory;
     expect(
-      again.placement,
-      isA<StartsTrajectory>().having(
-        (p) => p.mission,
-        'mission',
-        isA<InMission>().having((j) => j.mission, 'mission', mission),
-      ),
+      again.mission,
+      isA<InMission>().having((j) => j.mission, 'mission', mission),
     );
-    expect(again.rules?.asUncheckedMap(), first.rules?.asUncheckedMap());
+    expect(
+      again.trajectoryMakeup.asUncheckedMap(),
+      first.trajectoryMakeup.asUncheckedMap(),
+    );
     expect(rule.asked, 1);
   });
 
@@ -309,8 +307,12 @@ void main() {
           ),
     );
     expect(
-      (say('t2', 'd') as EventAdmittedToMission).placement,
-      isA<OnTrajectory>().having((p) => p.trajectory, 'the same', started('b')),
+      say('t2', 'd'),
+      isA<SaidOnTrajectory>().having(
+        (s) => s.trajectory,
+        'the same',
+        started('b'),
+      ),
     );
     expect(
       close('t1', 'e', startedBy: 'a'),
@@ -319,9 +321,9 @@ void main() {
     );
     expect(close('t1', 'c', startedBy: 'a'), isA<DuplicateEvent>());
     expect(
-      (say('t1', 'f') as EventAdmittedToMission).placement,
-      isA<StartsTrajectory>().having(
-        (p) => p.mission,
+      say('t1', 'f'),
+      isA<SaidStartsTrajectory>().having(
+        (s) => s.mission,
         'mission',
         isA<InMission>().having((m) => m.mission, 'mission', mission),
       ),
@@ -345,9 +347,124 @@ void main() {
       reason: 'nothing open there',
     );
   });
+
+  _joinsAndChanges();
 }
 
-/// Takes every mission in, under rules that say how many times it was
+void _joinsAndChanges() {
+  final channel = AddressInExternalSystem.parse('test:channel')!;
+  final thread = AddressInExternalSystem.parse('test:channel;t1')!;
+  ActorsJoinedAddress join(String key) => ActorsJoinedAddress.of(
+    addressInExternalSystem: channel,
+    containingAddress: null,
+    addressedTo: null,
+    replyEndpoint: null,
+    from: null,
+    key: EventKey.parse(key)!,
+    joiners: [ActorId.parse('teams:t/q')!],
+  )!;
+  MessageSaid said(String key) => MessageSaid(
+    addressInExternalSystem: thread,
+    containingAddress: channel,
+    addressedTo: null,
+    replyEndpoint: null,
+    conversationKind: ConversationKind.notKnown,
+    forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+    key: EventKey.parse(key)!,
+    node: UserSaid(
+      author: ActorId.parse('teams:t/p')!,
+      source: SourceMessageId.parse('t1|$key')!,
+      text: 'hi',
+    ),
+  );
+  MessageChanged edit(String key, String of) => MessageChanged(
+    addressInExternalSystem: thread,
+    containingAddress: channel,
+    addressedTo: null,
+    replyEndpoint: null,
+    from: ActorId.parse('teams:t/p')!,
+    key: EventKey.parse(key)!,
+    message: SourceMessageId.parse('t1|$of')!,
+    change: const Edited(text: 'hello'),
+  );
+
+  test('a join starts its mission, on no trajectory; a later join goes into '
+      'it, and something said in it starts a trajectory with the join\'s '
+      'makeup', () {
+    final rule = _Counting();
+    final decided = DecidedSoFar();
+    AdmissionDecision step(String key, AddressedEvent translated) {
+      final decision = decide(
+        _hash(key),
+        translated,
+        decided,
+        missions: rule,
+        turns: _All(),
+      );
+      decided.take(_hash('decision $key'), decision);
+      return decision;
+    }
+
+    final mission = MissionId.parse(_hash('decision a').hex)!;
+    expect(
+      step('a', join('a')),
+      isA<JoinStartsMission>().having(
+        (j) => j.trajectoryMakeup.asUncheckedMap(),
+        'trajectoryMakeup',
+        {'asked': 1},
+      ),
+    );
+    expect(decided.trajectoryOf(channel), isNull);
+    expect(
+      step('b', join('b')),
+      isA<JoinIntoMission>().having((j) => j.mission, 'mission', mission),
+    );
+    expect(
+      step('c', said('c')),
+      isA<SaidStartsTrajectory>()
+          .having(
+            (s) => s.mission,
+            'mission',
+            isA<InMission>().having((m) => m.mission, 'mission', mission),
+          )
+          .having(
+            (s) => s.trajectoryMakeup.asUncheckedMap(),
+            'trajectoryMakeup',
+            {'asked': 1},
+          ),
+    );
+    expect(rule.asked, 1);
+  });
+
+  test('a change goes on the trajectory its message went on, and a change to '
+      'a message never admitted is not admitted', () {
+    final decided = DecidedSoFar();
+    AdmissionDecision step(String key, AddressedEvent translated) {
+      final decision = decide(
+        _hash(key),
+        translated,
+        decided,
+        missions: _All(),
+        turns: _All(),
+      );
+      decided.take(_hash('decision $key'), decision);
+      return decision;
+    }
+
+    step('a', said('a'));
+    expect(
+      step('b', edit('b', 'a')),
+      isA<EventAboutEarlierMessageOnTrajectory>().having(
+        (e) => e.trajectory.hex,
+        'trajectory',
+        _hash('decision a').hex,
+      ),
+    );
+    expect(step('c', edit('c', 'z')), isA<ChangeToUnadmittedMessage>());
+  });
+}
+
+/// Takes every mission in, with a makeup that says how many times it was
 /// asked.
 final class _Counting implements DecidesWhichAddressStartsAMission {
   var asked = 0;
