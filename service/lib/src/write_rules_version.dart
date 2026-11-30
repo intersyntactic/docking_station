@@ -10,8 +10,6 @@ import 'package:is_flight_rules/is_flight_rules.dart' show RulesTable;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show
         AlreadyRecorded,
-        CaughtUp,
-        Entry,
         Kind,
         NotTip,
         ObjectId,
@@ -21,6 +19,8 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         WriteRefused,
         WriteResult,
         Written;
+
+import 'read_until_caught_up.dart';
 
 /// How [writeRulesVersion] ended.
 sealed class RulesVersionOutcome {
@@ -86,16 +86,13 @@ Future<RulesVersionOutcome> writeRulesVersion({
   final kind = DockingStationEntryKind.rulesVersion;
   final body = utf8.encode(jsonEncode(table.toJson()));
   for (var attempt = 0; attempt < attempts; attempt++) {
-    Entry? newest;
-    await for (final item in subscribe({kind})) {
-      switch (item) {
-        case Entry():
-          newest = item;
-        case CaughtUp():
-          break;
-      }
-      if (item is CaughtUp) break;
+    final versions = await readUntilCaughtUp(subscribe({kind}));
+    if (versions == null) {
+      return const RulesVersionNotWritten(
+        'the logbook\'s subscription ended before it caught up',
+      );
     }
+    final newest = versions.lastOrNull;
     if (newest != null && _sameBytes(newest.body, body)) {
       return RulesVersionUnchanged(newest.id);
     }

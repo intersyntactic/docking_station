@@ -7,7 +7,6 @@ import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_logbook_client/is_logbook_client.dart'
     show
         AlreadyRecorded,
-        CaughtUp,
         Entry,
         Kind,
         NotTip,
@@ -21,6 +20,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 
 import 'decided.dart';
+import 'read_until_caught_up.dart';
 
 /// How [closeTrajectoryByOperator] ended.
 sealed class OperatorCloseOutcome {
@@ -97,23 +97,24 @@ Future<OperatorCloseOutcome> closeTrajectoryByOperator({
   for (var attempt = 0; attempt < attempts; attempt++) {
     final decided = DecidedSoFar();
     ObjectId? start;
-    await for (final item in subscribe({
-      ...DockingStationEntryKind.decisions,
-      startKind,
-    })) {
-      switch (item) {
-        case Entry(:final id, :final kind) when kind == startKind:
-          start ??= id;
-        case Entry(:final id, :final kind, :final body):
-          final decision = decodeDecision(kind, body);
-          if (decision == null) {
-            return OperatorCloseNotSent('cannot read the decision ${id.hex}');
-          }
-          decided.take(id, decision);
-        case CaughtUp():
-          break;
+    final entries = await readUntilCaughtUp(
+      subscribe({...DockingStationEntryKind.decisions, startKind}),
+    );
+    if (entries == null) {
+      return const OperatorCloseNotSent(
+        'the logbook\'s subscription ended before it caught up',
+      );
+    }
+    for (final Entry(:id, :kind, :body) in entries) {
+      if (kind == startKind) {
+        start ??= id;
+        continue;
       }
-      if (item is CaughtUp) break;
+      final decision = decodeDecision(kind, body);
+      if (decision == null) {
+        return OperatorCloseNotSent('cannot read the decision ${id.hex}');
+      }
+      decided.take(id, decision);
     }
     final previous = decided.tip ?? start;
     if (previous == null) return const NoStartEntry();

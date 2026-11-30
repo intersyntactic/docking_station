@@ -53,10 +53,14 @@ final class _Versions {
     return entry;
   }
 
+  /// When set, a subscription ends before caught-up, as one does when the
+  /// logbook goes away mid-read.
+  bool endsBeforeCaughtUp = false;
+
   Stream<Subscribed> subscribe(Set<Kind> kinds) => Stream.fromIterable([
     for (final entry in entries)
       if (kinds.contains(entry.kind)) entry,
-    CaughtUp(entries.lastOrNull?.id),
+    if (!endsBeforeCaughtUp) CaughtUp(entries.lastOrNull?.id),
   ]);
 
   Future<WriteResult> send(
@@ -122,19 +126,33 @@ void main() {
     expect(logbook.sentAfter, hasLength(1));
   });
 
-  test('when another version gets in first, reads again and names it', () async {
+  test('a read cut short before caught-up writes nothing and says so, even '
+      'when the last version seen is this table', () async {
     final logbook = _Versions();
-    logbook.beforeNextSend = () => logbook.add(utf8.encode('{}'), null);
-    final outcome = await _write(logbook, 'a');
+    await _write(logbook, 'a');
+    logbook.endsBeforeCaughtUp = true;
 
-    expect(logbook.sentAfter, [null, logbook.entries.first.id]);
-    expect(
-      outcome,
-      isA<RulesVersionWritten>().having(
-        (w) => w.previous,
-        'previous',
-        logbook.entries.first.id,
-      ),
-    );
+    expect(await _write(logbook, 'a'), isA<RulesVersionNotWritten>());
+    expect(await _write(logbook, 'b'), isA<RulesVersionNotWritten>());
+    expect(logbook.sentAfter, hasLength(1));
   });
+
+  test(
+    'when another version gets in first, reads again and names it',
+    () async {
+      final logbook = _Versions();
+      logbook.beforeNextSend = () => logbook.add(utf8.encode('{}'), null);
+      final outcome = await _write(logbook, 'a');
+
+      expect(logbook.sentAfter, [null, logbook.entries.first.id]);
+      expect(
+        outcome,
+        isA<RulesVersionWritten>().having(
+          (w) => w.previous,
+          'previous',
+          logbook.entries.first.id,
+        ),
+      );
+    },
+  );
 }

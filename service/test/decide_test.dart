@@ -104,7 +104,11 @@ void main() {
     expect(
       step('c', 'lunch?'),
       isA<SaidOnTrajectory>()
-          .having((s) => s.trajectory.hex, 'trajectory', _hash('decision b').hex)
+          .having(
+            (s) => s.trajectory.hex,
+            'trajectory',
+            _hash('decision b').hex,
+          )
           .having((s) => s.startsTurn, 'startsTurn', isFalse),
     );
   });
