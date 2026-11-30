@@ -90,9 +90,10 @@ final class RelayedEvent {
   /// the event by.
   final ObjectId entry;
 
-  /// When the event happened, as its source reports it. Never the relay's
-  /// clock: [at] is part of the entry hashed, so a relay's clock would make
-  /// every redelivery of the same event a new entry.
+  /// The time its relay recorded with the event: the relay's own clock when
+  /// it took the event in, or a time the source gave. Nothing here orders or
+  /// deduplicates by it. A redelivery may be a new entry, and the docking
+  /// station decides each [EventKey] once.
   final DateTime at;
 
   /// Where it came from, as its entry's kind says.
