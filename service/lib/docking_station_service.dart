@@ -17,6 +17,8 @@ library;
 
 import 'package:checked_json/checked_json.dart'
     show JsonFieldException, JsonObject;
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show AddressInExternalSystem, missionAddress;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_flight_rules/is_flight_rules.dart';
 
@@ -94,7 +96,10 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
 
   @override
   JsonObject? takeIn(AdmissibleEvent first) =>
-      _rulesByAddress[first.containingAddress ?? first.addressInExternalSystem];
+      _rulesByAddress[missionAddress(
+        address: first.addressInExternalSystem,
+        containingAddress: first.containingAddress,
+      )];
 }
 
 /// The rules file: the flight rules a mission is admitted under, by the

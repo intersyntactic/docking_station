@@ -2,6 +2,8 @@
 library;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show missionAddress;
 import 'package:is_logbook_client/is_logbook_client.dart' show ObjectId;
 import 'package:is_shapes/is_shapes.dart' show DecidedBy;
 
@@ -173,7 +175,10 @@ AdmissionDecision decide(
   DecidedSoFar decided,
   DecidesWhichAddressStartsAMission rule,
 ) => switch (decided.missionOf(
-  first.containingAddress ?? first.addressInExternalSystem,
+  missionAddress(
+    address: first.addressInExternalSystem,
+    containingAddress: first.containingAddress,
+  ),
 )) {
   final mission? => (InMission(mission), decided.rulesOf(mission)),
   null => switch (rule.takeIn(first)) {

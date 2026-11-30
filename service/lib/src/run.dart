@@ -2,6 +2,8 @@
 /// and sending each decision to it.
 library;
 
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show AddressInExternalSystem;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show
         AlreadyRecorded,
