@@ -81,6 +81,9 @@ translated event, which is what strangers sent, and a test walks its import
 graph to hold that. A reader that enforces rules stops on
 `UnreadableForTrajectoryFollowers`.
 
+`path_start.dart`, which reads only a trajectory's start, is superseded by
+it and removed in 0.13.0.
+
 ## Versions
 
 Each release is tagged `docking_station_api-vX.Y.Z` on the commit it is
