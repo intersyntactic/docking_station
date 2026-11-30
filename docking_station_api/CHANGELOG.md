@@ -2,6 +2,33 @@ Each version is tagged `docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and tagged `admission_vocabulary-vX.Y.Z`.
 
+## 0.13.0
+
+Breaking for readers of `path_start.dart`; the wire doesn't change.
+
+- `path_start.dart` is now `trajectory_followers.dart`, and
+  `readTrajectoryStart` is now `readForTrajectoryFollowers`. It reads any
+  logbook entry for what a follower of trajectories acts on, so the loop
+  launcher can follow trajectories the way the airlock does, without
+  decoding what people said. It returns one case of the sealed
+  `DecisionReadForTrajectoryFollowers`:
+  - `TrajectoryStarts`, which was `EntryStartsTrajectory`;
+  - `EventGoesOnTrajectory`, carrying the trajectory the event goes on, and
+    `EventJoinsMission`, carrying the mission. These were both the bare
+    `EntryStartsNoTrajectory`;
+  - `MissionEndedRead` and `TrajectoryClosedRead`, for both close cases;
+  - `EventNotAdmittedRead`, whose body is checked only for its format,
+    `event` and `by`;
+  - `NotADecision`, for a kind the docking station never writes;
+  - `UnreadableForTrajectoryFollowers`, which was `UnreadableTrajectoryEntry`.
+    It now means only a decision kind not written as the docking station
+    writes it.
+- `DecisionKindForTrajectoryFollowers` names the four decision kinds
+  without loading the main library. A test holds it equal to
+  `DecisionEntryKind.all`.
+- `OperatorName` is in a file of its own, which imports nothing, so both
+  readers share its rule. The main library still exports it.
+
 ## 0.12.1
 
 - `RelayedEvent.at`'s doc no longer says a relay must never use its own

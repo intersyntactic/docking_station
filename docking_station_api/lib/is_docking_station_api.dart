@@ -8,12 +8,14 @@
 /// [decodeTranslatedEvent], [encodeDecision] and [decodeDecision], with the
 /// entry kinds in [DecisionEntryKind].
 ///
-/// A reader that only needs a trajectory's start and rules imports
-/// `path_start.dart` instead, which never decodes what strangers sent.
+/// A follower of trajectories, which needs only where each event goes,
+/// imports `trajectory_followers.dart` instead, which never decodes what
+/// strangers sent.
 library;
 
 export 'src/decision.dart';
 export 'src/decision_wire.dart';
+export 'src/operator_name.dart';
 export 'src/translated_event.dart';
 export 'src/translated_event_wire.dart';
 export 'src/whether_for_the_agent.dart';

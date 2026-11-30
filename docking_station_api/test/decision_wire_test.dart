@@ -120,6 +120,97 @@ EventAdmittedToMission _admitted(AdmittedPlacement placement, DecidedBy by) =>
       startsTurn: true,
     );
 
+/// The mission and trajectory [everyDecision]'s decisions name.
+final everyDecisionMission = MissionId.parse(_b)!;
+final everyDecisionTrajectory = TrajectoryId.parse(_c)!;
+
+/// One decision of every case the docking station writes, decided [by].
+List<AdmissionDecision> everyDecision(DecidedBy by) {
+  final mission = everyDecisionMission;
+  final trajectory = everyDecisionTrajectory;
+  return [
+    _admitted(OnTrajectory(trajectory), by),
+    _admitted(StartsTrajectory(InMission(mission)), by),
+    _admitted(const StartsTrajectory(StartsMission()), by),
+    for (final translatedEvent in translatedEvents)
+      EventAdmittedToMission(
+        event,
+        by: by,
+        translatedEvent: translatedEvent,
+        placement: OnTrajectory(trajectory),
+        startsTurn: translatedEvent is MessageSaid ? true : null,
+      ),
+    EventAdmittedToMission(
+      event,
+      by: by,
+      translatedEvent: said,
+      placement: OnTrajectory(trajectory),
+      startsTurn: false,
+    ),
+    EventAdmittedToMission(
+      event,
+      by: by,
+      translatedEvent: translatedEvents[3],
+      placement: IntoMission(InMission(mission)),
+    ),
+    _admitted(const IntoMission(StartsMission()), by),
+    MissionEnded(event, by: by, mission: mission),
+    TrajectoryClosedBecausePersonAsked(
+      event,
+      by: by,
+      translatedEvent: closeAsked,
+      trajectory: trajectory,
+      mission: mission,
+    ),
+    TrajectoryClosedByOperator(
+      trajectory: trajectory,
+      mission: mission,
+      operator: OperatorName.parse('nick')!,
+      reason: 'clearing test trajectories',
+    ),
+    CloseAskedForTrajectoryNotOpenAtAddress(
+      event,
+      by: by,
+      addressInExternalSystem: addressInExternalSystem,
+      key: key,
+    ),
+    NoTranslatorForSource(event, by: by),
+    TranslatorFoundNothing(event, by: by),
+    DuplicateEvent(
+      event,
+      by: by,
+      addressInExternalSystem: addressInExternalSystem,
+      key: key,
+      of: event,
+    ),
+    AddressNotAdmittedToMission(
+      event,
+      by: by,
+      addressInExternalSystem: addressInExternalSystem,
+      key: key,
+    ),
+    SaidStartsNoTurn(
+      event,
+      by: by,
+      addressInExternalSystem: addressInExternalSystem,
+      key: key,
+    ),
+    JudgedMessageHasNoTrajectory(
+      event,
+      by: by,
+      addressInExternalSystem: addressInExternalSystem,
+      key: key,
+    ),
+    ChangeToUnadmittedMessage(
+      event,
+      by: by,
+      addressInExternalSystem: addressInExternalSystem,
+      key: key,
+      message: message,
+    ),
+  ];
+}
+
 String _text((Kind, Uint8List) entry) => utf8.decode(entry.$2);
 
 const _replyEndpointField =
@@ -474,91 +565,8 @@ void main() {
   });
 
   test('every case reads back as what was written, whoever decided it', () {
-    final mission = MissionId.parse(_b)!;
-    final trajectory = TrajectoryId.parse(_c)!;
     for (final by in DecidedBy.values) {
-      final decisions = <AdmissionDecision>[
-        _admitted(OnTrajectory(trajectory), by),
-        _admitted(StartsTrajectory(InMission(mission)), by),
-        _admitted(const StartsTrajectory(StartsMission()), by),
-        for (final translatedEvent in translatedEvents)
-          EventAdmittedToMission(
-            event,
-            by: by,
-            translatedEvent: translatedEvent,
-            placement: OnTrajectory(trajectory),
-            startsTurn: translatedEvent is MessageSaid ? true : null,
-          ),
-        EventAdmittedToMission(
-          event,
-          by: by,
-          translatedEvent: said,
-          placement: OnTrajectory(trajectory),
-          startsTurn: false,
-        ),
-        EventAdmittedToMission(
-          event,
-          by: by,
-          translatedEvent: translatedEvents[3],
-          placement: IntoMission(InMission(mission)),
-        ),
-        _admitted(const IntoMission(StartsMission()), by),
-        MissionEnded(event, by: by, mission: mission),
-        TrajectoryClosedBecausePersonAsked(
-          event,
-          by: by,
-          translatedEvent: closeAsked,
-          trajectory: trajectory,
-          mission: mission,
-        ),
-        TrajectoryClosedByOperator(
-          trajectory: trajectory,
-          mission: mission,
-          operator: OperatorName.parse('nick')!,
-          reason: 'clearing test trajectories',
-        ),
-        CloseAskedForTrajectoryNotOpenAtAddress(
-          event,
-          by: by,
-          addressInExternalSystem: addressInExternalSystem,
-          key: key,
-        ),
-        NoTranslatorForSource(event, by: by),
-        TranslatorFoundNothing(event, by: by),
-        DuplicateEvent(
-          event,
-          by: by,
-          addressInExternalSystem: addressInExternalSystem,
-          key: key,
-          of: event,
-        ),
-        AddressNotAdmittedToMission(
-          event,
-          by: by,
-          addressInExternalSystem: addressInExternalSystem,
-          key: key,
-        ),
-        SaidStartsNoTurn(
-          event,
-          by: by,
-          addressInExternalSystem: addressInExternalSystem,
-          key: key,
-        ),
-        JudgedMessageHasNoTrajectory(
-          event,
-          by: by,
-          addressInExternalSystem: addressInExternalSystem,
-          key: key,
-        ),
-        ChangeToUnadmittedMessage(
-          event,
-          by: by,
-          addressInExternalSystem: addressInExternalSystem,
-          key: key,
-          message: message,
-        ),
-      ];
-      for (final decision in decisions) {
+      for (final decision in everyDecision(by)) {
         final (kind, body) = encodeDecision(decision);
         final back = decodeDecision(kind, body);
         expect(back, isNotNull, reason: utf8.decode(body));
