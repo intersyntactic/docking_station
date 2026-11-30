@@ -9,8 +9,10 @@ import 'dart:typed_data';
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
+        AddressInExternalSystem,
         PinnedBodyFields,
         ReplyEndpoint,
+        RepliesThroughDriverToAddress,
         RepliesWithPinnedBodyFields,
         encodeReplyEndpoint;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
@@ -193,8 +195,12 @@ void main() {
     pinned: PinnedBodyFields.of(fields, mustBeAbsent: mustBeAbsent)!,
   )!;
 
-  test('reads an endpoint with pinned body fields as decodeDecision does', () {
-    for (final endpoint in [
+  test('reads an endpoint with pinned body fields, or through a driver, as '
+      'decodeDecision does', () {
+    for (final endpoint in <ReplyEndpoint>[
+      RepliesThroughDriverToAddress(
+        AddressInExternalSystem.parse('whatsapp-group:120363@g.us')!,
+      ),
       pinned('https://graph.facebook.com', '/v27.0/106540352242922/messages', {
         'messaging_product': 'whatsapp',
         'recipient_type': 'individual',

@@ -2,6 +2,25 @@ Each version is tagged `docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and tagged `admission_vocabulary-vX.Y.Z`.
 
+## 0.14.0
+
+Breaking: on is_conversation_vocabulary ^0.3.0, whose types this package's
+own types carry.
+
+- Depends on is_conversation_vocabulary ^0.3.0. Its `ReplyEndpoint` has a
+  third case, `RepliesThroughDriverToAddress`, and `origin`,
+  `admitsAddress` and `redirectsStayUnder` move onto its new
+  `WebReplyEndpoint`. A decision now reads and writes an endpoint of any of
+  the three cases. A reader on an older version refuses an entry with the
+  new case, so every reader moves before any module writes it.
+- For a package coming from 0.12.x: this release includes 0.13.0, so
+  `path_start.dart` is gone. Read with `trajectory_followers.dart`, which
+  0.12.2 also has.
+- `trajectory_followers.dart` may reach the four vocabulary files its
+  reply endpoint now exports: an address, a driver's send, the reply's own
+  text and the granted reply key. None of them reads what people said, and
+  the import-graph test holds that.
+
 ## 0.13.0
 
 Breaking for readers of `path_start.dart`; the wire doesn't change.

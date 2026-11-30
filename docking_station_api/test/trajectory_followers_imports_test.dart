@@ -23,11 +23,17 @@ const _allowed = {
 
 /// is_conversation_vocabulary also holds what people said, decoded from
 /// what strangers sent; trajectory_followers.dart may reach only its reply
-/// endpoint.
+/// endpoint, and what that entry point exports: an address, and what a
+/// driver sends (the reply's own text, checked only for being blank, and
+/// the opaque key the enforcer sets). None of them reads what people said.
 const _allowedConversationVocabularyFiles = {
   'reply_endpoint.dart',
   'reply_endpoint_case.dart',
   'strict_object_reader.dart',
+  'address_in_external_system.dart',
+  'send_to_address.dart',
+  'reply_text.dart',
+  'granted_reply_key.dart',
 };
 
 /// The files of this package trajectory_followers.dart may reach: itself,
