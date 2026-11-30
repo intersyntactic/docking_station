@@ -162,7 +162,7 @@ packages:
     source: hosted
     version: "1.1.0"
   is_airlock_api:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
       name: is_airlock_api
       sha256: b4a8c23df70fd99bf11e2ad4c359fd140ab8ef45103ffe4e23ebf097b426935a
@@ -266,7 +266,7 @@ packages:
     source: hosted
     version: "0.1.0"
   is_relay:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
       name: is_relay
       sha256: "04b3408045df2e493fc20f4ec33a81dbb3c239b87ccf0b7c0978d71ab70c0acb"
@@ -293,8 +293,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "33b8a6372a08c5f00b506520aa69beabd11f5ae8"
-      resolved-ref: "33b8a6372a08c5f00b506520aa69beabd11f5ae8"
+      ref: "34f06aaf72ce4acde5bf22be83f3f220b1dd54ae"
+      resolved-ref: "34f06aaf72ce4acde5bf22be83f3f220b1dd54ae"
       url: "https://github.com/intersyntactic/teams_module.git"
     source: git
     version: "0.0.26"
@@ -334,8 +334,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: b80ff4478b0d523c4fe938e0b5ee8ee7f97000f8
-      resolved-ref: b80ff4478b0d523c4fe938e0b5ee8ee7f97000f8
+      ref: "524eace4419e7c7c26a089d9eedac85fa1ed63b7"
+      resolved-ref: "524eace4419e7c7c26a089d9eedac85fa1ed63b7"
       url: "https://github.com/intersyntactic/whatsapp_module.git"
     source: git
     version: "0.0.5"

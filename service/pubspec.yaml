@@ -16,31 +16,17 @@ dependencies:
   is_flight_rules: ^0.15.0
   is_logbook_client: ^0.4.0
   is_shapes: ^0.6.0
-  # is_teams_module-v0.0.23
+  # is_teams_module-v0.0.26
   is_teams_module:
     git:
       url: https://github.com/intersyntactic/teams_module.git
-      ref: 285e56f387c976884eaa2ff51498411f1fe1181c
-  # is_whatsapp_module-v0.0.2
+      ref: 34f06aaf72ce4acde5bf22be83f3f220b1dd54ae
+  # is_whatsapp_module-v0.0.5
   is_whatsapp_module:
     git:
       url: https://github.com/intersyntactic/whatsapp_module.git
-      ref: 726747820f9ca2355f903a3be85bdac87e722114
+      ref: 524eace4419e7c7c26a089d9eedac85fa1ed63b7
 
 dev_dependencies:
   lints: ^6.1.0
   test: ^1.33.0
-
-# TEMPORARY, until is_relay 0.11.0 and the modules' tags on it publish.
-dependency_overrides:
-  is_relay: ^0.11.0
-  is_docking_station_api: ^0.15.0
-  is_airlock_api: ^0.28.0
-  is_teams_module:
-    git:
-      url: https://github.com/intersyntactic/teams_module.git
-      ref: 33b8a6372a08c5f00b506520aa69beabd11f5ae8
-  is_whatsapp_module:
-    git:
-      url: https://github.com/intersyntactic/whatsapp_module.git
-      ref: b80ff4478b0d523c4fe938e0b5ee8ee7f97000f8
