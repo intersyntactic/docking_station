@@ -83,8 +83,10 @@ final class CallSettingsChosen {
 
   final ModelAndSignIn settings;
 
-  /// Always a level: the one the dialog showed when the person changed
-  /// nothing, so a choice never leaves the effort to the model's default.
+  /// Always a level, so a choice never leaves the effort to the model's
+  /// default: the one a dialog showed when the person changed nothing, or,
+  /// for a command that names none, the level its writer states as its
+  /// default and fills in.
   final Effort effort;
 
   final HowCallSettingsWereChosen how;
@@ -98,9 +100,9 @@ final class CallSettingsChosen {
   });
 }
 
-/// How a person made a settings choice: [ChosenInDialog], or
-/// [AcceptedProposal] of settings someone else proposed. It is a record of
-/// where the choice came from; the airlock judges the settings alone.
+/// How a person made a settings choice: [ChosenInDialog], [ChosenByCommand],
+/// or [AcceptedProposal] of settings someone else proposed. It is a record
+/// of where the choice came from; the airlock judges the settings alone.
 sealed class HowCallSettingsWereChosen {
   const HowCallSettingsWereChosen();
 
@@ -110,6 +112,7 @@ sealed class HowCallSettingsWereChosen {
 
   static HowCallSettingsWereChosen _fromJson(Object? raw) {
     if (raw == ChosenInDialog._wire) return const ChosenInDialog();
+    if (raw == ChosenByCommand._wire) return const ChosenByCommand();
     final object = JsonObject.parse(raw);
     if (object != null &&
         object.keys.length == 1 &&
@@ -122,10 +125,24 @@ sealed class HowCallSettingsWereChosen {
       };
     }
     throw FormatException(
-      '`how` is neither "${ChosenInDialog._wire}" nor '
+      '`how` is none of "${ChosenInDialog._wire}", '
+      '"${ChosenByCommand._wire}" and '
       '{"${AcceptedProposal._wire}": <entry hash>}: $raw',
     );
   }
+}
+
+/// The person named the settings in a command: a slash command, or a
+/// message addressed to the agent that says which settings to use. A
+/// command that names no effort gets its writer's stated default level, so
+/// [CallSettingsChosen.effort] is still a level.
+final class ChosenByCommand extends HowCallSettingsWereChosen {
+  const ChosenByCommand();
+
+  static const _wire = 'chosenByCommand';
+
+  @override
+  Object _toJson() => _wire;
 }
 
 /// The person picked the settings in a settings dialog.

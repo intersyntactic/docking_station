@@ -14,11 +14,13 @@ wire is unchanged.
   It holds the relayed entry the person acted in (`event`), the
   `chooser`'s `ActorId`, the sign-in and model, and an effort that is
   always a level, never null: the one the dialog showed when the person
-  changed nothing. It names no trajectory: a follower takes it from the
-  docking station's admission of `event`, so a choice can't name another
-  trajectory than the one its event went on, and a follower that saw no
-  such admission acts on nothing. `how` records `ChosenInDialog` or
-  `AcceptedProposal(proposal)`. It names its own format,
+  changed nothing, or, for a command that names none, the level its writer
+  states as its default and fills in. It names no trajectory: a follower
+  takes it from the docking station's admission of `event`, so a choice
+  can't name another trajectory than the one its event went on, and a
+  follower that saw no such admission acts on nothing. `how` records
+  `ChosenInDialog`, `ChosenByCommand` (a slash command, or a message to the
+  agent naming the settings) or `AcceptedProposal(proposal)`. It names its own format,
   `"choiceFormat": 1`, and is read strictly. Only the service's user may
   write it; the airlock judges each choice against the newest rules.
 - `readForTrajectoryFollowers` reads it as `CallSettingsChosenRead(entry,
