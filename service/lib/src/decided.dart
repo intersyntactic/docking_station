@@ -6,7 +6,7 @@ library;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show SourceMessageId;
+    show AddressInExternalSystem, SourceMessageId, missionAddress;
 import 'package:is_logbook_client/is_logbook_client.dart' show ObjectId;
 import 'package:is_shapes/is_shapes.dart' show MissionId, TrajectoryId;
 
@@ -143,7 +143,10 @@ final class DecidedSoFar {
     final EventAdmittedToMission(:addressInExternalSystem, :key, :message) =
         admitted;
     _events[(addressInExternalSystem, key)] = admitted.event;
-    final outside = admitted.containingAddress ?? addressInExternalSystem;
+    final outside = missionAddress(
+      address: addressInExternalSystem,
+      containingAddress: admitted.containingAddress,
+    );
 
     MissionId mission(MissionPlacement placement) => switch (placement) {
       InMission(:final mission) => mission,
