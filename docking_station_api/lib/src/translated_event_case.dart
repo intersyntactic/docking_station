@@ -1,5 +1,6 @@
 /// The `case` field of a translated event on the wire. It imports nothing,
-/// so path_start.dart can read a case without reaching what decodes one.
+/// so trajectory_followers.dart can read a case without reaching what
+/// decodes one.
 library;
 
 /// Which translated event an entry's `translatedEvent` is, as its `case`

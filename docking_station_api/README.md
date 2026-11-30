@@ -59,12 +59,30 @@ The docking station records one entry per event, each of a kind in
 `decodeDecision` reads any of them back, strictly: an entry it doesn't
 recognise, an extra field included, is null.
 
-## For the airlock: `path_start.dart`
+## For followers of trajectories: `trajectory_followers.dart`
 
-`package:is_docking_station_api/path_start.dart` reads an
-`event-admitted-to-mission` entry only for the trajectory it starts and that
-trajectory's rules. It never decodes the translated event, which is what
-strangers sent, and a test walks its import graph to hold that.
+`package:is_docking_station_api/trajectory_followers.dart` reads any logbook
+entry for what a follower of trajectories acts on, as one case of
+`DecisionReadForTrajectoryFollowers`:
+
+| Case | The entry |
+|---|---|
+| `TrajectoryStarts` | admits an event and starts a trajectory with it: its mission, rules and reply endpoint |
+| `EventGoesOnTrajectory` | admits an event onto a trajectory already started |
+| `EventJoinsMission` | admits an event into a mission and starts no trajectory: a join |
+| `EventNotAdmittedRead` | admits nothing |
+| `MissionEndedRead` | ends a mission |
+| `TrajectoryClosedRead` | closes a trajectory, whoever asked |
+| `NotADecision` | is of a kind the docking station never writes |
+| `UnreadableForTrajectoryFollowers` | is of a decision kind, but not as the docking station writes it |
+
+The airlock and the loop launcher read with it. It never decodes the
+translated event, which is what strangers sent, and a test walks its import
+graph to hold that. A reader that enforces rules stops on
+`UnreadableForTrajectoryFollowers`.
+
+`path_start.dart`, which reads only a trajectory's start, is superseded by
+it and removed in 0.13.0.
 
 ## Versions
 

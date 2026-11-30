@@ -19,6 +19,7 @@ import 'package:is_shapes/is_shapes.dart'
 
 import 'decision.dart';
 import 'decision_format.dart';
+import 'operator_name.dart';
 
 import 'translated_event.dart';
 import 'translated_event_wire.dart';
