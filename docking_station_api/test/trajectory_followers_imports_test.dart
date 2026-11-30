@@ -1,6 +1,7 @@
-// The airlock is the trusted base, and imports path_start.dart so that what
-// strangers sent is never decoded in it.
-// That holds only while nothing path_start.dart reaches, in this package or
+// The airlock is the trusted base, and imports trajectory_followers.dart so
+// that what strangers sent is never decoded in it.
+// That holds only while nothing trajectory_followers.dart reaches, in this
+// package or
 // any other, imports the packages that decode it. This walks the whole
 // graph, so it is a check and not a hope.
 import 'dart:convert';
@@ -8,7 +9,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
-/// The packages path_start.dart may reach: this one, the three it names,
+/// The packages trajectory_followers.dart may reach: this one, the three it names,
 /// and what they import. checked_json is trusted: it decodes JSON text and
 /// reads fields, and decodes no shape a stranger defined.
 const _allowed = {
@@ -21,19 +22,21 @@ const _allowed = {
 };
 
 /// is_conversation_vocabulary also holds what people said, decoded from
-/// what strangers sent; path_start.dart may reach only its reply endpoint.
+/// what strangers sent; trajectory_followers.dart may reach only its reply
+/// endpoint.
 const _allowedConversationVocabularyFiles = {
   'reply_endpoint.dart',
   'reply_endpoint_case.dart',
   'strict_object_reader.dart',
 };
 
-/// The files of this package path_start.dart may reach: itself, the
-/// translated event's case names, which import nothing, and the decision
-/// format, which imports only checked_json.
+/// The files of this package trajectory_followers.dart may reach: itself,
+/// the translated event's case names and the operator's name, which import
+/// nothing, and the decision format, which imports only checked_json.
 const _allowedOwnFiles = {
-  'path_start.dart',
+  'trajectory_followers.dart',
   'translated_event_case.dart',
+  'operator_name.dart',
   'decision_format.dart',
 };
 
@@ -43,7 +46,8 @@ final _directive = RegExp(
 );
 
 void main() {
-  test('path_start.dart reaches no package that decodes what strangers '
+  test('trajectory_followers.dart reaches no package that decodes what '
+      'strangers '
       'sent', () {
     final config = jsonDecode(
       File('.dart_tool/package_config.json').readAsStringSync(),
@@ -72,7 +76,9 @@ void main() {
       return null;
     }
 
-    final start = libs['is_docking_station_api']!.resolve('path_start.dart');
+    final start = libs['is_docking_station_api']!.resolve(
+      'trajectory_followers.dart',
+    );
     final seen = <Uri>{};
     final reached = <String>{};
     final todo = [start];
@@ -89,7 +95,7 @@ void main() {
     }
 
     expect(reached.difference(_allowed), isEmpty, reason: '$reached');
-    // And within this package, only path_start and the case names.
+    // And within this package, only the files allowed above.
     final own = seen
         .where((f) => packageOf(f) == 'is_docking_station_api')
         .map((f) => f.pathSegments.last)

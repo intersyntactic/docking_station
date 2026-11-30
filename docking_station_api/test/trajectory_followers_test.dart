@@ -1,8 +1,8 @@
-// readTrajectoryStart reads the `event-admitted-to-mission` wire on its own,
-// apart from decodeDecision, so the airlock never decodes a translated event.
-// Two readers of one wire can drift apart: this holds them together over every
-// admitted case the docking station writes, and holds the narrow reader as
-// strict as the full one everywhere outside `translatedEvent`.
+// readForTrajectoryFollowers reads the decision wire on its own, apart from
+// decodeDecision, so the airlock and the loop launcher never decode a
+// translated event. Two readers of one wire can drift apart: this holds them
+// together over every case the docking station writes, and holds the narrow
+// reader as strict as the full one everywhere outside `translatedEvent`.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -14,14 +14,21 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         RepliesWithPinnedBodyFields,
         encodeReplyEndpoint;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
-import 'package:is_docking_station_api/path_start.dart';
+import 'package:is_docking_station_api/trajectory_followers.dart';
 import 'package:is_shapes/is_shapes.dart'
     show DecidedBy, MissionId, TrajectoryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin, WebPath;
 import 'package:test/test.dart';
 
-import 'decision_wire_test.dart' show event, translatedEvents, rules, said;
+import 'decision_wire_test.dart'
+    show
+        everyDecision,
+        everyDecisionMission,
+        everyDecisionTrajectory,
+        event,
+        rules,
+        said;
 
 final _b = 'b' * 64, _c = 'c' * 64;
 
@@ -35,101 +42,123 @@ Uint8List _entry(AdmissionDecision decision, {String previous = '-'}) {
 Uint8List _raw(String kind, Map<String, Object?> json) =>
     Uint8List.fromList(utf8.encode('$kind\n-\n${jsonEncode(json)}'));
 
-AdmittedTrajectoryEntry<JsonObject> _read(Uint8List entry) =>
-    readTrajectoryStart(entry, rules: JsonObject.parse);
+DecisionReadForTrajectoryFollowers<JsonObject> _read(Uint8List entry) =>
+    readForTrajectoryFollowers(entry, rules: JsonObject.parse);
 
 void main() {
-  test('both readers read an entry in format 1 or with no format, and '
-      'refuse every other format', () {
-    final decision = EventAdmittedToMission(
-      event,
-      by: DecidedBy.rules,
-      translatedEvent: said,
-      placement: const StartsTrajectory(StartsMission()),
-      rules: rules,
-      startsTurn: true,
+  test('names the four kinds DecisionEntryKind does', () {
+    expect(
+      {for (final k in DecisionKindForTrajectoryFollowers.values) k.wire},
+      {for (final k in DecisionEntryKind.all) k.name},
     );
-    final (kind, body) = encodeDecision(decision);
-    final written =
-        jsonDecode(utf8.decode(body)) as Map<String, Object?>; // cast-ok: test
-    expect(written['decisionFormat'], 1);
-    bool bothRead(Map<String, Object?> json) {
-      final full = decodeDecision(
-        kind,
-        Uint8List.fromList(utf8.encode(jsonEncode(json))),
-      );
-      final narrow = _read(_raw(kind.name, json));
-      expect(
-        narrow is EntryStartsTrajectory,
-        full != null,
-        reason: 'the two readers disagree on $json',
-      );
-      return full != null;
-    }
-
-    expect(bothRead(written), isTrue);
-    expect(bothRead({...written}..remove('decisionFormat')), isTrue);
-    for (final other in <Object?>[0, 2, '1', 1.5, null]) {
-      expect(
-        bothRead({...written, 'decisionFormat': other}),
-        isFalse,
-        reason: '$other',
-      );
-    }
   });
 
-  test('agrees with decodeDecision on every admitted case', () {
-    final mission = MissionId.parse(_b)!;
-    final trajectory = TrajectoryId.parse(_c)!;
-    EventAdmittedToMission admitted(
-      AdmissibleEvent translatedEvent,
-      AdmittedPlacement placement, {
-      bool startsTurn = true,
-    }) => EventAdmittedToMission(
-      event,
-      by: DecidedBy.person,
-      translatedEvent: translatedEvent,
-      placement: placement,
-      rules: EventAdmittedToMission.starts(placement) ? rules : null,
-      startsTurn: translatedEvent is MessageSaid ? startsTurn : null,
-    );
-    final decisions = [
-      for (final translatedEvent in translatedEvents)
-        if (translatedEvent is ActorsJoinedAddress) ...[
-          admitted(translatedEvent, IntoMission(InMission(mission))),
-          admitted(translatedEvent, const IntoMission(StartsMission())),
-        ] else
-          admitted(translatedEvent, OnTrajectory(trajectory)),
-      admitted(said, OnTrajectory(trajectory), startsTurn: false),
-      admitted(said, StartsTrajectory(InMission(mission))),
-      admitted(said, const StartsTrajectory(StartsMission())),
-    ];
-    for (final decision in decisions) {
-      final entry = _entry(decision);
-      final full = decodeDecision(
-        DecisionEntryKind.eventAdmittedToMission,
-        encodeDecision(decision).$2,
-      )!;
-      final narrow = _read(entry);
-      switch ((full as EventAdmittedToMission).placement) {
-        case StartsTrajectory(mission: final placement):
-          final starts = narrow as EntryStartsTrajectory<JsonObject>;
-          expect(starts.event, full.event);
-          expect(starts.by, full.by);
-          expect(starts.trajectory, TrajectoryId.of(entry));
-          expect(starts.mission, switch (placement) {
-            InMission(:final mission) => mission,
-            StartsMission() => MissionId.of(entry),
-          });
-          expect(starts.rules.asUncheckedMap(), full.rules!.asUncheckedMap());
-          expect(starts.replyEndpoint, full.replyEndpoint);
-          expect(starts.replyEndpoint, isNotNull);
-        case _:
-          expect(
-            narrow,
-            isA<EntryStartsNoTrajectory<JsonObject>>(),
-            reason: '$full',
-          );
+  test('reads every decision the docking station writes as its case, and '
+      'agrees with decodeDecision on what it reads', () {
+    for (final by in DecidedBy.values) {
+      for (final decision in everyDecision(by)) {
+        final entry = _entry(decision);
+        final (kind, body) = encodeDecision(decision);
+        final full = decodeDecision(kind, body)!;
+        final narrow = _read(entry);
+        final reason = utf8.decode(body);
+        switch (full) {
+          case EventAdmittedToMission(
+            :final placement,
+            event: final admitted,
+            by: final decidedBy,
+          ):
+            switch (placement) {
+              case OnTrajectory(:final trajectory):
+                final on = narrow as EventGoesOnTrajectory<JsonObject>;
+                expect(on.trajectory, trajectory, reason: reason);
+                expect(on.event, admitted);
+                expect(on.by, decidedBy);
+              case IntoMission(mission: final into):
+                final joins = narrow as EventJoinsMission<JsonObject>;
+                expect(joins.mission, switch (into) {
+                  InMission(:final mission) => mission,
+                  StartsMission() => MissionId.of(entry),
+                }, reason: reason);
+                expect(joins.event, admitted);
+              case StartsTrajectory(mission: final into):
+                final starts = narrow as TrajectoryStarts<JsonObject>;
+                expect(starts.event, admitted);
+                expect(starts.by, decidedBy);
+                expect(starts.trajectory, TrajectoryId.of(entry));
+                expect(starts.mission, switch (into) {
+                  InMission(:final mission) => mission,
+                  StartsMission() => MissionId.of(entry),
+                });
+                expect(
+                  starts.rules.asUncheckedMap(),
+                  full.rules!.asUncheckedMap(),
+                );
+                expect(starts.replyEndpoint, full.replyEndpoint);
+                expect(starts.replyEndpoint, isNotNull);
+            }
+          case EventNotAdmittedToMission():
+            expect(
+              narrow,
+              isA<EventNotAdmittedRead<JsonObject>>(),
+              reason: reason,
+            );
+          case MissionEnded(:final mission):
+            expect((narrow as MissionEndedRead).mission, mission);
+          case TrajectoryClosed(:final trajectory, :final mission):
+            final closed = narrow as TrajectoryClosedRead;
+            expect(closed.trajectory, trajectory, reason: reason);
+            expect(closed.mission, mission);
+        }
+      }
+    }
+    // The list covers every case the reader returns for a decision.
+    final seen = {
+      for (final decision in everyDecision(DecidedBy.rules))
+        _read(_entry(decision)).runtimeType,
+    };
+    expect(seen, {
+      TrajectoryStarts<JsonObject>,
+      EventGoesOnTrajectory<JsonObject>,
+      EventJoinsMission<JsonObject>,
+      EventNotAdmittedRead<JsonObject>,
+      MissionEndedRead<JsonObject>,
+      TrajectoryClosedRead<JsonObject>,
+    });
+    expect(everyDecisionMission, MissionId.parse(_b));
+    expect(everyDecisionTrajectory, TrajectoryId.parse(_c));
+  });
+
+  test('both readers read an entry in format 1 or with no format, and '
+      'refuse every other format, in every kind', () {
+    for (final decision in everyDecision(DecidedBy.rules)) {
+      final (kind, body) = encodeDecision(decision);
+      final written = jsonDecode(
+        utf8.decode(body),
+      ) as Map<String, Object?>; // cast-ok: test
+      expect(written['decisionFormat'], 1);
+      bool bothRead(Map<String, Object?> json) {
+        final full = decodeDecision(
+          kind,
+          Uint8List.fromList(utf8.encode(jsonEncode(json))),
+        );
+        final narrow = _read(_raw(kind.name, json));
+        expect(
+          narrow is! UnreadableForTrajectoryFollowers,
+          full != null,
+          reason: 'the two readers disagree on $json',
+        );
+        return full != null;
+      }
+
+      expect(bothRead(written), isTrue);
+      expect(bothRead({...written}..remove('decisionFormat')), isTrue);
+      for (final other in <Object?>[0, 2, '1', 1.5, null]) {
+        expect(
+          bothRead({...written, 'decisionFormat': other}),
+          isFalse,
+          reason: '$other',
+        );
       }
     }
   });
@@ -183,7 +212,7 @@ void main() {
                 encodeDecision(decision).$2,
               )!
               as EventAdmittedToMission;
-      final narrow = _read(_entry(decision)) as EntryStartsTrajectory;
+      final narrow = _read(_entry(decision)) as TrajectoryStarts;
       expect(full.replyEndpoint, endpoint);
       expect(narrow.replyEndpoint, endpoint);
     }
@@ -240,7 +269,7 @@ void main() {
         ...utf8.encode('${DecisionEntryKind.eventAdmittedToMission}\n-\n'),
         ...body,
       ]);
-      expect((_read(entry) as EntryStartsTrajectory).replyEndpoint, meant);
+      expect((_read(entry) as TrajectoryStarts).replyEndpoint, meant);
       // Written back, it takes the new form.
       expect(
         encodeReplyEndpoint(full!.replyEndpoint!).raw('case'),
@@ -258,12 +287,18 @@ void main() {
       rules: rules,
       startsTurn: true,
     );
-    final a = _read(_entry(decision)) as EntryStartsTrajectory;
-    final b = _read(_entry(decision, previous: _b)) as EntryStartsTrajectory;
+    final a = _read(_entry(decision)) as TrajectoryStarts;
+    final b = _read(_entry(decision, previous: _b)) as TrajectoryStarts;
     expect(a.trajectory, isNot(b.trajectory));
   });
 
-  test('anything else is unreadable, never no trajectory', () {
+  test('a kind the docking station never writes is not a decision', () {
+    for (final kind in ['teams-event', 'rules-version', 'x']) {
+      expect(_read(_raw(kind, {})), isA<NotADecision<JsonObject>>());
+    }
+  });
+
+  test('anything else is unreadable', () {
     final good = {
       'event': 'a' * 64,
       'by': 'rules',
@@ -275,7 +310,7 @@ void main() {
     };
     expect(
       _read(_raw('event-admitted-to-mission', good)),
-      isA<EntryStartsTrajectory<JsonObject>>(),
+      isA<TrajectoryStarts<JsonObject>>(),
     );
     final under = {...good, 'trajectory': _c}
       ..remove('startsTrajectory')
@@ -283,12 +318,34 @@ void main() {
       ..remove('rules');
     expect(
       _read(_raw('event-admitted-to-mission', under)),
-      isA<EntryStartsNoTrajectory<JsonObject>>(),
+      isA<EventGoesOnTrajectory<JsonObject>>(),
+    );
+    final ended = {'event': 'a' * 64, 'by': 'rules', 'mission': _b};
+    final closed = {
+      'event': 'a' * 64,
+      'by': 'person',
+      'translatedEvent': {'case': 'person-asked-to-close-trajectory'},
+      'trajectory': _c,
+      'mission': _b,
+    };
+    final closedByOperator = {
+      'by': 'person',
+      'trajectory': _c,
+      'mission': _b,
+      'operator': 'nick',
+      'reason': 'stalled',
+    };
+    expect(
+      _read(_raw('trajectory-closed', closed)),
+      isA<TrajectoryClosedRead<JsonObject>>(),
+    );
+    expect(
+      _read(_raw('trajectory-closed', closedByOperator)),
+      isA<TrajectoryClosedRead<JsonObject>>(),
     );
 
     final bad = <Uint8List>[
       Uint8List.fromList(utf8.encode('event-admitted-to-mission')),
-      _raw('event-not-admitted-to-mission', good),
       _raw('event-admitted-to-mission', {...good, 'extra': 1}),
       _raw('event-admitted-to-mission', {...good, 'event': 'x'}),
       _raw('event-admitted-to-mission', {...good, 'by': 'nobody'}),
@@ -320,11 +377,25 @@ void main() {
         ...utf8.encode('event-admitted-to-mission\n-\n'),
         0xff,
       ]),
+      _raw('event-not-admitted-to-mission', {...good, 'event': 'x'}),
+      _raw('mission-ended', {...ended, 'extra': 1}),
+      _raw('mission-ended', {...ended, 'mission': 'x'}),
+      _raw('mission-ended', {...ended}..remove('mission')),
+      _raw('trajectory-closed', {...closed, 'extra': 1}),
+      _raw('trajectory-closed', {...closed, 'trajectory': 'x'}),
+      _raw('trajectory-closed', {
+        ...closed,
+        'translatedEvent': {'case': 'message-said'},
+      }),
+      _raw('trajectory-closed', {...closedByOperator, 'by': 'rules'}),
+      _raw('trajectory-closed', {...closedByOperator, 'reason': ' '}),
+      _raw('trajectory-closed', {...closedByOperator, 'operator': 'Nick!'}),
+      _raw('trajectory-closed', {...closedByOperator, 'extra': 1}),
     ];
     for (final entry in bad) {
       expect(
         _read(entry),
-        isA<UnreadableTrajectoryEntry<JsonObject>>(),
+        isA<UnreadableForTrajectoryFollowers<JsonObject>>(),
         reason: utf8.decode(entry, allowMalformed: true),
       );
     }
