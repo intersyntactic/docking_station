@@ -1,9 +1,10 @@
 /// Reading the docking station's entries for what a follower of
 /// trajectories acts on: a version of the rules table, a trajectory starting
 /// and its makeup, an event going on one, a mission ending, a trajectory
-/// closing, a person choosing a trajectory's call settings. For the airlock, which enforces the rules and each trajectory's
-/// makeup and learns both from the logbook, and the loop launcher, which
-/// hands each trajectory's events to its loop.
+/// closing, a person choosing a trajectory's call settings. For the airlock,
+/// which enforces the rules and each trajectory's makeup and learns both
+/// from the logbook, and the loop launcher, which hands each trajectory's
+/// events to its loop.
 ///
 /// The operator writes rules version 1 before the docking station admits
 /// anything, and the docking station admits nothing until one is written, so

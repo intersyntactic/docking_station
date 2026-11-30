@@ -8,14 +8,13 @@ import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_docking_station_api/trajectory_followers.dart';
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
-import 'package:is_shapes/is_shapes.dart' show ActorId, EntryId, TrajectoryId;
+import 'package:is_shapes/is_shapes.dart' show ActorId, EntryId;
 import 'package:test/test.dart';
 
 final _a = 'a' * 64, _b = 'b' * 64, _c = 'c' * 64;
 
 final _choice = CallSettingsChosen(
   event: ObjectId.parse(_a)!,
-  trajectory: TrajectoryId.parse(_b)!,
   chooser: ActorId.parse('teams:t/p')!,
   settings: ModelAndSignIn(
     signIn: ModelSignInName.parse('anthropic-api')!,
@@ -42,7 +41,6 @@ void main() {
     expect(_choice.toJson(), {
       'choiceFormat': 1,
       'event': _a,
-      'trajectory': _b,
       'chooser': 'teams:t/p',
       'settings': {
         'signIn': 'anthropic-api',
@@ -54,7 +52,6 @@ void main() {
     expect(
       CallSettingsChosen(
         event: _choice.event,
-        trajectory: _choice.trajectory,
         chooser: _choice.chooser,
         settings: _choice.settings,
         effort: _choice.effort,
@@ -71,7 +68,6 @@ void main() {
     ]) {
       final written = CallSettingsChosen(
         event: _choice.event,
-        trajectory: _choice.trajectory,
         chooser: _choice.chooser,
         settings: _choice.settings,
         effort: Effort.parse('ultra')!,
@@ -85,7 +81,6 @@ void main() {
         expect(entry, EntryId.of(bytes));
         expect(choice.toJson(), written.toJson());
         expect(choice.event, written.event);
-        expect(choice.trajectory, written.trajectory);
         expect(choice.chooser, written.chooser);
         expect(choice.settings, written.settings);
         expect(choice.effort, written.effort);
@@ -128,7 +123,8 @@ void main() {
       }): '`settings',
       good.withFields({'settings': 'opus'}): '`settings` is not a JSON object',
       good.withFields({'event': 'x'}): '`event` is not an entry hash',
-      good.withFields({'trajectory': 1}): '`trajectory` is not an id',
+      // The trajectory comes from the event's admission, never the choice.
+      good.withFields({'trajectory': _b}): 'not exactly',
       good.withFields({'chooser': 'nick'}): '`chooser` is not an actor',
       good.withFields({'how': 'chosen'}): '`how` is neither',
       good.withFields({

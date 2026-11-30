@@ -13,7 +13,7 @@ import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn;
-import 'package:is_shapes/is_shapes.dart' show ActorId, TrajectoryId;
+import 'package:is_shapes/is_shapes.dart' show ActorId;
 
 /// The field a settings choice names its format in, so a field can be added
 /// reader first, as decisions do.
@@ -23,13 +23,17 @@ const callSettingsChoiceFormatField = 'choiceFormat';
 const callSettingsChoiceFormatWritten = 1;
 
 /// [chooser], acting in the relayed entry [event], chose [settings] at
-/// [effort] for the model calls on [trajectory], in the way [how] says. The
-/// newest allowed choice on a trajectory governs its calls. The docking
-/// station writes one only for an event it admitted onto [trajectory].
+/// [effort] for the model calls on the trajectory [event] was admitted onto,
+/// in the way [how] says. The newest allowed choice on a trajectory governs
+/// its calls.
+///
+/// The trajectory is not written here: a follower takes it from the
+/// docking station's admission of [event], so a choice cannot name a
+/// trajectory other than the one its event went on. A follower that has
+/// read no admission of [event] onto an open trajectory acts on nothing.
 final class CallSettingsChosen {
   const CallSettingsChosen({
     required this.event,
-    required this.trajectory,
     required this.chooser,
     required this.settings,
     required this.effort,
@@ -50,7 +54,6 @@ final class CallSettingsChosen {
     const fields = {
       callSettingsChoiceFormatField,
       'event',
-      'trajectory',
       'chooser',
       'settings',
       'how',
@@ -64,7 +67,6 @@ final class CallSettingsChosen {
     final (settings, effort) = _settingsFromJson(json.raw('settings'));
     return CallSettingsChosen(
       event: _read(json, 'event', ObjectId.parse, 'an entry hash'),
-      trajectory: _read(json, 'trajectory', TrajectoryId.parse, 'an id'),
       chooser: _read(json, 'chooser', ActorId.parse, 'an actor'),
       settings: settings,
       effort: effort,
@@ -72,11 +74,9 @@ final class CallSettingsChosen {
     );
   }
 
-  /// The relayed entry the person acted in, by its hash.
+  /// The relayed entry the person acted in, by its hash. Its admission says
+  /// which trajectory the choice is for.
   final ObjectId event;
-
-  /// The trajectory whose model calls the choice is for.
-  final TrajectoryId trajectory;
 
   /// The account the person chose from, as the event recorded it.
   final ActorId chooser;
@@ -92,7 +92,6 @@ final class CallSettingsChosen {
   JsonObject toJson() => JsonObject.of({
     callSettingsChoiceFormatField: callSettingsChoiceFormatWritten,
     'event': event.hex,
-    'trajectory': trajectory.hex,
     'chooser': chooser.value,
     'settings': {...settings.toJson(), 'effort': effort.wire},
     'how': how._toJson(),

@@ -4,9 +4,8 @@
 ///
 /// Every event is decided exactly once: [EventAdmittedToMission], admitted to
 /// a mission, on a trajectory or not, or [EventNotAdmittedToMission], saying
-/// why. A decline is
-/// recorded as well as an admission, so on a restart the docking station reads
-/// back what it decided rather than deciding again. An event with no decision
+/// why. A decline is recorded as well as an admission, so on a restart the
+/// docking station reads back what it decided rather than deciding again. An event with no decision
 /// is one it had not reached, never one it turned away, so a translator or a
 /// rule changed since cannot admit an old event it once kept out.
 ///
@@ -37,10 +36,12 @@ import 'operator_name.dart';
 import 'translated_event.dart';
 
 /// The kinds of entry the docking station's programs send: a decision per
-/// event, each rules version, and each call settings choice. The service's user may write the four
-/// decision kinds, an operator command's user [trajectoryClosed] too, and
-/// only the rules operator's user [rulesVersion], since the airlock trusts
-/// it as the live rules.
+/// event, each rules version, and each call settings choice. The service's
+/// user may write the four decision kinds and [callSettingsChosen], an
+/// operator command's user [trajectoryClosed] too, and only the rules
+/// operator's user [rulesVersion]. The airlock trusts [rulesVersion] as the
+/// live rules and [callSettingsChosen] as the docking station's word, so the
+/// logbook's sender table must give each to its one user alone.
 abstract final class DockingStationEntryKind {
   /// An [EventAdmittedToMission]'s kind.
   static final eventAdmittedToMission = Kind.parse(

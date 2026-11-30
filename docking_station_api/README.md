@@ -63,8 +63,10 @@ recognise, an extra field included, is null.
 A `call-settings-chosen` entry is not a decision: it is a person's choice of
 the sign-in, model and effort a trajectory's model calls go out as,
 `CallSettingsChosen`, with its own `toJson` and `fromJson`. The effort is
-always a level. Only the service's user may write it, and the airlock
-judges it against the newest rules version.
+always a level. It names the relayed `event` the person acted in and no
+trajectory: a follower takes the trajectory from the docking station's
+admission of that event. Only the service's user may write it, and the
+airlock judges it against the newest rules version.
 
 ## For followers of trajectories: `trajectory_followers.dart`
 
