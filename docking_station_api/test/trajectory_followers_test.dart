@@ -369,6 +369,22 @@ void main() {
       _read(_decision('event-admitted-to-mission', under)),
       isA<EventGoesOnTrajectory<JsonObject, JsonObject>>(),
     );
+    // A join that starts a mission: something starts, so its endpoint is
+    // read, though no trajectory starts.
+    final joinedAt = <String, Object?>{
+      'case': 'actors-joined-address',
+      'addressInExternalSystem': 'teams:19:x',
+    };
+    final startsMission = {
+      ...{...good}
+        ..remove('startsTrajectory')
+        ..remove('startsTurn'),
+      'translatedEvent': joinedAt,
+    };
+    expect(
+      _read(_decision('event-admitted-to-mission', startsMission)),
+      isA<EventJoinsMission<JsonObject, JsonObject>>(),
+    );
     final ended = {'event': 'a' * 64, 'by': 'rules', 'mission': _b};
     final closed = {
       'event': 'a' * 64,
@@ -432,10 +448,16 @@ void main() {
           }),
         ).asUncheckedMap(),
       }),
-      // The one copy, inside the event, that isn't an endpoint.
+      // The one copy, inside the event, that isn't an endpoint: on a start,
+      // and on a join that starts a mission, which decodeDecision refuses
+      // the same way.
       _decision('event-admitted-to-mission', {
         ...good,
         'translatedEvent': {...saidAt, 'replyEndpoint': 'https://x.example/'},
+      }),
+      _decision('event-admitted-to-mission', {
+        ...startsMission,
+        'translatedEvent': {...joinedAt, 'replyEndpoint': 'https://x.example/'},
       }),
       // A start must say where it was said.
       _decision('event-admitted-to-mission', {

@@ -14,9 +14,9 @@
 ///
 /// An entry's `translatedEvent` is what strangers sent, made into a node.
 /// No follower needs what they said, so only its `case`, its two addresses
-/// and its reply endpoint are read and the rest is never decoded: nothing here imports
-/// the packages that decode it, and a test holds that. Every other field is
-/// read as strictly as `decodeDecision` reads it, except an
+/// and its reply endpoint are read and the rest is never decoded: nothing
+/// here imports the packages that decode it, and a test holds that. Every
+/// other field is read as strictly as `decodeDecision` reads it, except an
 /// `event-not-admitted-to-mission` entry's, which no follower acts on.
 library;
 
@@ -439,6 +439,17 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
       trajectory: onTrajectory,
     );
   }
+  // Where replies go, on anything that starts: the translated event's own
+  // field, written once, read without decoding the rest of the event, as
+  // decodeDecision reads it whatever the admission starts.
+  ReplyEndpoint? replyEndpoint;
+  if (read != null) {
+    try {
+      replyEndpoint = _replyEndpoint(json);
+    } on FormatException catch (e) {
+      return unreadable(e.message);
+    }
+  }
   final mission = inMission ?? MissionId.of(entry);
   if (!startsTrajectory) {
     return EventJoinsMission(event: event, by: by, mission: mission);
@@ -450,14 +461,6 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
   final (address, containingAddress) = _addresses(json) ?? (null, null);
   if (address == null) {
     return unreadable('`translatedEvent`\'s addresses are not addresses');
-  }
-  // Where replies go: the translated event's own field, written once, read
-  // without decoding the rest of the event.
-  final ReplyEndpoint? replyEndpoint;
-  try {
-    replyEndpoint = _replyEndpoint(json);
-  } on FormatException catch (e) {
-    return unreadable(e.message);
   }
   return TrajectoryStarts(
     event: event,
