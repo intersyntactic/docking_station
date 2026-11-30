@@ -156,7 +156,10 @@ sealed class DecidedAtEvent implements AdmissionDecision {
 ///
 ///     {"event": <hex>, "by": <who>, "translatedEvent": <translated event>,
 ///      ...the placement, "trajectoryMakeup": <makeup>?,
-///      "replyEndpoint": <address prefix>?, "startsTurn": <bool>?}
+///      "startsTurn": <bool>?}
+///
+/// Where replies go is written once, as the translated event's own
+/// `replyEndpoint`, so no second copy can disagree with it.
 ///
 /// `<translated event>` is the whole of it, as [encodeTranslatedEvent] writes
 /// it, so whatever hands
@@ -240,10 +243,10 @@ final class EventAdmittedToMission extends AdmissionDecision
   };
 
   /// Where replies go, on an admission that starts a mission or a
-  /// trajectory: [translatedEvent]'s endpoint, copied to the entry's top
-  /// level beside [trajectoryMakeup] so a reader of a trajectory's start, such as the
-  /// airlock, has it without decoding the translated event. Null on any
-  /// other admission, and when the module named none.
+  /// trajectory: [translatedEvent]'s endpoint, which a follower of
+  /// trajectories reads from the translated event's own `replyEndpoint`
+  /// without decoding the rest. Null on any other admission, and when the
+  /// module named none.
   ReplyEndpoint? get replyEndpoint =>
       starts(placement) ? translatedEvent.replyEndpoint : null;
 

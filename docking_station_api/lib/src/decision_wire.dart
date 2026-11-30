@@ -7,12 +7,7 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show
-        AddressInExternalSystem,
-        ReplyEndpoint,
-        SourceMessageId,
-        decodeReplyEndpoint,
-        encodeReplyEndpoint;
+    show AddressInExternalSystem, SourceMessageId;
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind, ObjectId;
 import 'package:is_shapes/is_shapes.dart'
     show DecidedBy, MissionId, TrajectoryId;
@@ -45,9 +40,6 @@ import 'translated_event_wire.dart';
       }
       if (decision.trajectoryMakeup case final makeup?) {
         json['trajectoryMakeup'] = makeup;
-      }
-      if (decision.replyEndpoint case final endpoint?) {
-        json['replyEndpoint'] = encodeReplyEndpoint(endpoint);
       }
       if (decision.startsTurn case final startsTurn?) {
         json['startsTurn'] = startsTurn;
@@ -288,18 +280,6 @@ EventAdmittedToMission? _admitted(
     if (trajectoryMakeup == null) return null;
     fields.add('trajectoryMakeup');
   }
-  ReplyEndpoint? replyEndpoint;
-  if (json.has('replyEndpoint')) {
-    try {
-      replyEndpoint = decodeReplyEndpoint(
-        json.raw('replyEndpoint'),
-        'replyEndpoint',
-      );
-    } on FormatException {
-      return null;
-    }
-    fields.add('replyEndpoint');
-  }
   bool? startsTurn;
   if (json.has('startsTurn')) {
     if (json.raw('startsTurn') case final bool value) {
@@ -323,9 +303,6 @@ EventAdmittedToMission? _admitted(
     trajectoryMakeup: trajectoryMakeup,
     startsTurn: startsTurn,
   );
-  // The copy is exactly the translated event's endpoint on an entry that
-  // starts something, and absent otherwise.
-  if (replyEndpoint != decision.replyEndpoint) return null;
   return decision;
 }
 
