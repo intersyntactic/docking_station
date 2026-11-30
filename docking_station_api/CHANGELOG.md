@@ -11,21 +11,42 @@ the newest rules version's.
 - Decision format 2, and only 2. An entry in format 1, or with no format,
   is refused for its format by both readers, as format 2 is by an older
   one, so a logbook holding both shapes says why.
+- `EventAdmittedToMission` is sealed, with one case for each place an
+  admission may go, each holding only the events that may go there, so a
+  join, a change or a verdict can't be built as starting a trajectory:
+  `SaidOnTrajectory(trajectory, startsTurn)` and
+  `SaidStartsTrajectory(mission, trajectoryMakeup)`, under
+  `MessageSaidAdmitted`, whose `startsTurn` is always true on a start;
+  `EventAboutEarlierMessageOnTrajectory(trajectory)`; and
+  `JoinIntoMission(mission)` and `JoinStartsMission(trajectoryMakeup)`,
+  under `JoinAdmitted`. `AdmittedPlacement`, `OnTrajectory`,
+  `StartsTrajectory`, `IntoMission` and `EventAdmittedToMission.starts` are
+  gone, and so are the constructor's checks, which the cases replace. The
+  wire is unchanged: `decodeDecision` reads each shape as exactly one case
+  and refuses every other combination.
+- A new sealed `EventAboutEarlierMessage`, with `earlierMessage`, over
+  `MessageChanged` and `ShownMessageJudged`.
+- The follower refuses an admission whose event may not go where it says,
+  such as a join that starts a trajectory, which it used to read as a
+  start. It now refuses an event case it doesn't know, as
+  `decodeDecision` does.
+- `DecisionEntryKind` is `DockingStationEntryKind`, since it holds the
+  rules version too, and its `all` is `decisions`.
 - An admission that starts something holds `trajectoryMakeup` where it
   held `rules`: flight_rules' `TrajectoryMakeup`, passed through unread as
-  before. `EventAdmittedToMission.rules` is `trajectoryMakeup`.
+  before.
 - The reply endpoint is written once, as the translated event's own
   `replyEndpoint`. The copy beside it is gone, with the check that the two
   agreed, so the follower and `decodeDecision` can't read different
   destinations. The follower reads that one field without decoding the
   rest of the event.
-- A `rules-version` entry, `DecisionEntryKind.rulesVersion`, is a version
+- A `rules-version` entry, `DockingStationEntryKind.rulesVersion`, is a version
   of the rules table: its body is the table as `RulesTable.toJson` writes
   it, and the version is the entry's own hash, as an `EntryId` so
   flight_rules' `RulesVersion` takes it as it is. An operator command
   writes it as a user of its own, never the service, version 1 before any
-  admission. It is not a decision, so `DecisionEntryKind.all` leaves it
-  out.
+  admission. It is not a decision, so `DockingStationEntryKind.decisions`
+  leaves it out.
 - `readForTrajectoryFollowers<M, T>` takes `trajectoryMakeup:` and
   `rulesTable:`, each a parser that throws a `FormatException` for JSON
   that isn't one, as `TrajectoryMakeup.fromJson` and `RulesTable.fromJson`

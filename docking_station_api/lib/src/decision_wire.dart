@@ -29,20 +29,25 @@ import 'translated_event_wire.dart';
   switch (decision) {
     case EventAdmittedToMission():
       json['translatedEvent'] = encodeTranslatedEvent(decision.translatedEvent);
-      switch (decision.placement) {
-        case OnTrajectory(:final trajectory):
-          json['trajectory'] = trajectory.hex;
-        case StartsTrajectory(:final mission):
+      switch (decision) {
+        case SaidOnTrajectory(:final trajectory, :final startsTurn):
+          json
+            ..['trajectory'] = trajectory.hex
+            ..['startsTurn'] = startsTurn;
+        case SaidStartsTrajectory(:final mission, :final trajectoryMakeup):
           json['startsTrajectory'] = true;
           _mission(json, mission);
-        case IntoMission(:final mission):
-          _mission(json, mission);
-      }
-      if (decision.trajectoryMakeup case final makeup?) {
-        json['trajectoryMakeup'] = makeup;
-      }
-      if (decision.startsTurn case final startsTurn?) {
-        json['startsTurn'] = startsTurn;
+          json
+            ..['trajectoryMakeup'] = trajectoryMakeup
+            ..['startsTurn'] = true;
+        case EventAboutEarlierMessageOnTrajectory(:final trajectory):
+          json['trajectory'] = trajectory.hex;
+        case JoinIntoMission(:final mission):
+          json['mission'] = mission.hex;
+        case JoinStartsMission(:final trajectoryMakeup):
+          json
+            ..['startsMission'] = true
+            ..['trajectoryMakeup'] = trajectoryMakeup;
       }
     case MissionEnded(:final mission):
       json['mission'] = mission.hex;
@@ -91,10 +96,11 @@ import 'translated_event_wire.dart';
       }
   }
   final kind = switch (decision) {
-    EventAdmittedToMission() => DecisionEntryKind.eventAdmittedToMission,
-    EventNotAdmittedToMission() => DecisionEntryKind.eventNotAdmittedToMission,
-    MissionEnded() => DecisionEntryKind.missionEnded,
-    TrajectoryClosed() => DecisionEntryKind.trajectoryClosed,
+    EventAdmittedToMission() => DockingStationEntryKind.eventAdmittedToMission,
+    EventNotAdmittedToMission() =>
+      DockingStationEntryKind.eventNotAdmittedToMission,
+    MissionEnded() => DockingStationEntryKind.missionEnded,
+    TrajectoryClosed() => DockingStationEntryKind.trajectoryClosed,
   };
   return (kind, Uint8List.fromList(utf8.encode(jsonEncode(json))));
 }
@@ -161,23 +167,23 @@ AdmissionDecision? decodeDecision(Kind kind, Uint8List body) {
   final by = _read(json.raw('by'), _decidedBy);
   if (by == null) return null;
   // A close by an operator is the one decision at no event.
-  if (kind == DecisionEntryKind.trajectoryClosed && !json.has('event')) {
+  if (kind == DockingStationEntryKind.trajectoryClosed && !json.has('event')) {
     return _closedByOperator(by, json);
   }
   final event = _read(json.raw('event'), ObjectId.parse);
   if (event == null) return null;
-  if (kind == DecisionEntryKind.eventAdmittedToMission) {
+  if (kind == DockingStationEntryKind.eventAdmittedToMission) {
     return _admitted(event, by, json);
   }
-  if (kind == DecisionEntryKind.eventNotAdmittedToMission) {
+  if (kind == DockingStationEntryKind.eventNotAdmittedToMission) {
     return _notAdmitted(event, by, json);
   }
-  if (kind == DecisionEntryKind.missionEnded) {
+  if (kind == DockingStationEntryKind.missionEnded) {
     final mission = _read(json.raw('mission'), MissionId.parse);
     if (mission == null || json.keys.length != 3) return null;
     return MissionEnded(event, by: by, mission: mission);
   }
-  if (kind == DecisionEntryKind.trajectoryClosed) {
+  if (kind == DockingStationEntryKind.trajectoryClosed) {
     return _closed(event, by, json);
   }
   return null;
@@ -244,81 +250,100 @@ AddressedEvent? _translatedEvent(JsonObject json) {
 /// The [DecidedBy] named [name]; null for any other name.
 DecidedBy? _decidedBy(String name) => DecidedBy.values.asNameMap()[name];
 
+/// The admission [json] writes: each case's fields, and only those, for the
+/// one kind of event that case holds. Any other combination is null.
 EventAdmittedToMission? _admitted(
   ObjectId event,
   DecidedBy by,
   JsonObject json,
 ) {
-  final AdmissibleEvent translatedEvent;
-  if (_translatedEvent(json) case final AdmissibleEvent admissible) {
-    translatedEvent = admissible;
-  } else {
-    return null;
-  }
-  final fields = {'event', 'by', 'translatedEvent'};
+  // The case's own fields are these, beside `event`, `by` and
+  // `translatedEvent`.
+  bool exactly(Set<String> fields) =>
+      json.keys.length == 3 + fields.length && fields.every(json.has);
+  final trajectory = _read(json.raw('trajectory'), TrajectoryId.parse);
+  final trajectoryMakeup = JsonObject.parse(json.raw('trajectoryMakeup'));
+  final startsTurn = json.raw('startsTurn');
 
-  final AdmittedPlacement placement;
-  if (json.has('trajectory')) {
-    final trajectory = _read(json.raw('trajectory'), TrajectoryId.parse);
-    if (trajectory == null) return null;
-    fields.add('trajectory');
-    placement = OnTrajectory(trajectory);
-  } else {
-    final mission = _readMission(json, fields);
-    if (mission == null) return null;
-    if (json.has('startsTrajectory')) {
-      if (json.raw('startsTrajectory') != true) return null;
-      fields.add('startsTrajectory');
-      placement = StartsTrajectory(mission);
-    } else {
-      placement = IntoMission(mission);
-    }
-  }
-  JsonObject? trajectoryMakeup;
-  if (json.has('trajectoryMakeup')) {
-    trajectoryMakeup = JsonObject.parse(json.raw('trajectoryMakeup'));
-    if (trajectoryMakeup == null) return null;
-    fields.add('trajectoryMakeup');
-  }
-  bool? startsTurn;
-  if (json.has('startsTurn')) {
-    if (json.raw('startsTurn') case final bool value) {
-      startsTurn = value;
-    } else {
+  switch (_translatedEvent(json)) {
+    case final MessageSaid said:
+      if (trajectory != null &&
+          startsTurn is bool &&
+          exactly({'trajectory', 'startsTurn'})) {
+        return SaidOnTrajectory(
+          event,
+          by: by,
+          translatedEvent: said,
+          trajectory: trajectory,
+          startsTurn: startsTurn,
+        );
+      }
+      final (mission, missionField) = _readMission(json) ?? (null, null);
+      if (mission == null ||
+          missionField == null ||
+          trajectoryMakeup == null ||
+          json.raw('startsTrajectory') != true ||
+          startsTurn != true ||
+          !exactly({
+            'startsTrajectory',
+            missionField,
+            'trajectoryMakeup',
+            'startsTurn',
+          })) {
+        return null;
+      }
+      return SaidStartsTrajectory(
+        event,
+        by: by,
+        translatedEvent: said,
+        mission: mission,
+        trajectoryMakeup: trajectoryMakeup,
+      );
+    case final EventAboutEarlierMessage about:
+      if (trajectory == null || !exactly({'trajectory'})) return null;
+      return EventAboutEarlierMessageOnTrajectory(
+        event,
+        by: by,
+        translatedEvent: about,
+        trajectory: trajectory,
+      );
+    case final ActorsJoinedAddress joined:
+      if (_read(json.raw('mission'), MissionId.parse) case final mission?
+          when exactly({'mission'})) {
+        return JoinIntoMission(
+          event,
+          by: by,
+          translatedEvent: joined,
+          mission: mission,
+        );
+      }
+      if (json.raw('startsMission') != true ||
+          trajectoryMakeup == null ||
+          !exactly({'startsMission', 'trajectoryMakeup'})) {
+        return null;
+      }
+      return JoinStartsMission(
+        event,
+        by: by,
+        translatedEvent: joined,
+        trajectoryMakeup: trajectoryMakeup,
+      );
+    case PersonAskedToCloseTrajectory() || null:
       return null;
-    }
-    fields.add('startsTurn');
   }
-  if (json.keys.length != fields.length) return null;
-  if ((trajectoryMakeup != null) != EventAdmittedToMission.starts(placement)) {
-    return null;
-  }
-  if ((startsTurn != null) != (translatedEvent is MessageSaid)) return null;
-  if (placement is StartsTrajectory && startsTurn == false) return null;
-  final decision = EventAdmittedToMission(
-    event,
-    by: by,
-    translatedEvent: translatedEvent,
-    placement: placement,
-    trajectoryMakeup: trajectoryMakeup,
-    startsTurn: startsTurn,
-  );
-  return decision;
 }
 
-MissionPlacement? _readMission(JsonObject json, Set<String> fields) {
+/// The mission [json] names, and the field it names it by; null unless
+/// exactly one of `mission` and `startsMission` is there and well formed.
+(MissionPlacement, String)? _readMission(JsonObject json) {
   final inMission = json.has('mission');
-  final starts = json.has('startsMission');
-  if (inMission == starts) return null;
+  if (inMission == json.has('startsMission')) return null;
   if (inMission) {
     final mission = _read(json.raw('mission'), MissionId.parse);
-    if (mission == null) return null;
-    fields.add('mission');
-    return InMission(mission);
+    return mission == null ? null : (InMission(mission), 'mission');
   }
   if (json.raw('startsMission') != true) return null;
-  fields.add('startsMission');
-  return const StartsMission();
+  return (const StartsMission(), 'startsMission');
 }
 
 EventNotAdmittedToMission? _notAdmitted(

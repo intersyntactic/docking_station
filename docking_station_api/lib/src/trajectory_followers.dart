@@ -169,7 +169,7 @@ final class UnreadableForTrajectoryFollowers<M, T>
 }
 
 /// The kinds of entry the docking station writes, as their headers name
-/// them. `DecisionEntryKind` holds the same five, but its library loads what
+/// them. `DockingStationEntryKind` holds the same five, but its library loads what
 /// decodes what people said; a test holds that the two agree.
 enum DecisionKindForTrajectoryFollowers {
   rulesVersion('rules-version'),
@@ -345,133 +345,164 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
   UnreadableForTrajectoryFollowers<M, T> unreadable(String why) =>
       UnreadableForTrajectoryFollowers(why);
 
-  final fields = {'event', 'by', 'translatedEvent'};
-  final eventCase = _eventCase(json);
+  // The case's own fields are these, beside `event`, `by` and
+  // `translatedEvent`, as decodeDecision reads each case.
+  UnreadableForTrajectoryFollowers<M, T>? unlessExactly(Set<String> fields) {
+    if (json.keys.length == 3 + fields.length && fields.every(json.has)) {
+      return null;
+    }
+    return unreadable(
+      'not exactly `event`, `by`, `translatedEvent`, '
+      '${fields.map((f) => '`$f`').join(', ')}: ${json.keys.join(', ')}',
+    );
+  }
+
+  // Which event it is decides where it may go, so a case this version
+  // doesn't read is a reason to stop, as decodeDecision refuses it.
+  final eventCase = switch (_eventCase(json)) {
+    final wire? => TranslatedEventCase.parse(wire),
+    null => null,
+  };
   if (eventCase == null) {
-    return unreadable('`translatedEvent` names no case');
+    return unreadable('`translatedEvent` names no case this reads');
   }
+  final trajectory = _id(json, 'trajectory', TrajectoryId.parse);
 
-  // Where it goes: under a trajectory, or into a mission, starting a trajectory
-  // or not.
-  TrajectoryId? onTrajectory;
-  MissionId? inMission;
-  var startsMission = false;
-  var startsTrajectory = false;
-  if (json.has('trajectory')) {
-    onTrajectory = _id(json, 'trajectory', TrajectoryId.parse);
-    if (onTrajectory == null) return unreadable('`trajectory` is not an id');
-    fields.add('trajectory');
-  } else {
-    if (json.has('mission') == json.has('startsMission')) {
-      return unreadable('not exactly one of `mission` and `startsMission`');
-    }
-    if (json.has('mission')) {
-      inMission = _id(json, 'mission', MissionId.parse);
-      if (inMission == null) return unreadable('`mission` is not an id');
-      fields.add('mission');
-    } else {
-      if (json.raw('startsMission') != true) {
-        return unreadable('`startsMission` is not true');
+  switch (eventCase) {
+    // Something said, on a trajectory already started.
+    case TranslatedEventCase.messageSaid when json.has('trajectory'):
+      if (trajectory == null) return unreadable('`trajectory` is not an id');
+      if (json.raw('startsTurn') is! bool) {
+        return unreadable('`startsTurn` is not a bool');
       }
-      startsMission = true;
-      fields.add('startsMission');
-    }
-    if (json.has('startsTrajectory')) {
+      return unlessExactly({'trajectory', 'startsTurn'}) ??
+          EventGoesOnTrajectory(event: event, by: by, trajectory: trajectory);
+
+    // Something said, starting a trajectory: the one way one starts.
+    case TranslatedEventCase.messageSaid:
       if (json.raw('startsTrajectory') != true) {
-        return unreadable('`startsTrajectory` is not true');
+        return unreadable(
+          'something said that neither goes on a trajectory nor starts one',
+        );
       }
-      startsTrajectory = true;
-      fields.add('startsTrajectory');
-    }
-  }
+      if (json.raw('startsTurn') != true) {
+        return unreadable(
+          'a trajectory started by something that starts no '
+          'turn',
+        );
+      }
+      final (mission, missionField) = switch ((
+        json.has('mission'),
+        json.raw('startsMission'),
+      )) {
+        (true, null) => (_id(json, 'mission', MissionId.parse), 'mission'),
+        (false, true) => (MissionId.of(entry), 'startsMission'),
+        _ => (null, ''),
+      };
+      if (mission == null) {
+        return unreadable(
+          'not exactly one of a `mission` id and `startsMission` true',
+        );
+      }
+      if (unlessExactly({
+            'startsTrajectory',
+            missionField,
+            'trajectoryMakeup',
+            'startsTurn',
+          })
+          case final refused?) {
+        return refused;
+      }
+      final M makeup;
+      final ReplyEndpoint? replyEndpoint;
+      try {
+        makeup = _makeup(json, trajectoryMakeup);
+        replyEndpoint = _replyEndpoint(json);
+      } on FormatException catch (e) {
+        return unreadable(e.message);
+      }
+      final (address, containingAddress) = _addresses(json) ?? (null, null);
+      if (address == null) {
+        return unreadable('`translatedEvent`\'s addresses are not addresses');
+      }
+      return TrajectoryStarts(
+        event: event,
+        by: by,
+        trajectory: TrajectoryId.of(entry),
+        mission: mission,
+        address: address,
+        containingAddress: containingAddress,
+        trajectoryMakeup: makeup,
+        replyEndpoint: replyEndpoint,
+      );
 
-  // A makeup exactly when it starts a mission or a trajectory, as
-  // EventAdmittedToMission. A record, since M itself may hold null.
-  final (M,)? read;
-  if (json.has('trajectoryMakeup')) {
-    final object = JsonObject.parse(json.raw('trajectoryMakeup'));
-    if (object == null) {
-      return unreadable('`trajectoryMakeup` is not a JSON object');
-    }
-    try {
-      read = (trajectoryMakeup(object),);
-    } on FormatException catch (e) {
-      return unreadable('`trajectoryMakeup` is not a makeup: ${e.message}');
-    }
-    fields.add('trajectoryMakeup');
-  } else {
-    read = null;
-  }
-  if ((read != null) != (startsTrajectory || startsMission)) {
-    return unreadable(
-      '`trajectoryMakeup` not given exactly when something starts',
-    );
-  }
+    // A change or a verdict, on the trajectory already there.
+    case TranslatedEventCase.messageChanged ||
+        TranslatedEventCase.shownMessageJudged:
+      if (json.has('startsTrajectory')) {
+        return unreadable('a change or a verdict never starts a trajectory');
+      }
+      if (trajectory == null) {
+        return unreadable('a change or a verdict not on a trajectory id');
+      }
+      return unlessExactly({'trajectory'}) ??
+          EventGoesOnTrajectory(event: event, by: by, trajectory: trajectory);
 
-  // Whether it starts a turn, exactly for something said, and never
-  // false on a trajectory's start.
-  // A case this version doesn't know is still no reason to stop: only its
-  // being something said changes what the entry must hold.
-  final said =
-      TranslatedEventCase.parse(eventCase) == TranslatedEventCase.messageSaid;
-  if (json.has('startsTurn') != said) {
-    return unreadable('`startsTurn` not given exactly for something said');
-  }
-  if (said) {
-    final startsTurn = json.raw('startsTurn');
-    if (startsTurn is! bool) return unreadable('`startsTurn` is not a bool');
-    if (startsTrajectory && !startsTurn) {
-      return unreadable('a path started by something that starts no turn');
-    }
-    fields.add('startsTurn');
-  }
+    // A join, into a mission or starting one, and never a trajectory.
+    case TranslatedEventCase.actorsJoinedAddress:
+      if (json.has('startsTrajectory') || json.has('trajectory')) {
+        return unreadable('a join never starts or goes on a trajectory');
+      }
+      if (json.has('mission')) {
+        final mission = _id(json, 'mission', MissionId.parse);
+        if (mission == null) return unreadable('`mission` is not an id');
+        return unlessExactly({'mission'}) ??
+            EventJoinsMission(event: event, by: by, mission: mission);
+      }
+      if (json.raw('startsMission') != true) {
+        return unreadable(
+          'a join that neither goes into a mission nor '
+          'starts one',
+        );
+      }
+      if (unlessExactly({'startsMission', 'trajectoryMakeup'})
+          case final refused?) {
+        return refused;
+      }
+      // Read though nothing here returns them, as on anything that starts,
+      // so a follower refuses what decodeDecision refuses.
+      try {
+        _makeup(json, trajectoryMakeup);
+        _replyEndpoint(json);
+      } on FormatException catch (e) {
+        return unreadable(e.message);
+      }
+      return EventJoinsMission(
+        event: event,
+        by: by,
+        mission: MissionId.of(entry),
+      );
 
-  if (json.keys.length != fields.length) {
-    return unreadable(
-      'fields beyond ${fields.join(', ')}: '
-      '${json.keys.where((k) => !fields.contains(k)).join(', ')}',
-    );
+    case TranslatedEventCase.personAskedToCloseTrajectory:
+      return unreadable(
+        'a close is a `trajectory-closed` entry, never an '
+        'admission',
+      );
   }
-  if (onTrajectory != null) {
-    return EventGoesOnTrajectory(
-      event: event,
-      by: by,
-      trajectory: onTrajectory,
-    );
+}
+
+/// [json]'s `trajectoryMakeup`, read by [parse]. Throws a [FormatException]
+/// when it is missing, or isn't a makeup.
+M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) {
+  final object = JsonObject.parse(json.raw('trajectoryMakeup'));
+  if (object == null) {
+    throw const FormatException('`trajectoryMakeup` is not a JSON object');
   }
-  // Where replies go, on anything that starts: the translated event's own
-  // field, written once, read without decoding the rest of the event, as
-  // decodeDecision reads it whatever the admission starts.
-  ReplyEndpoint? replyEndpoint;
-  if (read != null) {
-    try {
-      replyEndpoint = _replyEndpoint(json);
-    } on FormatException catch (e) {
-      return unreadable(e.message);
-    }
+  try {
+    return parse(object);
+  } on FormatException catch (e) {
+    throw FormatException('`trajectoryMakeup` is not a makeup: ${e.message}');
   }
-  final mission = inMission ?? MissionId.of(entry);
-  if (!startsTrajectory) {
-    return EventJoinsMission(event: event, by: by, mission: mission);
-  }
-  // Never null here: a makeup is given exactly when something starts.
-  if (read == null) {
-    return unreadable('a trajectory start with no `trajectoryMakeup`');
-  }
-  final (address, containingAddress) = _addresses(json) ?? (null, null);
-  if (address == null) {
-    return unreadable('`translatedEvent`\'s addresses are not addresses');
-  }
-  return TrajectoryStarts(
-    event: event,
-    by: by,
-    trajectory: TrajectoryId.of(entry),
-    mission: mission,
-    address: address,
-    containingAddress: containingAddress,
-    trajectoryMakeup: read.$1,
-    replyEndpoint: replyEndpoint,
-  );
 }
 
 /// The reply endpoint [json]'s `translatedEvent` holds, decoded alone; null

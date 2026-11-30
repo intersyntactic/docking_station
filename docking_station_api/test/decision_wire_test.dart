@@ -53,6 +53,16 @@ final said = MessageSaid(
   forTheAgent: WhetherForTheAgent.mentionsTheAgent,
 );
 
+final joined = ActorsJoinedAddress.of(
+  addressInExternalSystem: containingAddress,
+  containingAddress: null,
+  addressedTo: null,
+  replyEndpoint: null,
+  from: from,
+  key: key,
+  joiners: [from, ActorId.parse('teams:bot')!],
+)!;
+
 /// One translated event of each case, each read back as itself.
 final translatedEvents = <AdmissibleEvent>[
   said,
@@ -76,15 +86,7 @@ final translatedEvents = <AdmissibleEvent>[
     message: message,
     change: const Deleted(),
   ),
-  ActorsJoinedAddress.of(
-    addressInExternalSystem: containingAddress,
-    containingAddress: null,
-    addressedTo: null,
-    replyEndpoint: null,
-    from: from,
-    key: key,
-    joiners: [from, ActorId.parse('teams:bot')!],
-  )!,
+  joined,
   ShownMessageJudged(
     addressInExternalSystem: addressInExternalSystem,
     containingAddress: containingAddress,
@@ -110,17 +112,26 @@ final closeAsked = PersonAskedToCloseTrajectory(
 
 final makeup = JsonObject.of({'tools': 'all'});
 
-EventAdmittedToMission _admitted(AdmittedPlacement placement, DecidedBy by) =>
-    EventAdmittedToMission(
+SaidStartsTrajectory _saidStarts(MissionPlacement mission, DecidedBy by) =>
+    SaidStartsTrajectory(
       event,
       by: by,
       translatedEvent: said,
-      placement: placement,
-      trajectoryMakeup: EventAdmittedToMission.starts(placement)
-          ? makeup
-          : null,
-      startsTurn: true,
+      mission: mission,
+      trajectoryMakeup: makeup,
     );
+
+SaidOnTrajectory _saidOn(
+  TrajectoryId trajectory,
+  DecidedBy by, {
+  bool startsTurn = true,
+}) => SaidOnTrajectory(
+  event,
+  by: by,
+  translatedEvent: said,
+  trajectory: trajectory,
+  startsTurn: startsTurn,
+);
 
 /// The mission and trajectory [everyDecision]'s decisions name.
 final everyDecisionMission = MissionId.parse(_b)!;
@@ -131,31 +142,25 @@ List<AdmissionDecision> everyDecision(DecidedBy by) {
   final mission = everyDecisionMission;
   final trajectory = everyDecisionTrajectory;
   return [
-    _admitted(OnTrajectory(trajectory), by),
-    _admitted(StartsTrajectory(InMission(mission)), by),
-    _admitted(const StartsTrajectory(StartsMission()), by),
+    _saidOn(trajectory, by),
+    _saidOn(trajectory, by, startsTurn: false),
+    _saidStarts(InMission(mission), by),
+    _saidStarts(const StartsMission(), by),
     for (final translatedEvent in translatedEvents)
-      EventAdmittedToMission(
-        event,
-        by: by,
-        translatedEvent: translatedEvent,
-        placement: OnTrajectory(trajectory),
-        startsTurn: translatedEvent is MessageSaid ? true : null,
-      ),
-    EventAdmittedToMission(
+      if (translatedEvent case final EventAboutEarlierMessage about)
+        EventAboutEarlierMessageOnTrajectory(
+          event,
+          by: by,
+          translatedEvent: about,
+          trajectory: trajectory,
+        ),
+    JoinIntoMission(event, by: by, translatedEvent: joined, mission: mission),
+    JoinStartsMission(
       event,
       by: by,
-      translatedEvent: said,
-      placement: OnTrajectory(trajectory),
-      startsTurn: false,
+      translatedEvent: joined,
+      trajectoryMakeup: makeup,
     ),
-    EventAdmittedToMission(
-      event,
-      by: by,
-      translatedEvent: translatedEvents[3],
-      placement: IntoMission(InMission(mission)),
-    ),
-    _admitted(const IntoMission(StartsMission()), by),
     MissionEnded(event, by: by, mission: mission),
     TrajectoryClosedBecausePersonAsked(
       event,
@@ -310,9 +315,9 @@ void main() {
 
   test('an admission that starts a mission and its first trajectory', () {
     final entry = encodeDecision(
-      _admitted(const StartsTrajectory(StartsMission()), DecidedBy.rules),
+      _saidStarts(const StartsMission(), DecidedBy.rules),
     );
-    expect(entry.$1, DecisionEntryKind.eventAdmittedToMission);
+    expect(entry.$1, DockingStationEntryKind.eventAdmittedToMission);
     expect(
       _text(entry),
       '{"decisionFormat":2,'
@@ -334,17 +339,11 @@ void main() {
         jsonDecode(utf8.decode(encodeDecision(decision).$2))
             as Map<String, Object?>;
     EventAdmittedToMission? read(Map<String, Object?> json) => decodeDecision(
-      DecisionEntryKind.eventAdmittedToMission,
+      DockingStationEntryKind.eventAdmittedToMission,
       Uint8List.fromList(utf8.encode(jsonEncode(json))),
     ) as EventAdmittedToMission?;
-    final starts = _admitted(
-      const StartsTrajectory(StartsMission()),
-      DecidedBy.rules,
-    );
-    final onTrajectory = _admitted(
-      OnTrajectory(TrajectoryId.parse(_c)!),
-      DecidedBy.rules,
-    );
+    final starts = _saidStarts(const StartsMission(), DecidedBy.rules);
+    final onTrajectory = _saidOn(TrajectoryId.parse(_c)!, DecidedBy.rules);
     expect(starts.replyEndpoint, replyEndpoint);
     expect(onTrajectory.replyEndpoint, isNull);
     expect(json(starts).containsKey('replyEndpoint'), isFalse);
@@ -382,16 +381,15 @@ void main() {
     ]) {
       final entry = jsonDecode(
         utf8.decode(
-          encodeDecision(
-            _admitted(const StartsTrajectory(StartsMission()), DecidedBy.rules),
-          ).$2,
+          encodeDecision(_saidStarts(const StartsMission(), DecidedBy.rules))
+              .$2,
         ),
       ) as Map<String, Object?>;
       (entry['translatedEvent']! as Map<String, Object?>)['replyEndpoint'] =
           endpoint;
       expect(
         decodeDecision(
-          DecisionEntryKind.eventAdmittedToMission,
+          DockingStationEntryKind.eventAdmittedToMission,
           Uint8List.fromList(utf8.encode(jsonEncode(entry))),
         ),
         isNull,
@@ -404,7 +402,7 @@ void main() {
     'an entry naming a field twice is refused, even with the same value',
     () {
       final (kind, body) = encodeDecision(
-        _admitted(const StartsTrajectory(StartsMission()), DecidedBy.rules),
+        _saidStarts(const StartsMission(), DecidedBy.rules),
       );
       final text = utf8.decode(body);
       final MapEntry(:key, :value) =
@@ -453,7 +451,7 @@ void main() {
         of: ObjectId.parse(_b)!,
       ),
     );
-    expect(entry.$1, DecisionEntryKind.eventNotAdmittedToMission);
+    expect(entry.$1, DockingStationEntryKind.eventNotAdmittedToMission);
     expect(
       _text(entry),
       '{"decisionFormat":2,"event":"$_a","by":"rules","why":"duplicate-event",'
@@ -471,7 +469,7 @@ void main() {
         reason: 'clearing test trajectories',
       ),
     );
-    expect(entry.$1, DecisionEntryKind.trajectoryClosed);
+    expect(entry.$1, DockingStationEntryKind.trajectoryClosed);
     expect(
       _text(entry),
       '{"decisionFormat":2,"by":"person","trajectory":"$_c","mission":"$_b",'
@@ -499,7 +497,7 @@ void main() {
   // reader rename together. These are the words already promised to
   // infra's sender rows, loop_launcher and the airlock.
   test('the logbook words are the ones promised to their readers', () {
-    expect(DecisionEntryKind.all.map((kind) => kind.name), {
+    expect(DockingStationEntryKind.decisions.map((kind) => kind.name), {
       'event-admitted-to-mission',
       'event-not-admitted-to-mission',
       'mission-ended',
@@ -601,24 +599,25 @@ void main() {
       'startsTurn': true,
     };
     expect(
-      decodeDecision(DecisionEntryKind.eventAdmittedToMission, bytes(good)),
+      decodeDecision(
+        DockingStationEntryKind.eventAdmittedToMission,
+        bytes(good),
+      ),
       isNotNull,
     );
     expect(
       decodeDecision(
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         bytes({...good, 'startsTurn': false}),
       ),
       isNotNull,
     );
     final (joinKind, joinBody) = encodeDecision(
-      EventAdmittedToMission(
+      JoinIntoMission(
         event,
         by: DecidedBy.rules,
-        translatedEvent: translatedEvents
-            .whereType<ActorsJoinedAddress>()
-            .single,
-        placement: IntoMission(InMission(MissionId.parse(_b)!)),
+        translatedEvent: joined,
+        mission: MissionId.parse(_b)!,
       ),
     );
     final join = jsonDecode(utf8.decode(joinBody)) as Map<String, Object?>;
@@ -643,69 +642,69 @@ void main() {
     final bad = <(Kind, Map<String, Object?>)>[
       // Something said must say whether it starts a turn, as a bool.
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {...good}..remove('startsTurn'),
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {...good, 'startsTurn': 'yes'},
       ),
       // Nothing but something said says it.
       (joinKind, {...join, 'startsTurn': true}),
-      (DecisionEntryKind.eventNotAdmittedToMission, good),
-      (DecisionEntryKind.eventAdmittedToMission, {...good, 'extra': 1}),
+      (DockingStationEntryKind.eventNotAdmittedToMission, good),
+      (DockingStationEntryKind.eventAdmittedToMission, {...good, 'extra': 1}),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {...good}..remove('translatedEvent'),
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {...good, 'translatedEvent': 'message-said'},
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {
           ...good,
           'translatedEvent': {...translatedEvent, 'extra': 1},
         },
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {
           ...good,
           'translatedEvent': {...translatedEvent}..remove('key'),
         },
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {
           ...good,
           'translatedEvent': {...translatedEvent, 'case': 'x'},
         },
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {
           ...good,
           'translatedEvent': {...translatedEvent, 'from': 'teams:p'},
         },
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {
           ...good,
           'translatedEvent': {...translatedEvent, 'containingAddress': null},
         },
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {
           ...good,
           'translatedEvent': {...translatedEvent, 'addressedTo': null},
         },
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {
           ...good,
           'translatedEvent': {
@@ -715,7 +714,7 @@ void main() {
         },
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {
           ...good,
           'translatedEvent': {
@@ -725,7 +724,7 @@ void main() {
         },
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {
           ...good,
           'translatedEvent': {
@@ -737,7 +736,7 @@ void main() {
         },
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {
           ...good,
           'translatedEvent': {
@@ -750,28 +749,34 @@ void main() {
         },
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {...good, 'addressInExternalSystem': 'teams:c'},
       ),
-      (DecisionEntryKind.eventAdmittedToMission, {...good}..remove('by')),
-      (DecisionEntryKind.eventAdmittedToMission, {...good, 'by': 'nick'}),
-      (DecisionEntryKind.eventAdmittedToMission, {...good, 'by': null}),
-      (DecisionEntryKind.eventAdmittedToMission, {...good, 'event': 'nothex'}),
-      (DecisionEntryKind.eventAdmittedToMission, {...good, 'mission': _b}),
+      (DockingStationEntryKind.eventAdmittedToMission, {...good}..remove('by')),
+      (DockingStationEntryKind.eventAdmittedToMission, {...good, 'by': 'nick'}),
+      (DockingStationEntryKind.eventAdmittedToMission, {...good, 'by': null}),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
+        {...good, 'event': 'nothex'},
+      ),
+      (
+        DockingStationEntryKind.eventAdmittedToMission,
+        {...good, 'mission': _b},
+      ),
+      (
+        DockingStationEntryKind.eventAdmittedToMission,
         {...good}
           ..remove('trajectory')
           ..addAll({'mission': _b, 'startsMission': true}),
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {...good}
           ..remove('trajectory')
           ..addAll({'startsTrajectory': false, 'mission': _b}),
       ),
       (
-        DecisionEntryKind.eventNotAdmittedToMission,
+        DockingStationEntryKind.eventNotAdmittedToMission,
         {
           'event': _a,
           'by': 'rules',
@@ -780,24 +785,24 @@ void main() {
         },
       ),
       (
-        DecisionEntryKind.eventNotAdmittedToMission,
+        DockingStationEntryKind.eventNotAdmittedToMission,
         {'event': _a, 'by': 'rules', 'why': 'never-heard-of-it'},
       ),
       (
-        DecisionEntryKind.eventNotAdmittedToMission,
+        DockingStationEntryKind.eventNotAdmittedToMission,
         {'event': _a, 'why': 'no-translator-for-source'},
       ),
-      (DecisionEntryKind.missionEnded, {'event': _a, 'by': 'rules'}),
+      (DockingStationEntryKind.missionEnded, {'event': _a, 'by': 'rules'}),
       (
-        DecisionEntryKind.missionEnded,
+        DockingStationEntryKind.missionEnded,
         {'event': _a, 'by': 'rules', 'mission': 'x'},
       ),
       (
-        DecisionEntryKind.missionEnded,
+        DockingStationEntryKind.missionEnded,
         {'event': _a, 'by': 'rules', 'mission': _b, 'why': 'done'},
       ),
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {'event': _a, 'by': 'rules', 'mission': _b},
       ),
       (
@@ -806,37 +811,61 @@ void main() {
       ),
       // A close is never admitted, and only a close closes a trajectory.
       (
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         {...good, 'translatedEvent': closeAskedJson}..remove('startsTurn'),
       ),
       (
-        DecisionEntryKind.trajectoryClosed,
+        DockingStationEntryKind.trajectoryClosed,
         {...closed, 'translatedEvent': translatedEvent},
       ),
-      (DecisionEntryKind.trajectoryClosed, {...closed}..remove('mission')),
-      (DecisionEntryKind.trajectoryClosed, {...closed, 'startsTurn': true}),
+      (
+        DockingStationEntryKind.trajectoryClosed,
+        {...closed}..remove('mission'),
+      ),
+      (
+        DockingStationEntryKind.trajectoryClosed,
+        {...closed, 'startsTurn': true},
+      ),
       // A close by an operator is decided by a person, names who and why,
       // and never an event or a translated event.
-      (DecisionEntryKind.trajectoryClosed, {...byOperator, 'by': 'rules'}),
-      (DecisionEntryKind.trajectoryClosed, {...byOperator, 'event': _a}),
       (
-        DecisionEntryKind.trajectoryClosed,
+        DockingStationEntryKind.trajectoryClosed,
+        {...byOperator, 'by': 'rules'},
+      ),
+      (DockingStationEntryKind.trajectoryClosed, {...byOperator, 'event': _a}),
+      (
+        DockingStationEntryKind.trajectoryClosed,
         {...byOperator, 'translatedEvent': closeAskedJson},
       ),
-      (DecisionEntryKind.trajectoryClosed, {...byOperator}..remove('reason')),
-      (DecisionEntryKind.trajectoryClosed, {...byOperator, 'reason': ' '}),
-      (DecisionEntryKind.trajectoryClosed, {...byOperator, 'reason': 1}),
-      (DecisionEntryKind.trajectoryClosed, {...byOperator, 'operator': 'Nick'}),
-      (DecisionEntryKind.trajectoryClosed, {...byOperator}..remove('mission')),
-      (DecisionEntryKind.trajectoryClosed, {...byOperator, 'extra': 1}),
-      (DecisionEntryKind.missionEnded, {...byOperator}),
+      (
+        DockingStationEntryKind.trajectoryClosed,
+        {...byOperator}..remove('reason'),
+      ),
+      (
+        DockingStationEntryKind.trajectoryClosed,
+        {...byOperator, 'reason': ' '},
+      ),
+      (DockingStationEntryKind.trajectoryClosed, {...byOperator, 'reason': 1}),
+      (
+        DockingStationEntryKind.trajectoryClosed,
+        {...byOperator, 'operator': 'Nick'},
+      ),
+      (
+        DockingStationEntryKind.trajectoryClosed,
+        {...byOperator}..remove('mission'),
+      ),
+      (DockingStationEntryKind.trajectoryClosed, {...byOperator, 'extra': 1}),
+      (DockingStationEntryKind.missionEnded, {...byOperator}),
     ];
     expect(
-      decodeDecision(DecisionEntryKind.trajectoryClosed, bytes(closed)),
+      decodeDecision(DockingStationEntryKind.trajectoryClosed, bytes(closed)),
       isNotNull,
     );
     expect(
-      decodeDecision(DecisionEntryKind.trajectoryClosed, bytes(byOperator)),
+      decodeDecision(
+        DockingStationEntryKind.trajectoryClosed,
+        bytes(byOperator),
+      ),
       isA<TrajectoryClosedByOperator>(),
     );
     for (final (kind, json) in bad) {
@@ -849,7 +878,10 @@ void main() {
       'trajectoryMakeup': {'tools': 'all'},
     }..remove('trajectory');
     expect(
-      decodeDecision(DecisionEntryKind.eventAdmittedToMission, bytes(starts)),
+      decodeDecision(
+        DockingStationEntryKind.eventAdmittedToMission,
+        bytes(starts),
+      ),
       isNotNull,
     );
     for (final json in [
@@ -862,16 +894,46 @@ void main() {
       {...starts, 'trajectoryMakeup': null},
       // Something said that starts no turn starts no trajectory.
       {...starts, 'startsTurn': false},
+      // Something said goes on a trajectory or starts one, never into a
+      // mission alone.
+      {...starts}..remove('startsTrajectory'),
+      // Only something said starts a trajectory: never a join, a change or
+      // a verdict.
+      for (final other in [
+        encodeTranslatedEvent(joined),
+        for (final about
+            in translatedEvents.whereType<EventAboutEarlierMessage>())
+          encodeTranslatedEvent(about),
+      ]) ...[
+        {...starts, 'translatedEvent': other.asUncheckedMap()}
+          ..remove('startsTurn'),
+        {...starts, 'translatedEvent': other.asUncheckedMap()},
+      ],
+      // A join goes into a mission, never on a trajectory.
+      {
+        ...good,
+        'translatedEvent': encodeTranslatedEvent(joined).asUncheckedMap(),
+      }..remove('startsTurn'),
+      // A change or a verdict goes on a trajectory, never into a mission.
+      for (final about
+          in translatedEvents.whereType<EventAboutEarlierMessage>())
+        {
+          ...join,
+          'translatedEvent': encodeTranslatedEvent(about).asUncheckedMap(),
+        },
     ]) {
       expect(
-        decodeDecision(DecisionEntryKind.eventAdmittedToMission, bytes(json)),
+        decodeDecision(
+          DockingStationEntryKind.eventAdmittedToMission,
+          bytes(json),
+        ),
         isNull,
         reason: '$json',
       );
     }
     expect(
       decodeDecision(
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         Uint8List.fromList([0xff]),
       ),
       isNull,

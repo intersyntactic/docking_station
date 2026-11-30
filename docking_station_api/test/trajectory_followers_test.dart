@@ -58,20 +58,23 @@ DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
 );
 
 void main() {
-  test('names the four decision kinds DecisionEntryKind does, and its rules '
-      'version', () {
-    expect(
-      {for (final k in DecisionKindForTrajectoryFollowers.values) k.wire},
-      {
-        for (final k in DecisionEntryKind.all) k.name,
-        DecisionEntryKind.rulesVersion.name,
-      },
-    );
-    expect(
-      DecisionEntryKind.all,
-      isNot(contains(DecisionEntryKind.rulesVersion)),
-    );
-  });
+  test(
+    'names the four decision kinds DockingStationEntryKind does, and its rules '
+    'version',
+    () {
+      expect(
+        {for (final k in DecisionKindForTrajectoryFollowers.values) k.wire},
+        {
+          for (final k in DockingStationEntryKind.decisions) k.name,
+          DockingStationEntryKind.rulesVersion.name,
+        },
+      );
+      expect(
+        DockingStationEntryKind.decisions,
+        isNot(contains(DockingStationEntryKind.rulesVersion)),
+      );
+    },
+  );
 
   test('reads every decision the docking station writes as its case, and '
       'agrees with decodeDecision on what it reads', () {
@@ -83,45 +86,43 @@ void main() {
         final narrow = _read(entry);
         final reason = utf8.decode(body);
         switch (full) {
-          case EventAdmittedToMission(
-            :final placement,
-            event: final admitted,
-            by: final decidedBy,
+          case SaidOnTrajectory(:final trajectory, :final event) ||
+              EventAboutEarlierMessageOnTrajectory(
+                :final trajectory,
+                :final event,
+              ):
+            final on = narrow as EventGoesOnTrajectory<JsonObject, JsonObject>;
+            expect(on.trajectory, trajectory, reason: reason);
+            expect(on.event, event);
+            expect(on.by, full.by);
+          case JoinAdmitted():
+            final joins = narrow as EventJoinsMission<JsonObject, JsonObject>;
+            expect(joins.mission, switch (full) {
+              JoinIntoMission(:final mission) => mission,
+              JoinStartsMission() => MissionId.of(entry),
+            }, reason: reason);
+            expect(joins.event, full.event);
+            expect(joins.by, full.by);
+          case SaidStartsTrajectory(
+            mission: final into,
+            :final trajectoryMakeup,
           ):
-            switch (placement) {
-              case OnTrajectory(:final trajectory):
-                final on =
-                    narrow as EventGoesOnTrajectory<JsonObject, JsonObject>;
-                expect(on.trajectory, trajectory, reason: reason);
-                expect(on.event, admitted);
-                expect(on.by, decidedBy);
-              case IntoMission(mission: final into):
-                final joins =
-                    narrow as EventJoinsMission<JsonObject, JsonObject>;
-                expect(joins.mission, switch (into) {
-                  InMission(:final mission) => mission,
-                  StartsMission() => MissionId.of(entry),
-                }, reason: reason);
-                expect(joins.event, admitted);
-              case StartsTrajectory(mission: final into):
-                final starts =
-                    narrow as TrajectoryStarts<JsonObject, JsonObject>;
-                expect(starts.event, admitted);
-                expect(starts.by, decidedBy);
-                expect(starts.trajectory, TrajectoryId.of(entry));
-                expect(starts.mission, switch (into) {
-                  InMission(:final mission) => mission,
-                  StartsMission() => MissionId.of(entry),
-                });
-                expect(
-                  starts.trajectoryMakeup.asUncheckedMap(),
-                  full.trajectoryMakeup!.asUncheckedMap(),
-                );
-                expect(starts.address, full.addressInExternalSystem);
-                expect(starts.containingAddress, full.containingAddress);
-                expect(starts.replyEndpoint, full.replyEndpoint);
-                expect(starts.replyEndpoint, isNotNull);
-            }
+            final starts = narrow as TrajectoryStarts<JsonObject, JsonObject>;
+            expect(starts.event, full.event);
+            expect(starts.by, full.by);
+            expect(starts.trajectory, TrajectoryId.of(entry));
+            expect(starts.mission, switch (into) {
+              InMission(:final mission) => mission,
+              StartsMission() => MissionId.of(entry),
+            });
+            expect(
+              starts.trajectoryMakeup.asUncheckedMap(),
+              trajectoryMakeup.asUncheckedMap(),
+            );
+            expect(starts.address, full.addressInExternalSystem);
+            expect(starts.containingAddress, full.containingAddress);
+            expect(starts.replyEndpoint, full.replyEndpoint);
+            expect(starts.replyEndpoint, isNotNull);
           case EventNotAdmittedToMission():
             expect(
               narrow,
@@ -188,8 +189,8 @@ void main() {
     }
   });
 
-  EventAdmittedToMission startsWith(ReplyEndpoint endpoint) =>
-      EventAdmittedToMission(
+  SaidStartsTrajectory startsWith(ReplyEndpoint endpoint) =>
+      SaidStartsTrajectory(
         event,
         by: DecidedBy.rules,
         translatedEvent: MessageSaid(
@@ -202,9 +203,8 @@ void main() {
           conversationKind: said.conversationKind,
           forTheAgent: said.forTheAgent,
         ),
-        placement: const StartsTrajectory(StartsMission()),
+        mission: const StartsMission(),
         trajectoryMakeup: makeup,
-        startsTurn: true,
       );
 
   RepliesWithPinnedBodyFields pinned(
@@ -237,7 +237,7 @@ void main() {
       final decision = startsWith(endpoint);
       final full =
           decodeDecision(
-                DecisionEntryKind.eventAdmittedToMission,
+                DockingStationEntryKind.eventAdmittedToMission,
                 encodeDecision(decision).$2,
               )!
               as EventAdmittedToMission;
@@ -287,12 +287,14 @@ void main() {
       }
       final body = Uint8List.fromList(utf8.encode(jsonEncode(json)));
       final full = decodeDecision(
-        DecisionEntryKind.eventAdmittedToMission,
+        DockingStationEntryKind.eventAdmittedToMission,
         body,
       ) as EventAdmittedToMission?;
       expect(full?.replyEndpoint, meant);
       final entry = Uint8List.fromList([
-        ...utf8.encode('${DecisionEntryKind.eventAdmittedToMission}\n-\n'),
+        ...utf8.encode(
+          '${DockingStationEntryKind.eventAdmittedToMission}\n-\n',
+        ),
         ...body,
       ]);
       expect((_read(entry) as TrajectoryStarts).replyEndpoint, meant);
@@ -305,13 +307,12 @@ void main() {
   });
 
   test('a trajectory is named by the whole entry, header included', () {
-    final decision = EventAdmittedToMission(
+    final decision = SaidStartsTrajectory(
       event,
       by: DecidedBy.rules,
       translatedEvent: said,
-      placement: const StartsTrajectory(StartsMission()),
+      mission: const StartsMission(),
       trajectoryMakeup: makeup,
-      startsTurn: true,
     );
     final a = _read(_entry(decision)) as TrajectoryStarts;
     final b = _read(_entry(decision, previous: _b)) as TrajectoryStarts;
@@ -475,10 +476,6 @@ void main() {
       _decision('event-admitted-to-mission', {...good}..remove('startsTurn')),
       _decision('event-admitted-to-mission', {...good, 'startsTurn': 'yes'}),
       _decision('event-admitted-to-mission', {...good, 'startsTurn': false}),
-      _decision('event-admitted-to-mission', {
-        ...good,
-        'translatedEvent': {'case': 'actors-joined-address'},
-      }),
       _decision('event-admitted-to-mission', {...good, 'mission': _b}),
       _decision('event-admitted-to-mission', {...good, 'startsTrajectory': 1}),
       _decision('event-admitted-to-mission', {...under, 'trajectory': 'x'}),
@@ -509,6 +506,51 @@ void main() {
         _read(entry),
         isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>(),
         reason: utf8.decode(entry, allowMalformed: true),
+      );
+    }
+
+    // Only something said starts a trajectory, so each other event, written
+    // the way a start is and complete apart from that, is refused for it.
+    final changedAt = <String, Object?>{
+      'case': 'message-changed',
+      'addressInExternalSystem': 'teams:19:x/1',
+    };
+    final judgedAt = <String, Object?>{
+      'case': 'shown-message-judged',
+      'addressInExternalSystem': 'teams:19:x/1',
+    };
+    final startNotSaid = {...good}..remove('startsTurn');
+    final refusedFor = <Map<String, Object?>, String>{
+      {...startNotSaid, 'translatedEvent': joinedAt}:
+          'a join never starts or goes on a trajectory',
+      {...under, 'translatedEvent': joinedAt}..remove('startsTurn'):
+          'a join never starts or goes on a trajectory',
+      {...startNotSaid, 'translatedEvent': changedAt}:
+          'a change or a verdict never starts a trajectory',
+      {...startNotSaid, 'translatedEvent': judgedAt}:
+          'a change or a verdict never starts a trajectory',
+      {...startsMission, 'translatedEvent': changedAt}:
+          'a change or a verdict not on a trajectory',
+      {...good}..remove('startsTrajectory'):
+          'something said that neither goes on a trajectory nor starts one',
+      {
+        ...good,
+        'translatedEvent': {...saidAt, 'case': 'message-unsaid'},
+      }: 'names no case this reads',
+      {
+        ...good,
+        'translatedEvent': {'case': 'person-asked-to-close-trajectory'},
+      }: 'a close is a `trajectory-closed` entry',
+    };
+    for (final MapEntry(key: json, value: why) in refusedFor.entries) {
+      expect(
+        _read(_decision('event-admitted-to-mission', json)),
+        isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
+          (u) => u.why,
+          'why',
+          contains(why),
+        ),
+        reason: '$json',
       );
     }
   });
@@ -565,13 +607,12 @@ void main() {
 
   test('a start whose makeup the parser refuses is unreadable, with its '
       'reason', () {
-    final decision = EventAdmittedToMission(
+    final decision = SaidStartsTrajectory(
       event,
       by: DecidedBy.rules,
       translatedEvent: said,
-      placement: const StartsTrajectory(StartsMission()),
+      mission: const StartsMission(),
       trajectoryMakeup: makeup,
-      startsTurn: true,
     );
     final read = readForTrajectoryFollowers<JsonObject, JsonObject>(
       _entry(decision),

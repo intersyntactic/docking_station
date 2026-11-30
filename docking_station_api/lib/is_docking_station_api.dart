@@ -6,7 +6,7 @@
 /// [AdmissionDecision] and its cases, which the docking station records one
 /// entry each. And the logbook encoding of both: [encodeTranslatedEvent] and
 /// [decodeTranslatedEvent], [encodeDecision] and [decodeDecision], with the
-/// entry kinds in [DecisionEntryKind].
+/// entry kinds in [DockingStationEntryKind].
 ///
 /// A follower of trajectories, which needs only where each event goes,
 /// imports `trajectory_followers.dart` instead, which never decodes what
