@@ -18,7 +18,12 @@ Breaking for deploys:
 - The service decides nothing until the logbook holds a `rules-version`
   entry. `bin/write_rules_version.dart --rules-table=PATH` writes one, as
   the `sets-rules-for-operator` user, chained to the newest version. Write
-  version 1 before the first start.
+  version 1 before the first start. An exit 75 (sent, answer lost) is
+  settled with the `--resend-after=<hex|first>` it prints, which resends
+  after the same version or refuses once another came after it; re-running
+  without it would put the version after any written since.
+- The service logs `rules version <hex> read` for each version and, once,
+  that it is caught up with none and deciding nothing.
 
 Decisions are the api's sealed admission cases. The turn rule is asked
 with the service's own `WhereSaidGoes`.

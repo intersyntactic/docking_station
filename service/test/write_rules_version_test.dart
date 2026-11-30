@@ -72,18 +72,39 @@ final class _Versions {
     final before = beforeNextSend;
     beforeNextSend = null;
     before?.call();
+    // As the logbook does: bytes already in are answered before the tip is
+    // checked, since their header names the previous they were sent after.
+    final id = ObjectId.of(
+      Uint8List.fromList([
+        ...utf8.encode('${kind.name}\n${previous?.hex ?? '-'}\n'),
+        ...body,
+      ]),
+    );
+    if (entries.any((e) => e.id == id)) return AlreadyRecorded(id);
     final tip = entries.lastOrNull?.id;
     if (previous != tip) return NotTip(tip!);
-    return Written(add(body, previous).id);
+    final entry = add(body, previous);
+    if (loseNextAnswer) {
+      loseNextAnswer = false;
+      return const Unanswered('the answer was lost');
+    }
+    return Written(entry.id);
   }
+
+  /// When set, the next version sent gets in but its answer is lost.
+  bool loseNextAnswer = false;
 }
 
-Future<RulesVersionOutcome> _write(_Versions logbook, String model) =>
-    writeRulesVersion(
-      subscribe: logbook.subscribe,
-      send: logbook.send,
-      table: _table(model),
-    );
+Future<RulesVersionOutcome> _write(
+  _Versions logbook,
+  String model, {
+  RulesVersionPlacement placement = const AfterNewest(),
+}) => writeRulesVersion(
+  subscribe: logbook.subscribe,
+  send: logbook.send,
+  table: _table(model),
+  placement: placement,
+);
 
 void main() {
   test('the first version starts the chain, and each after names the one '
@@ -135,6 +156,40 @@ void main() {
     expect(await _write(logbook, 'a'), isA<RulesVersionNotWritten>());
     expect(await _write(logbook, 'b'), isA<RulesVersionNotWritten>());
     expect(logbook.sentAfter, hasLength(1));
+  });
+
+  test('a lost answer is settled by resending after the same version: in '
+      'already, or refused once another version came after it, never '
+      'written over that version', () async {
+    final logbook = _Versions();
+    await _write(logbook, 'v1');
+    final v1 = logbook.entries.single.id;
+    logbook.loseNextAnswer = true;
+    expect(
+      await _write(logbook, 'loose'),
+      isA<RulesVersionMayOrMayNotBeIn>().having(
+        (m) => m.previous,
+        'previous',
+        v1,
+      ),
+    );
+
+    // It got in, so the resend finds it there and writes nothing new.
+    expect(
+      await _write(logbook, 'loose', placement: ResendAfter(v1)),
+      isA<RulesVersionWritten>(),
+    );
+    expect(logbook.entries, hasLength(2));
+
+    // A stricter version comes after it; resending the loose one after v1
+    // is refused rather than put after the stricter one.
+    await _write(logbook, 'strict');
+    final strict = logbook.entries.last.id;
+    expect(
+      await _write(logbook, 'other', placement: ResendAfter(v1)),
+      isA<RulesVersionNotWritten>(),
+    );
+    expect(logbook.entries.last.id, strict);
   });
 
   test(

@@ -90,8 +90,11 @@ of flight_rules' rules table, which the airlock reads. An operator writes
 each with `service/bin/write_rules_version.dart --rules-table=PATH`, as its
 own user, `sets-rules-for-operator`, the only one the sender table lets send
 that kind. Each version names the one before as previous, so the versions
-are one chain. The docking station decides nothing until the first version
-is in, and never reads what a version says.
+are one chain. When a send's answer is lost, it is settled by resending
+after the same version (`--resend-after`), never by publishing again: a
+resend can't land after a version written since, so it can't undo one. The
+docking station decides nothing until the first version is in, and never
+reads what a version says.
 
 ## What a module never does
 

@@ -6,17 +6,23 @@
 ///     --read-socket=PATH      the logbook's read socket
 ///     --write-socket=PATH     the logbook's write socket
 ///     --rules-table=PATH      the table, as flight_rules' RulesTable reads it
+///     --resend-after=HEX|first
+///                             only to settle an exit 75: resend after the
+///                             version it names, as that exit printed
 ///
-/// The table is read strictly before anything is sent. The version is
-/// chained to the newest one in the logbook, or starts the chain. Version 1
-/// is written before the service first starts: it decides nothing until
-/// one is in.
+/// The table is read strictly before anything is sent. Without
+/// --resend-after the version is chained to the newest one in the logbook,
+/// or starts the chain. Version 1 is written before the service first
+/// starts: it decides nothing until one is in.
 ///
 /// It exits 0 with the version's entry id printed, also when the newest
 /// version is this table already and nothing was written; 64 for bad
 /// arguments; 78 for a table it can't read; 65 when the version was not
-/// written or the logbook refused it; 75 when it was sent but no answer
-/// said whether it is in, which running it again settles.
+/// written or the logbook refused it, including a resend after which
+/// another version was written; 75 when it was sent but no answer said
+/// whether it is in. Settle a 75 with the --resend-after it prints, never
+/// by running it without: that would publish it after any version written
+/// since, undoing that version.
 library;
 
 import 'dart:io';
@@ -26,7 +32,11 @@ import 'package:docking_station_service/docking_station_service.dart';
 import 'package:is_flight_rules/is_flight_rules.dart' show RulesTable;
 import 'package:is_logbook_client/is_logbook_client.dart';
 
-const _options = {'read-socket', 'write-socket', 'rules-table'};
+const _required = {'read-socket', 'write-socket', 'rules-table'};
+const _options = {..._required, 'resend-after'};
+
+/// The word --resend-after takes for "as the first version, after none".
+const _first = 'first';
 
 Future<void> main(List<String> arguments) async {
   final given = <String, String>{};
@@ -39,9 +49,17 @@ Future<void> main(List<String> arguments) async {
     if (given.containsKey(name)) _exit('--$name given twice', 64);
     given[name!] = match.group(2)!;
   }
-  for (final name in _options) {
+  for (final name in _required) {
     if (!given.containsKey(name)) _exit('--$name is required', 64);
   }
+  final RulesVersionPlacement placement = switch (given['resend-after']) {
+    null => const AfterNewest(),
+    _first => const ResendAfter(null),
+    final hex => ResendAfter(
+      ObjectId.parse(hex) ??
+          _exit('--resend-after "$hex" is not an entry id or "$_first"', 64),
+    ),
+  };
 
   final path = given['rules-table']!;
   final String text;
@@ -63,6 +81,7 @@ Future<void> main(List<String> arguments) async {
     subscribe: (kinds) => reader.subscribe(kinds: kinds),
     send: writer.write,
     table: table,
+    placement: placement,
   );
   switch (outcome) {
     case RulesVersionWritten(:final entry, :final previous):
@@ -78,8 +97,12 @@ Future<void> main(List<String> arguments) async {
       exit(0);
     case RulesVersionNotWritten(:final why):
       _exit('not written: $why', 65);
-    case RulesVersionMayOrMayNotBeIn(:final why):
-      _exit('the version may or may not be in ($why); run this again', 75);
+    case RulesVersionMayOrMayNotBeIn(:final why, :final previous):
+      _exit(
+        'the version may or may not be in ($why); settle it by running this '
+        'again with --resend-after=${previous?.hex ?? _first}, never without',
+        75,
+      );
   }
 }
 

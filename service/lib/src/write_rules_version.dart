@@ -53,23 +53,50 @@ final class RulesVersionNotWritten extends RulesVersionOutcome {
   final String why;
 }
 
-/// The version was sent but no answer said whether it is in. Running the
-/// command again reads it back: it is then the newest, and unchanged.
+/// The version was sent after [previous] (none for the first), but no answer
+/// said whether it is in. It is settled by resending it after that same
+/// [previous], as [ResendAfter] does, never by publishing it afresh, which
+/// would put it after any version written since.
 final class RulesVersionMayOrMayNotBeIn extends RulesVersionOutcome {
-  const RulesVersionMayOrMayNotBeIn(this.why);
+  const RulesVersionMayOrMayNotBeIn(this.why, {required this.previous});
 
   final String why;
+  final ObjectId? previous;
 }
 
-/// Writes [table] as the newest rules version.
+/// Which version a rules version is written after.
+sealed class RulesVersionPlacement {
+  const RulesVersionPlacement();
+}
+
+/// After whichever version is newest when it is sent: a fresh publication.
+final class AfterNewest extends RulesVersionPlacement {
+  const AfterNewest();
+}
+
+/// After exactly [previous] (none for the first), as an earlier send whose
+/// answer was lost named it. The same bytes after the same previous are the
+/// same entry, so the logbook answers that it already holds them when the
+/// earlier send got in, and that the chain has moved on when another
+/// version came after [previous] meanwhile. Then nothing is written: a
+/// resend can't supersede a version it never saw.
+final class ResendAfter extends RulesVersionPlacement {
+  const ResendAfter(this.previous);
+
+  final ObjectId? previous;
+}
+
+/// Writes [table] as a rules version, placed as [placement] says.
 ///
-/// It reads the `rules-version` entries from the logbook's start with
-/// [subscribe] until caught up, and sends [table], as [RulesTable.toJson]
-/// writes it, with [send], naming the newest version as previous, or none
-/// for the first. So the versions are one chain, and the logbook refuses
-/// two operators' versions after the same one. When another version gets in
-/// between the read and the send, the logbook answers [NotTip], and it
-/// reads again and tries again, up to [attempts] times.
+/// [AfterNewest] reads the `rules-version` entries from the logbook's start
+/// with [subscribe] until caught up, and sends [table], as
+/// [RulesTable.toJson] writes it, with [send], naming the newest version as
+/// previous, or none for the first. So the versions are one chain, and the
+/// logbook refuses two operators' versions after the same one. When another
+/// version gets in between the read and the send, the logbook answers
+/// [NotTip], and it reads again and tries again, up to [attempts] times.
+///
+/// [ResendAfter] reads nothing and sends once, after the previous it names.
 ///
 /// The docking station decides nothing until the first version is in; the
 /// airlock acts under the newest.
@@ -82,10 +109,27 @@ Future<RulesVersionOutcome> writeRulesVersion({
   })
   send,
   required RulesTable table,
+  RulesVersionPlacement placement = const AfterNewest(),
   int attempts = 5,
 }) async {
   final kind = DockingStationEntryKind.rulesVersion;
   final body = utf8.encode(jsonEncode(table.toJson()));
+  if (placement case ResendAfter(:final previous)) {
+    return switch (await send(kind, body, previous: previous)) {
+      Written(:final entry) || AlreadyRecorded(:final entry) =>
+        RulesVersionWritten(entry, previous: previous),
+      NotTip() => RulesVersionNotWritten(
+        'another version was written after '
+        '${previous?.hex ?? 'none'} since, so this one was not resent; '
+        'read the newest and decide whether to publish it afresh',
+      ),
+      WriteRefused(:final why) => RulesVersionNotWritten(
+        'the logbook refused it: $why',
+      ),
+      WriteFailed(:final why) || Unanswered(:final why) =>
+        RulesVersionMayOrMayNotBeIn(why, previous: previous),
+    };
+  }
   for (var attempt = 0; attempt < attempts; attempt++) {
     const ({Entry? newest}) noVersion = (newest: null);
     final read = await foldUntilCaughtUp(
@@ -111,7 +155,7 @@ Future<RulesVersionOutcome> writeRulesVersion({
       case WriteRefused(:final why):
         return RulesVersionNotWritten('the logbook refused it: $why');
       case WriteFailed(:final why) || Unanswered(:final why):
-        return RulesVersionMayOrMayNotBeIn(why);
+        return RulesVersionMayOrMayNotBeIn(why, previous: previous);
     }
   }
   return RulesVersionNotWritten(
