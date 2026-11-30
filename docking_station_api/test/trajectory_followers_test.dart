@@ -45,6 +45,10 @@ Uint8List _entry(AdmissionDecision decision, {String previous = '-'}) {
 Uint8List _raw(String kind, Map<String, Object?> json) =>
     Uint8List.fromList(utf8.encode('$kind\n-\n${jsonEncode(json)}'));
 
+/// A decision entry of [kind] in the format the docking station writes.
+Uint8List _decision(String kind, Map<String, Object?> json) =>
+    _raw(kind, {'decisionFormat': 2, ...json});
+
 DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
   Uint8List entry,
 ) => readForTrajectoryFollowers(
@@ -150,14 +154,14 @@ void main() {
     expect(everyDecisionTrajectory, TrajectoryId.parse(_c));
   });
 
-  test('both readers read an entry in format 1 or with no format, and '
-      'refuse every other format, in every kind', () {
+  test('both readers read an entry in format 2, and refuse format 1, no '
+      'format and every other format, in every kind', () {
     for (final decision in everyDecision(DecidedBy.rules)) {
       final (kind, body) = encodeDecision(decision);
       final written = jsonDecode(
         utf8.decode(body),
       ) as Map<String, Object?>; // cast-ok: test
-      expect(written['decisionFormat'], 1);
+      expect(written['decisionFormat'], 2);
       bool bothRead(Map<String, Object?> json) {
         final full = decodeDecision(
           kind,
@@ -173,8 +177,8 @@ void main() {
       }
 
       expect(bothRead(written), isTrue);
-      expect(bothRead({...written}..remove('decisionFormat')), isTrue);
-      for (final other in <Object?>[0, 2, '1', 1.5, null]) {
+      expect(bothRead({...written}..remove('decisionFormat')), isFalse);
+      for (final other in <Object?>[0, 1, 3, '2', 2.5, null]) {
         expect(
           bothRead({...written, 'decisionFormat': other}),
           isFalse,
@@ -281,9 +285,6 @@ void main() {
       }) {
         translatedEvent['replyEndpoint'] = asFirstWritten;
       }
-      if (json case final Map<String, Object?> top) {
-        top['replyEndpoint'] = asFirstWritten;
-      }
       final body = Uint8List.fromList(utf8.encode(jsonEncode(json)));
       final full = decodeDecision(
         DecisionEntryKind.eventAdmittedToMission,
@@ -342,14 +343,14 @@ void main() {
       'startsTurn': true,
     };
     expect(
-      _read(_raw('event-admitted-to-mission', good)),
+      _read(_decision('event-admitted-to-mission', good)),
       isA<TrajectoryStarts<JsonObject, JsonObject>>()
           .having((s) => s.address.value, 'address', 'teams:19:x/1')
           .having((s) => s.containingAddress, 'containingAddress', isNull),
     );
     expect(
       _read(
-        _raw('event-admitted-to-mission', {
+        _decision('event-admitted-to-mission', {
           ...good,
           'translatedEvent': {...saidAt, 'containingAddress': 'teams:19:x'},
         }),
@@ -365,7 +366,7 @@ void main() {
       ..remove('startsMission')
       ..remove('trajectoryMakeup');
     expect(
-      _read(_raw('event-admitted-to-mission', under)),
+      _read(_decision('event-admitted-to-mission', under)),
       isA<EventGoesOnTrajectory<JsonObject, JsonObject>>(),
     );
     final ended = {'event': 'a' * 64, 'by': 'rules', 'mission': _b};
@@ -384,79 +385,102 @@ void main() {
       'reason': 'stalled',
     };
     expect(
-      _read(_raw('trajectory-closed', closed)),
+      _read(_decision('trajectory-closed', closed)),
       isA<TrajectoryClosedRead<JsonObject, JsonObject>>(),
     );
     expect(
-      _read(_raw('trajectory-closed', closedByOperator)),
+      _read(_decision('trajectory-closed', closedByOperator)),
       isA<TrajectoryClosedRead<JsonObject, JsonObject>>(),
     );
 
     final bad = <Uint8List>[
       Uint8List.fromList(utf8.encode('event-admitted-to-mission')),
-      _raw('event-admitted-to-mission', {...good, 'extra': 1}),
-      _raw('event-admitted-to-mission', {...good, 'event': 'x'}),
-      _raw('event-admitted-to-mission', {...good, 'by': 'nobody'}),
-      _raw('event-admitted-to-mission', {
+      _decision('event-admitted-to-mission', {...good, 'extra': 1}),
+      _decision('event-admitted-to-mission', {...good, 'event': 'x'}),
+      _decision('event-admitted-to-mission', {...good, 'by': 'nobody'}),
+      _decision('event-admitted-to-mission', {
         ...good,
         'translatedEvent': 'message-said',
       }),
-      _raw('event-admitted-to-mission', {
+      _decision('event-admitted-to-mission', {
         ...good,
         'translatedEvent': <String, Object?>{},
       }),
-      _raw('event-admitted-to-mission', {...good}..remove('trajectoryMakeup')),
-      _raw('event-admitted-to-mission', {...good, 'trajectoryMakeup': 'all'}),
-      _raw('event-admitted-to-mission', {
+      _decision(
+        'event-admitted-to-mission',
+        {...good}..remove('trajectoryMakeup'),
+      ),
+      _decision('event-admitted-to-mission', {
+        ...good,
+        'trajectoryMakeup': 'all',
+      }),
+      _decision('event-admitted-to-mission', {
         ...under,
         'trajectoryMakeup': {'tools': 'all'},
       }),
       // The field's name before 0.15.0.
-      _raw('event-admitted-to-mission', {
+      _decision('event-admitted-to-mission', {
         ...{...good}..remove('trajectoryMakeup'),
         'rules': {'tools': 'all'},
       }),
+      // The second copy of the endpoint format 1 wrote beside the event.
+      _decision('event-admitted-to-mission', {
+        ...good,
+        'replyEndpoint': encodeReplyEndpoint(
+          pinned('https://slack.com', '/api/chat.postMessage', {
+            'channel': 'C1',
+          }),
+        ).asUncheckedMap(),
+      }),
+      // The one copy, inside the event, that isn't an endpoint.
+      _decision('event-admitted-to-mission', {
+        ...good,
+        'translatedEvent': {...saidAt, 'replyEndpoint': 'https://x.example/'},
+      }),
       // A start must say where it was said.
-      _raw('event-admitted-to-mission', {
+      _decision('event-admitted-to-mission', {
         ...good,
         'translatedEvent': {...saidAt}..remove('addressInExternalSystem'),
       }),
-      _raw('event-admitted-to-mission', {
+      _decision('event-admitted-to-mission', {
         ...good,
         'translatedEvent': {...saidAt, 'addressInExternalSystem': 'no colon'},
       }),
-      _raw('event-admitted-to-mission', {
+      _decision('event-admitted-to-mission', {
         ...good,
         'translatedEvent': {...saidAt, 'containingAddress': null},
       }),
-      _raw('event-admitted-to-mission', {...good}..remove('startsTurn')),
-      _raw('event-admitted-to-mission', {...good, 'startsTurn': 'yes'}),
-      _raw('event-admitted-to-mission', {...good, 'startsTurn': false}),
-      _raw('event-admitted-to-mission', {
+      _decision('event-admitted-to-mission', {...good}..remove('startsTurn')),
+      _decision('event-admitted-to-mission', {...good, 'startsTurn': 'yes'}),
+      _decision('event-admitted-to-mission', {...good, 'startsTurn': false}),
+      _decision('event-admitted-to-mission', {
         ...good,
         'translatedEvent': {'case': 'actors-joined-address'},
       }),
-      _raw('event-admitted-to-mission', {...good, 'mission': _b}),
-      _raw('event-admitted-to-mission', {...good, 'startsTrajectory': 1}),
-      _raw('event-admitted-to-mission', {...under, 'trajectory': 'x'}),
+      _decision('event-admitted-to-mission', {...good, 'mission': _b}),
+      _decision('event-admitted-to-mission', {...good, 'startsTrajectory': 1}),
+      _decision('event-admitted-to-mission', {...under, 'trajectory': 'x'}),
       Uint8List.fromList([
         ...utf8.encode('event-admitted-to-mission\n-\n'),
         0xff,
       ]),
-      _raw('event-not-admitted-to-mission', {...good, 'event': 'x'}),
-      _raw('mission-ended', {...ended, 'extra': 1}),
-      _raw('mission-ended', {...ended, 'mission': 'x'}),
-      _raw('mission-ended', {...ended}..remove('mission')),
-      _raw('trajectory-closed', {...closed, 'extra': 1}),
-      _raw('trajectory-closed', {...closed, 'trajectory': 'x'}),
-      _raw('trajectory-closed', {
+      _decision('event-not-admitted-to-mission', {...good, 'event': 'x'}),
+      _decision('mission-ended', {...ended, 'extra': 1}),
+      _decision('mission-ended', {...ended, 'mission': 'x'}),
+      _decision('mission-ended', {...ended}..remove('mission')),
+      _decision('trajectory-closed', {...closed, 'extra': 1}),
+      _decision('trajectory-closed', {...closed, 'trajectory': 'x'}),
+      _decision('trajectory-closed', {
         ...closed,
         'translatedEvent': {'case': 'message-said'},
       }),
-      _raw('trajectory-closed', {...closedByOperator, 'by': 'rules'}),
-      _raw('trajectory-closed', {...closedByOperator, 'reason': ' '}),
-      _raw('trajectory-closed', {...closedByOperator, 'operator': 'Nick!'}),
-      _raw('trajectory-closed', {...closedByOperator, 'extra': 1}),
+      _decision('trajectory-closed', {...closedByOperator, 'by': 'rules'}),
+      _decision('trajectory-closed', {...closedByOperator, 'reason': ' '}),
+      _decision('trajectory-closed', {
+        ...closedByOperator,
+        'operator': 'Nick!',
+      }),
+      _decision('trajectory-closed', {...closedByOperator, 'extra': 1}),
     ];
     for (final entry in bad) {
       expect(

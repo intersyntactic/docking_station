@@ -8,11 +8,17 @@ Breaking, for the rules-table batch (live rules, in a fresh logbook): a
 trajectory's start carries its makeup, and what may leave the machine is
 the newest rules version's.
 
+- Decision format 2, and only 2. An entry in format 1, or with no format,
+  is refused for its format by both readers, as format 2 is by an older
+  one, so a logbook holding both shapes says why.
 - An admission that starts something holds `trajectoryMakeup` where it
   held `rules`: flight_rules' `TrajectoryMakeup`, passed through unread as
-  before. `EventAdmittedToMission.rules` is `trajectoryMakeup`. Decision
-  format 1 now means this field, so a logbook with the old one isn't read
-  by this version, nor this one's by the old.
+  before. `EventAdmittedToMission.rules` is `trajectoryMakeup`.
+- The reply endpoint is written once, as the translated event's own
+  `replyEndpoint`. The copy beside it is gone, with the check that the two
+  agreed, so the follower and `decodeDecision` can't read different
+  destinations. The follower reads that one field without decoding the
+  rest of the event.
 - A `rules-version` entry, `DecisionEntryKind.rulesVersion`, is a version
   of the rules table: its body is the table as `RulesTable.toJson` writes
   it, and the version is the entry's own hash, as an `EntryId` so

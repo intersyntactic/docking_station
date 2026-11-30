@@ -315,7 +315,7 @@ void main() {
     expect(entry.$1, DecisionEntryKind.eventAdmittedToMission);
     expect(
       _text(entry),
-      '{"decisionFormat":1,'
+      '{"decisionFormat":2,'
       '"event":"$_a","by":"rules","translatedEvent":{"case":"message-said",'
       '"addressInExternalSystem":"teams:19:x;messageid=1",'
       '"containingAddress":"teams:19:x","addressedTo":"teams:t/bot:app",'
@@ -324,12 +324,12 @@ void main() {
       '"source":"19:x;messageid=1|1","text":"hi"},'
       '"conversationKind":"group-chat","forTheAgent":"mentions-the-agent"},'
       '"startsTrajectory":true,"startsMission":true,'
-      '"trajectoryMakeup":{"tools":"all"},$_replyEndpointField,"startsTurn":true}',
+      '"trajectoryMakeup":{"tools":"all"},"startsTurn":true}',
     );
   });
 
-  test('a start entry carries its translated event\'s reply endpoint, and '
-      'only that', () {
+  test('a start entry holds its reply endpoint once, in its translated '
+      'event, and a second copy beside it is refused', () {
     Map<String, Object?> json(EventAdmittedToMission decision) =>
         jsonDecode(utf8.decode(encodeDecision(decision).$2))
             as Map<String, Object?>;
@@ -347,6 +347,7 @@ void main() {
     );
     expect(starts.replyEndpoint, replyEndpoint);
     expect(onTrajectory.replyEndpoint, isNull);
+    expect(json(starts).containsKey('replyEndpoint'), isFalse);
     expect(json(onTrajectory).containsKey('replyEndpoint'), isFalse);
     expect(read(json(starts))?.replyEndpoint, replyEndpoint);
 
@@ -359,11 +360,11 @@ void main() {
       ),
     );
     for (final bad in [
-      json(starts)..remove('replyEndpoint'),
+      // The copy format 1 wrote beside the translated event, agreeing or not.
+      json(starts)..['replyEndpoint'] = encodeReplyEndpoint(replyEndpoint),
       json(starts)..['replyEndpoint'] = elsewhere,
       json(onTrajectory)
         ..['replyEndpoint'] = encodeReplyEndpoint(replyEndpoint),
-      json(starts)..['replyEndpoint'] = 'https://smba.trafficmanager.net/',
     ]) {
       expect(read(bad), isNull, reason: '$bad');
     }
@@ -386,7 +387,6 @@ void main() {
           ).$2,
         ),
       ) as Map<String, Object?>;
-      entry['replyEndpoint'] = endpoint;
       (entry['translatedEvent']! as Map<String, Object?>)['replyEndpoint'] =
           endpoint;
       expect(
@@ -456,7 +456,7 @@ void main() {
     expect(entry.$1, DecisionEntryKind.eventNotAdmittedToMission);
     expect(
       _text(entry),
-      '{"decisionFormat":1,"event":"$_a","by":"rules","why":"duplicate-event",'
+      '{"decisionFormat":2,"event":"$_a","by":"rules","why":"duplicate-event",'
       '"addressInExternalSystem":"teams:19:x;messageid=1","key":"message:1",'
       '"of":"$_b"}',
     );
@@ -474,7 +474,7 @@ void main() {
     expect(entry.$1, DecisionEntryKind.trajectoryClosed);
     expect(
       _text(entry),
-      '{"decisionFormat":1,"by":"person","trajectory":"$_c","mission":"$_b",'
+      '{"decisionFormat":2,"by":"person","trajectory":"$_c","mission":"$_b",'
       '"operator":"nick","reason":"clearing test trajectories"}',
     );
     expect(
@@ -593,6 +593,7 @@ void main() {
       },
     };
     final good = {
+      'decisionFormat': 2,
       'event': _a,
       'by': 'rules',
       'translatedEvent': translatedEvent,
@@ -624,6 +625,7 @@ void main() {
     expect(decodeDecision(joinKind, bytes(join)), isNotNull);
     final closeAskedJson = encodeTranslatedEvent(closeAsked).asUncheckedMap();
     final closed = {
+      'decisionFormat': 2,
       'event': _a,
       'by': 'rules',
       'translatedEvent': closeAskedJson,
@@ -631,6 +633,7 @@ void main() {
       'mission': _b,
     };
     final byOperator = {
+      'decisionFormat': 2,
       'by': 'person',
       'trajectory': _c,
       'mission': _b,

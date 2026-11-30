@@ -13,8 +13,8 @@
 /// start as unreadable.
 ///
 /// An entry's `translatedEvent` is what strangers sent, made into a node.
-/// No follower needs what they said, so only its `case` and its two
-/// addresses are read and the rest is never decoded: nothing here imports
+/// No follower needs what they said, so only its `case`, its two addresses
+/// and its reply endpoint are read and the rest is never decoded: nothing here imports
 /// the packages that decode it, and a test holds that. Every other field is
 /// read as strictly as `decodeDecision` reads it, except an
 /// `event-not-admitted-to-mission` entry's, which no follower acts on.
@@ -408,24 +408,6 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
     );
   }
 
-  // Where replies go: only beside a makeup, and read without decoding the
-  // translated event it is copied from.
-  ReplyEndpoint? replyEndpoint;
-  if (json.has('replyEndpoint')) {
-    if (read == null) {
-      return unreadable('`replyEndpoint` on an entry that starts nothing');
-    }
-    try {
-      replyEndpoint = decodeReplyEndpoint(
-        json.raw('replyEndpoint'),
-        'replyEndpoint',
-      );
-    } on FormatException catch (e) {
-      return unreadable(e.message);
-    }
-    fields.add('replyEndpoint');
-  }
-
   // Whether it starts a turn, exactly for something said, and never
   // false on a trajectory's start.
   // A case this version doesn't know is still no reason to stop: only its
@@ -469,6 +451,14 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
   if (address == null) {
     return unreadable('`translatedEvent`\'s addresses are not addresses');
   }
+  // Where replies go: the translated event's own field, written once, read
+  // without decoding the rest of the event.
+  final ReplyEndpoint? replyEndpoint;
+  try {
+    replyEndpoint = _replyEndpoint(json);
+  } on FormatException catch (e) {
+    return unreadable(e.message);
+  }
   return TrajectoryStarts(
     event: event,
     by: by,
@@ -478,6 +468,21 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
     containingAddress: containingAddress,
     trajectoryMakeup: read.$1,
     replyEndpoint: replyEndpoint,
+  );
+}
+
+/// The reply endpoint [json]'s `translatedEvent` holds, decoded alone; null
+/// when the module named none. Throws a [FormatException] for one that isn't
+/// an endpoint, or a translated event that isn't an object.
+ReplyEndpoint? _replyEndpoint(JsonObject json) {
+  final event = JsonObject.parse(json.raw('translatedEvent'));
+  if (event == null) {
+    throw const FormatException('`translatedEvent` is not a JSON object');
+  }
+  if (!event.has('replyEndpoint')) return null;
+  return decodeReplyEndpoint(
+    event.raw('replyEndpoint'),
+    'translatedEvent.replyEndpoint',
   );
 }
 
