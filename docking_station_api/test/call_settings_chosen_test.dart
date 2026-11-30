@@ -1,0 +1,154 @@
+// A settings choice is read by the airlock through readForTrajectoryFollowers
+// and written by the docking station with toJson: both sides of one wire.
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
+import 'package:is_docking_station_api/trajectory_followers.dart';
+import 'package:is_model_vocabulary/is_model_vocabulary.dart'
+    show Effort, ModelAndSignIn, ModelName, ModelSignInName;
+import 'package:is_shapes/is_shapes.dart' show ActorId, EntryId, TrajectoryId;
+import 'package:test/test.dart';
+
+final _a = 'a' * 64, _b = 'b' * 64, _c = 'c' * 64;
+
+final _choice = CallSettingsChosen(
+  event: ObjectId.parse(_a)!,
+  trajectory: TrajectoryId.parse(_b)!,
+  chooser: ActorId.parse('teams:t/p')!,
+  settings: ModelAndSignIn(
+    signIn: ModelSignInName.parse('anthropic-api')!,
+    model: ModelName.parse('claude-opus-5-5')!,
+  ),
+  effort: Effort.high,
+  how: const ChosenInDialog(),
+);
+
+Uint8List _entry(Object? json, {String previous = '-'}) => Uint8List.fromList(
+  utf8.encode('call-settings-chosen\n$previous\n${jsonEncode(json)}'),
+);
+
+DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
+  Uint8List entry,
+) => readForTrajectoryFollowers(
+  entry,
+  trajectoryMakeup: (json) => json,
+  rulesTable: (json) => json,
+);
+
+void main() {
+  test('is written as agreed with the airlock', () {
+    expect(_choice.toJson(), {
+      'choiceFormat': 1,
+      'event': _a,
+      'trajectory': _b,
+      'chooser': 'teams:t/p',
+      'settings': {
+        'signIn': 'anthropic-api',
+        'model': 'claude-opus-5-5',
+        'effort': 'high',
+      },
+      'how': 'chosenInDialog',
+    });
+    expect(
+      CallSettingsChosen(
+        event: _choice.event,
+        trajectory: _choice.trajectory,
+        chooser: _choice.chooser,
+        settings: _choice.settings,
+        effort: _choice.effort,
+        how: AcceptedProposal(ObjectId.parse(_c)!),
+      ).toJson()['how'],
+      {'accepted': _c},
+    );
+  });
+
+  test('a follower reads it back whole, named by its whole entry', () {
+    for (final how in [
+      const ChosenInDialog(),
+      AcceptedProposal(ObjectId.parse(_c)!),
+    ]) {
+      final written = CallSettingsChosen(
+        event: _choice.event,
+        trajectory: _choice.trajectory,
+        chooser: _choice.chooser,
+        settings: _choice.settings,
+        effort: Effort.parse('ultra')!,
+        how: how,
+      );
+      final bytes = _entry(written.toJson());
+      if (_read(bytes) case CallSettingsChosenRead(
+        :final entry,
+        :final choice,
+      )) {
+        expect(entry, EntryId.of(bytes));
+        expect(choice.toJson(), written.toJson());
+        expect(choice.event, written.event);
+        expect(choice.trajectory, written.trajectory);
+        expect(choice.chooser, written.chooser);
+        expect(choice.settings, written.settings);
+        expect(choice.effort, written.effort);
+      } else {
+        fail('not read as a settings choice: ${_read(bytes)}');
+      }
+    }
+    EntryId? idOf(Uint8List bytes) => switch (_read(bytes)) {
+      CallSettingsChosenRead(:final entry) => entry,
+      _ => null,
+    };
+    final first = idOf(_entry(_choice.toJson()));
+    expect(first, isNotNull);
+    expect(idOf(_entry(_choice.toJson(), previous: _c)), isNot(first));
+  });
+
+  test('anything else is unreadable, with its reason', () {
+    final good = _choice.toJson();
+    final settings = good.object('settings');
+    final bad = <Object?, String>{
+      good.without(const {'choiceFormat'}): 'a format this does not read',
+      good.withFields({'choiceFormat': 2}): 'a format this does not read',
+      good.withFields({'decisionFormat': 2}): 'not exactly',
+      good.withFields({'extra': 1}): 'not exactly',
+      good.without(const {'how'}): 'not exactly',
+      good.withFields({
+        'settings': settings.without(const {'effort'}),
+      }): '`settings.effort` is not an effort level',
+      good.withFields({
+        'settings': settings.withFields({'effort': null}),
+      }): '`settings.effort` is not an effort level',
+      good.withFields({
+        'settings': settings.withFields({'effort': 'High'}),
+      }): '`settings.effort` is not an effort level',
+      good.withFields({
+        'settings': settings.withFields({'temperature': 1}),
+      }): '`settings`',
+      good.withFields({
+        'settings': settings.without(const {'model'}),
+      }): '`settings',
+      good.withFields({'settings': 'opus'}): '`settings` is not a JSON object',
+      good.withFields({'event': 'x'}): '`event` is not an entry hash',
+      good.withFields({'trajectory': 1}): '`trajectory` is not an id',
+      good.withFields({'chooser': 'nick'}): '`chooser` is not an actor',
+      good.withFields({'how': 'chosen'}): '`how` is neither',
+      good.withFields({
+        'how': {'accepted': 'x'},
+      }): '`how.accepted` is not an entry hash',
+      good.withFields({
+        'how': {'accepted': _c, 'by': 'nick'},
+      }): '`how` is neither',
+      [1]: 'not a JSON object',
+    };
+    for (final MapEntry(key: json, value: why) in bad.entries) {
+      expect(
+        _read(_entry(json)),
+        isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
+          (u) => u.why,
+          'why',
+          contains(why),
+        ),
+        reason: '$json',
+      );
+    }
+  });
+}

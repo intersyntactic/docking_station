@@ -1,7 +1,7 @@
 /// Reading the docking station's entries for what a follower of
 /// trajectories acts on: a version of the rules table, a trajectory starting
 /// and its makeup, an event going on one, a mission ending, a trajectory
-/// closing. For the airlock, which enforces the rules and each trajectory's
+/// closing, a person choosing a trajectory's call settings. For the airlock, which enforces the rules and each trajectory's
 /// makeup and learns both from the logbook, and the loop launcher, which
 /// hands each trajectory's events to its loop.
 ///
@@ -33,6 +33,7 @@ import 'package:is_shapes/is_shapes.dart'
 import 'package:is_conversation_vocabulary/reply_endpoint.dart'
     show AddressInExternalSystem, ReplyEndpoint, decodeReplyEndpoint;
 
+import 'call_settings_chosen.dart';
 import 'decision_format.dart';
 import 'operator_name.dart';
 import 'translated_event_case.dart';
@@ -150,6 +151,18 @@ final class TrajectoryClosedRead<M, T>
   final MissionId mission;
 }
 
+/// A `call-settings-chosen` entry, named [entry] (its own hash, which the
+/// airlock's decision on it records): [choice], for the airlock to judge
+/// against the newest rules version. Read strictly, as
+/// [CallSettingsChosen.fromJson] reads it.
+final class CallSettingsChosenRead<M, T>
+    extends DecisionReadForTrajectoryFollowers<M, T> {
+  const CallSettingsChosenRead({required this.entry, required this.choice});
+
+  final EntryId entry;
+  final CallSettingsChosen choice;
+}
+
 /// The entry's kind is none the docking station writes.
 final class NotADecision<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
@@ -169,10 +182,11 @@ final class UnreadableForTrajectoryFollowers<M, T>
 }
 
 /// The kinds of entry the docking station writes, as their headers name
-/// them. `DockingStationEntryKind` holds the same five, but its library loads what
-/// decodes what people said; a test holds that the two agree.
+/// them. `DockingStationEntryKind` holds the same six, but its library loads
+/// what decodes what people said; a test holds that the two agree.
 enum DecisionKindForTrajectoryFollowers {
   rulesVersion('rules-version'),
+  callSettingsChosen('call-settings-chosen'),
   eventAdmittedToMission('event-admitted-to-mission'),
   eventNotAdmittedToMission('event-not-admitted-to-mission'),
   missionEnded('mission-ended'),
@@ -230,6 +244,17 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
       return unreadable('not a rules table: ${e.message}');
     }
   }
+  // A settings choice names its own format, apart from the decisions'.
+  if (kind == DecisionKindForTrajectoryFollowers.callSettingsChosen) {
+    try {
+      return CallSettingsChosenRead(
+        entry: EntryId.of(entry),
+        choice: CallSettingsChosen.fromJson(written),
+      );
+    } on FormatException catch (e) {
+      return unreadable('not a settings choice: ${e.message}');
+    }
+  }
   final json = withoutKnownDecisionFormat(written);
   if (json == null) {
     return unreadable(
@@ -259,6 +284,9 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
     // Returned above, before the fields only a decision has.
     DecisionKindForTrajectoryFollowers.rulesVersion => unreadable(
       'a rules version read as a decision',
+    ),
+    DecisionKindForTrajectoryFollowers.callSettingsChosen => unreadable(
+      'a settings choice read as a decision',
     ),
     DecisionKindForTrajectoryFollowers.eventAdmittedToMission => _admitted(
       entry,
@@ -470,7 +498,8 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         return refused;
       }
       // Read though nothing here returns them, as on anything that starts,
-      // so a follower refuses what decodeDecision refuses.
+      // so a follower refuses what decodeDecision refuses in the fields it
+      // reads. The joiners are never read, as the library doc says.
       try {
         _makeup(json, trajectoryMakeup);
         _replyEndpoint(json);

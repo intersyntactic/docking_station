@@ -1,0 +1,183 @@
+/// A person's choice of the sign-in, model and effort a trajectory's model
+/// calls go out as, which the docking station records as a
+/// `call-settings-chosen` entry. It is a fact, not a permission: the airlock
+/// judges each choice against the newest rules version, and a choice no row
+/// covers changes nothing.
+///
+/// The logbook's sender table lets only the docking station's user write
+/// this kind, so the kind alone proves who wrote it, and no field names the
+/// sender.
+library;
+
+import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
+import 'package:is_model_vocabulary/is_model_vocabulary.dart'
+    show Effort, ModelAndSignIn;
+import 'package:is_shapes/is_shapes.dart' show ActorId, TrajectoryId;
+
+/// The field a settings choice names its format in, so a field can be added
+/// reader first, as decisions do.
+const callSettingsChoiceFormatField = 'choiceFormat';
+
+/// The format the docking station writes, and the only one this reads.
+const callSettingsChoiceFormatWritten = 1;
+
+/// [chooser], acting in the relayed entry [event], chose [settings] at
+/// [effort] for the model calls on [trajectory], in the way [how] says. The
+/// newest allowed choice on a trajectory governs its calls. The docking
+/// station writes one only for an event it admitted onto [trajectory].
+final class CallSettingsChosen {
+  const CallSettingsChosen({
+    required this.event,
+    required this.trajectory,
+    required this.chooser,
+    required this.settings,
+    required this.effort,
+    required this.how,
+  });
+
+  /// [json] read back, strictly: a format this doesn't read, a key it doesn't
+  /// know, or a part that isn't what it names throws a [FormatException]
+  /// naming the part.
+  factory CallSettingsChosen.fromJson(JsonObject json) {
+    if (json.raw(callSettingsChoiceFormatField) !=
+        callSettingsChoiceFormatWritten) {
+      throw FormatException(
+        '`$callSettingsChoiceFormatField` is a format this does not read: '
+        '${json.raw(callSettingsChoiceFormatField)}',
+      );
+    }
+    const fields = {
+      callSettingsChoiceFormatField,
+      'event',
+      'trajectory',
+      'chooser',
+      'settings',
+      'how',
+    };
+    if (json.keys.length != fields.length || !fields.every(json.has)) {
+      throw FormatException(
+        'not exactly ${fields.map((f) => '`$f`').join(', ')}: '
+        '${json.keys.join(', ')}',
+      );
+    }
+    final (settings, effort) = _settingsFromJson(json.raw('settings'));
+    return CallSettingsChosen(
+      event: _read(json, 'event', ObjectId.parse, 'an entry hash'),
+      trajectory: _read(json, 'trajectory', TrajectoryId.parse, 'an id'),
+      chooser: _read(json, 'chooser', ActorId.parse, 'an actor'),
+      settings: settings,
+      effort: effort,
+      how: HowCallSettingsWereChosen._fromJson(json.raw('how')),
+    );
+  }
+
+  /// The relayed entry the person acted in, by its hash.
+  final ObjectId event;
+
+  /// The trajectory whose model calls the choice is for.
+  final TrajectoryId trajectory;
+
+  /// The account the person chose from, as the event recorded it.
+  final ActorId chooser;
+
+  final ModelAndSignIn settings;
+
+  /// Always a level: the one the dialog showed when the person changed
+  /// nothing, so a choice never leaves the effort to the model's default.
+  final Effort effort;
+
+  final HowCallSettingsWereChosen how;
+
+  JsonObject toJson() => JsonObject.of({
+    callSettingsChoiceFormatField: callSettingsChoiceFormatWritten,
+    'event': event.hex,
+    'trajectory': trajectory.hex,
+    'chooser': chooser.value,
+    'settings': {...settings.toJson(), 'effort': effort.wire},
+    'how': how._toJson(),
+  });
+}
+
+/// How a person made a settings choice: [ChosenInDialog], or
+/// [AcceptedProposal] of settings someone else proposed. It is a record of
+/// where the choice came from; the airlock judges the settings alone.
+sealed class HowCallSettingsWereChosen {
+  const HowCallSettingsWereChosen();
+
+  /// A bare word for a case with no value, a one-key object for a case with
+  /// one, as flight_rules spells its cases.
+  Object _toJson();
+
+  static HowCallSettingsWereChosen _fromJson(Object? raw) {
+    if (raw == ChosenInDialog._wire) return const ChosenInDialog();
+    final object = JsonObject.parse(raw);
+    if (object != null &&
+        object.keys.length == 1 &&
+        object.has(AcceptedProposal._wire)) {
+      return switch (object.raw(AcceptedProposal._wire)) {
+        final String hex? when ObjectId.parse(hex) != null => AcceptedProposal(
+          ObjectId.parse(hex)!,
+        ),
+        _ => throw const FormatException('`how.accepted` is not an entry hash'),
+      };
+    }
+    throw FormatException(
+      '`how` is neither "${ChosenInDialog._wire}" nor '
+      '{"${AcceptedProposal._wire}": <entry hash>}: $raw',
+    );
+  }
+}
+
+/// The person picked the settings in a settings dialog.
+final class ChosenInDialog extends HowCallSettingsWereChosen {
+  const ChosenInDialog();
+
+  static const _wire = 'chosenInDialog';
+
+  @override
+  Object _toJson() => _wire;
+}
+
+/// The person accepted the settings the entry [proposal] proposed. The
+/// choice holds the exact settings accepted, so a yes can't bind settings
+/// swapped in after it.
+final class AcceptedProposal extends HowCallSettingsWereChosen {
+  const AcceptedProposal(this.proposal);
+
+  static const _wire = 'accepted';
+
+  final ObjectId proposal;
+
+  @override
+  Object _toJson() => {_wire: proposal.hex};
+}
+
+T _read<T>(
+  JsonObject json,
+  String field,
+  T? Function(String) parse,
+  String wanted,
+) =>
+    switch (json.raw(field)) {
+      final String text => parse(text),
+      _ => null,
+    } ??
+    (throw FormatException('`$field` is not $wanted'));
+
+/// `settings` as written: the model and sign-in, and the effort beside them.
+(ModelAndSignIn, Effort) _settingsFromJson(Object? raw) {
+  final object = JsonObject.parse(raw);
+  if (object == null) {
+    throw const FormatException('`settings` is not a JSON object');
+  }
+  final effort = Effort.parse(object.raw('effort'));
+  if (effort == null) {
+    throw const FormatException('`settings.effort` is not an effort level');
+  }
+  try {
+    return (ModelAndSignIn.fromJson(object.without(const {'effort'})), effort);
+  } on FormatException catch (e) {
+    throw FormatException('`settings`: ${e.message}');
+  }
+}

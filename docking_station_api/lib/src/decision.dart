@@ -2,8 +2,9 @@
 /// as an entry of its own (RULINGS, "The docking station admits events under
 /// trajectories").
 ///
-/// Every event is decided exactly once: [EventAdmittedToMission] under a
-/// trajectory, or [EventNotAdmittedToMission], saying why. A decline is
+/// Every event is decided exactly once: [EventAdmittedToMission], admitted to
+/// a mission, on a trajectory or not, or [EventNotAdmittedToMission], saying
+/// why. A decline is
 /// recorded as well as an admission, so on a restart the docking station reads
 /// back what it decided rather than deciding again. An event with no decision
 /// is one it had not reached, never one it turned away, so a translator or a
@@ -36,7 +37,7 @@ import 'operator_name.dart';
 import 'translated_event.dart';
 
 /// The kinds of entry the docking station's programs send: a decision per
-/// event, and each rules version. The service's user may write the four
+/// event, each rules version, and each call settings choice. The service's user may write the four
 /// decision kinds, an operator command's user [trajectoryClosed] too, and
 /// only the rules operator's user [rulesVersion], since the airlock trusts
 /// it as the live rules.
@@ -65,6 +66,12 @@ abstract final class DockingStationEntryKind {
   /// service: version 1 before any admission, and the service admits nothing
   /// until one is written. It is not a decision, so [decisions] leaves it out.
   static final rulesVersion = Kind.parse('rules-version')!;
+
+  /// A `CallSettingsChosen`'s kind: a person's choice of the settings a
+  /// trajectory's model calls go out as. Only the service's user may write
+  /// it, since the airlock trusts the kind as the docking station's word. It
+  /// is not a decision, so [decisions] leaves it out.
+  static final callSettingsChosen = Kind.parse('call-settings-chosen')!;
 
   /// Every decision kind above, as the docking station subscribes to its own
   /// decisions.

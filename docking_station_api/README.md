@@ -60,6 +60,12 @@ at no event:
 `decodeDecision` reads any of them back, strictly: an entry it doesn't
 recognise, an extra field included, is null.
 
+A `call-settings-chosen` entry is not a decision: it is a person's choice of
+the sign-in, model and effort a trajectory's model calls go out as,
+`CallSettingsChosen`, with its own `toJson` and `fromJson`. The effort is
+always a level. Only the service's user may write it, and the airlock
+judges it against the newest rules version.
+
 ## For followers of trajectories: `trajectory_followers.dart`
 
 `package:is_docking_station_api/trajectory_followers.dart` reads any logbook
@@ -69,6 +75,7 @@ entry for what a follower of trajectories acts on, as one case of
 | Case | The entry |
 |---|---|
 | `RulesVersionRead` | is a version of the rules table, named by the entry's hash |
+| `CallSettingsChosenRead` | is a person's choice of a trajectory's sign-in, model and effort (`CallSettingsChosen`), named by the entry's hash, for the airlock to judge |
 | `TrajectoryStarts` | admits an event and starts a trajectory with it: its mission, address, makeup and reply endpoint |
 | `EventGoesOnTrajectory` | admits an event onto a trajectory already started |
 | `EventJoinsMission` | admits an event into a mission and starts no trajectory: a join |

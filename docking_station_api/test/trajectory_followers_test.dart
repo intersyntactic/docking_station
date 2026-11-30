@@ -30,6 +30,7 @@ import 'decision_wire_test.dart'
         everyDecisionMission,
         everyDecisionTrajectory,
         event,
+        joined,
         makeup,
         said;
 
@@ -58,23 +59,25 @@ DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
 );
 
 void main() {
-  test(
-    'names the four decision kinds DockingStationEntryKind does, and its rules '
-    'version',
-    () {
-      expect(
-        {for (final k in DecisionKindForTrajectoryFollowers.values) k.wire},
-        {
-          for (final k in DockingStationEntryKind.decisions) k.name,
-          DockingStationEntryKind.rulesVersion.name,
-        },
-      );
-      expect(
-        DockingStationEntryKind.decisions,
-        isNot(contains(DockingStationEntryKind.rulesVersion)),
-      );
-    },
-  );
+  test('names the four decision kinds DockingStationEntryKind does, its rules '
+      'version and its settings choice', () {
+    expect(
+      {for (final k in DecisionKindForTrajectoryFollowers.values) k.wire},
+      {
+        for (final k in DockingStationEntryKind.decisions) k.name,
+        DockingStationEntryKind.rulesVersion.name,
+        DockingStationEntryKind.callSettingsChosen.name,
+      },
+    );
+    expect(
+      DockingStationEntryKind.decisions,
+      isNot(contains(DockingStationEntryKind.rulesVersion)),
+    );
+    expect(
+      DockingStationEntryKind.decisions,
+      isNot(contains(DockingStationEntryKind.callSettingsChosen)),
+    );
+  });
 
   test('reads every decision the docking station writes as its case, and '
       'agrees with decodeDecision on what it reads', () {
@@ -603,6 +606,34 @@ void main() {
         isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>(),
       );
     });
+  });
+
+  test('a join with no joiners is read by the follower, which never decodes '
+      'the joiners, and refused by decodeDecision', () {
+    final decision = JoinStartsMission(
+      event,
+      by: DecidedBy.rules,
+      translatedEvent: joined,
+      trajectoryMakeup: makeup,
+    );
+    final (kind, body) = encodeDecision(decision);
+    final json = JsonObject.decode(utf8.decode(body));
+    final noJoiners = jsonEncode(
+      json.withFields({
+        'translatedEvent': json.object('translatedEvent').withFields({
+          'joiners': <String>[],
+        }),
+      }),
+    );
+
+    expect(
+      decodeDecision(kind, Uint8List.fromList(utf8.encode(noJoiners))),
+      isNull,
+    );
+    expect(
+      _read(Uint8List.fromList(utf8.encode('$kind\n-\n$noJoiners'))),
+      isA<EventJoinsMission<JsonObject, JsonObject>>(),
+    );
   });
 
   test('a start whose makeup the parser refuses is unreadable, with its '

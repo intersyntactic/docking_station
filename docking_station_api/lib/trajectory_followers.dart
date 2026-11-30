@@ -3,4 +3,5 @@
 /// airlock and the loop launcher.
 library;
 
+export 'src/call_settings_chosen.dart';
 export 'src/trajectory_followers.dart';
