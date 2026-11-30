@@ -35,8 +35,9 @@ import 'package:is_shapes/is_shapes.dart'
 import 'operator_name.dart';
 import 'translated_event.dart';
 
-/// The kinds of entry the docking station sends, one per event. Its user's
-/// row in the logbook's sender table allows these four and nothing else.
+/// The kinds of entry the docking station sends: a decision per event, and
+/// each rules version. Its user's row in the logbook's sender table allows
+/// these five and nothing else.
 abstract final class DecisionEntryKind {
   /// An [EventAdmittedToMission]'s kind.
   static final eventAdmittedToMission = Kind.parse(
@@ -56,7 +57,13 @@ abstract final class DecisionEntryKind {
   /// it to close the trajectory's chains.
   static final trajectoryClosed = Kind.trajectoryClosed;
 
-  /// Every kind above, as the docking station subscribes to its own
+  /// A version of the rules table: its body is the table as flight_rules'
+  /// `RulesTable.toJson` writes it, and the version is the entry's own hash.
+  /// The docking station's user writes it with an operator command, version
+  /// 1 before any admission. It is not a decision, so [all] leaves it out.
+  static final rulesVersion = Kind.parse('rules-version')!;
+
+  /// Every decision kind above, as the docking station subscribes to its own
   /// decisions.
   static final all = {
     eventAdmittedToMission,
@@ -145,7 +152,7 @@ sealed class DecidedAtEvent implements AdmissionDecision {
 /// The entry, of kind `event-admitted-to-mission`:
 ///
 ///     {"event": <hex>, "by": <who>, "translatedEvent": <translated event>,
-///      ...the placement, "rules": <rules>?,
+///      ...the placement, "trajectoryMakeup": <makeup>?,
 ///      "replyEndpoint": <address prefix>?, "startsTurn": <bool>?}
 ///
 /// `<translated event>` is the whole of it, as [encodeTranslatedEvent] writes
@@ -157,12 +164,13 @@ sealed class DecidedAtEvent implements AdmissionDecision {
 /// `"mission": <id>` for [InMission], or `"startsMission": true` for
 /// [StartsMission].
 ///
-/// [rules] are there exactly when the admission starts a mission or a
-/// trajectory: the rules the mission was admitted under, as the docking
-/// station's rule for which address starts a mission gave them, copied into
-/// each trajectory it starts. loop_launcher reads a trajectory's rules from the
-/// entry that started it, and the airlock enforces them; the docking station
-/// passes them through unread.
+/// [trajectoryMakeup] is there exactly when the admission starts a mission
+/// or a trajectory: the programs and tools a trajectory is made up of, fixed
+/// at its start (flight_rules' `TrajectoryMakeup`), copied into each
+/// trajectory it starts. loop_launcher reads a trajectory's makeup from the
+/// entry that started it, and the airlock enforces it; the docking station
+/// passes it through unread. What may leave the machine is not here: it is
+/// the newest `rules-version` entry's, which changes while trajectories run.
 ///
 /// [startsTurn] is there exactly when the event is [MessageSaid]: whether the
 /// agent answers it, as the docking station's turn rule said. Something said
@@ -176,7 +184,7 @@ sealed class DecidedAtEvent implements AdmissionDecision {
 /// rules about who starts turns, such as a cap on turns bots start.
 final class EventAdmittedToMission extends AdmissionDecision
     implements DecidedAtEvent {
-  /// Throws an [ArgumentError] when [rules] are given for an admission
+  /// Throws an [ArgumentError] when [trajectoryMakeup] is given for an admission
   /// that starts nothing, or missing for one that starts something; when
   /// [startsTurn] is given for anything but something said, or missing for
   /// something said; and when something said starts a trajectory but no
@@ -186,13 +194,13 @@ final class EventAdmittedToMission extends AdmissionDecision
     required super.by,
     required this.translatedEvent,
     required this.placement,
-    this.rules,
+    this.trajectoryMakeup,
     this.startsTurn,
   }) {
-    if ((rules != null) != starts(placement)) {
+    if ((trajectoryMakeup != null) != starts(placement)) {
       throw ArgumentError.value(
-        rules,
-        'rules',
+        trajectoryMakeup,
+        'trajectoryMakeup',
         'given exactly when the admission starts a mission or a trajectory',
       );
     }
@@ -216,7 +224,7 @@ final class EventAdmittedToMission extends AdmissionDecision
   final ObjectId event;
   final AdmissibleEvent translatedEvent;
   final AdmittedPlacement placement;
-  final JsonObject? rules;
+  final JsonObject? trajectoryMakeup;
 
   /// Whether the agent answers it: for something said, and null for
   /// anything else.
@@ -230,7 +238,7 @@ final class EventAdmittedToMission extends AdmissionDecision
 
   /// Where replies go, on an admission that starts a mission or a
   /// trajectory: [translatedEvent]'s endpoint, copied to the entry's top
-  /// level beside [rules] so a reader of a trajectory's start, such as the
+  /// level beside [trajectoryMakeup] so a reader of a trajectory's start, such as the
   /// airlock, has it without decoding the translated event. Null on any
   /// other admission, and when the module named none.
   ReplyEndpoint? get replyEndpoint =>

@@ -1,15 +1,22 @@
-/// Reading the docking station's decision entries for what a follower of
-/// trajectories acts on: a trajectory starting and its rules, an event going
-/// on one, a mission ending, a trajectory closing. For the airlock, which
-/// enforces each trajectory's rules and learns them from the logbook, and
-/// the loop launcher, which hands each trajectory's events to its loop.
+/// Reading the docking station's entries for what a follower of
+/// trajectories acts on: a version of the rules table, a trajectory starting
+/// and its makeup, an event going on one, a mission ending, a trajectory
+/// closing. For the airlock, which enforces the rules and each trajectory's
+/// makeup and learns both from the logbook, and the loop launcher, which
+/// hands each trajectory's events to its loop.
+///
+/// The docking station writes rules version 1 before it admits anything, so
+/// in logbook order every trajectory's start comes after some
+/// [RulesVersionRead]. A follower that meets a [TrajectoryStarts] before any
+/// rules version is reading a logbook the docking station didn't write, and
+/// treats the start as unreadable.
 ///
 /// An entry's `translatedEvent` is what strangers sent, made into a node.
-/// No follower needs it, so only its `case` is read and it is never
-/// decoded: nothing here imports the packages that decode it, and a test
-/// holds that. Every other field is read as strictly as `decodeDecision`
-/// reads it, except an `event-not-admitted-to-mission` entry's, which no
-/// follower acts on.
+/// No follower needs what they said, so only its `case` and its two
+/// addresses are read and the rest is never decoded: nothing here imports
+/// the packages that decode it, and a test holds that. Every other field is
+/// read as strictly as `decodeDecision` reads it, except an
+/// `event-not-admitted-to-mission` entry's, which no follower acts on.
 library;
 
 import 'dart:convert';
@@ -23,30 +30,46 @@ import 'package:is_shapes/is_shapes.dart'
 // The reply endpoint alone: the package's main library also decodes what
 // people said, which the airlock must never load.
 import 'package:is_conversation_vocabulary/reply_endpoint.dart'
-    show ReplyEndpoint, decodeReplyEndpoint;
+    show AddressInExternalSystem, ReplyEndpoint, decodeReplyEndpoint;
 
 import 'decision_format.dart';
 import 'operator_name.dart';
 import 'translated_event_case.dart';
 
-/// What a decision entry says to a follower of trajectories. Every entry
-/// reads as exactly one case, so a follower can pass it every entry and
-/// switch on the result. A reader that enforces rules must stop on
-/// [UnreadableForTrajectoryFollowers]: a trajectory it skipped is one whose
-/// rules it never learnt.
-sealed class DecisionReadForTrajectoryFollowers<R> {
+/// What an entry the docking station writes says to a follower of
+/// trajectories, with a trajectory's makeup read as [M] and a rules table as
+/// [T]. Every entry reads as exactly one case, so a follower can pass it
+/// every entry and switch on the result. A reader that enforces rules must
+/// stop on [UnreadableForTrajectoryFollowers]: a trajectory it skipped is
+/// one whose makeup it never learnt, and a rules version it skipped is a
+/// withdrawal it never saw.
+sealed class DecisionReadForTrajectoryFollowers<M, T> {
   const DecisionReadForTrajectoryFollowers();
 }
 
+/// A version of the rules table, [table], named [version]: the hash of the
+/// entry that wrote it, which a decision under it records. It holds for
+/// every action proposed after it in logbook order, until the next version.
+final class RulesVersionRead<M, T>
+    extends DecisionReadForTrajectoryFollowers<M, T> {
+  const RulesVersionRead({required this.version, required this.table});
+
+  final ObjectId version;
+  final T table;
+}
+
 /// The entry admits [event] and starts [trajectory] with it, in [mission],
-/// under [rules], with its replies going to [replyEndpoint].
-final class TrajectoryStarts<R> extends DecisionReadForTrajectoryFollowers<R> {
+/// made up of [trajectoryMakeup], with its replies going to [replyEndpoint].
+final class TrajectoryStarts<M, T>
+    extends DecisionReadForTrajectoryFollowers<M, T> {
   const TrajectoryStarts({
     required this.event,
     required this.by,
     required this.trajectory,
     required this.mission,
-    required this.rules,
+    required this.address,
+    required this.containingAddress,
+    required this.trajectoryMakeup,
     required this.replyEndpoint,
   });
 
@@ -55,7 +78,16 @@ final class TrajectoryStarts<R> extends DecisionReadForTrajectoryFollowers<R> {
   final DecidedBy by;
   final TrajectoryId trajectory;
   final MissionId mission;
-  final R rules;
+
+  /// Where the event that started it was said, in its external system.
+  final AddressInExternalSystem address;
+
+  /// The address [address] sits inside, such as a thread's channel; null
+  /// when it sits inside none. `missionAddress` of the two is the address
+  /// the rules table's `where` is matched against.
+  final AddressInExternalSystem? containingAddress;
+
+  final M trajectoryMakeup;
 
   /// Where replies to the event that started it go; null when its module
   /// named none.
@@ -63,8 +95,8 @@ final class TrajectoryStarts<R> extends DecisionReadForTrajectoryFollowers<R> {
 }
 
 /// The entry admits [event] onto [trajectory], one already started.
-final class EventGoesOnTrajectory<R>
-    extends DecisionReadForTrajectoryFollowers<R> {
+final class EventGoesOnTrajectory<M, T>
+    extends DecisionReadForTrajectoryFollowers<M, T> {
   const EventGoesOnTrajectory({
     required this.event,
     required this.by,
@@ -78,7 +110,8 @@ final class EventGoesOnTrajectory<R>
 
 /// The entry admits [event] into [mission] and starts no trajectory: a
 /// join.
-final class EventJoinsMission<R> extends DecisionReadForTrajectoryFollowers<R> {
+final class EventJoinsMission<M, T>
+    extends DecisionReadForTrajectoryFollowers<M, T> {
   const EventJoinsMission({
     required this.event,
     required this.by,
@@ -92,13 +125,14 @@ final class EventJoinsMission<R> extends DecisionReadForTrajectoryFollowers<R> {
 
 /// An `event-not-admitted-to-mission` entry: nothing came of its event.
 /// Only its format, `event` and `by` are checked.
-final class EventNotAdmittedRead<R>
-    extends DecisionReadForTrajectoryFollowers<R> {
+final class EventNotAdmittedRead<M, T>
+    extends DecisionReadForTrajectoryFollowers<M, T> {
   const EventNotAdmittedRead();
 }
 
 /// The entry ends [mission], and with it every trajectory in it.
-final class MissionEndedRead<R> extends DecisionReadForTrajectoryFollowers<R> {
+final class MissionEndedRead<M, T>
+    extends DecisionReadForTrajectoryFollowers<M, T> {
   const MissionEndedRead({required this.mission});
 
   final MissionId mission;
@@ -106,8 +140,8 @@ final class MissionEndedRead<R> extends DecisionReadForTrajectoryFollowers<R> {
 
 /// The entry closes [trajectory], in [mission], whether a person asked or
 /// an operator closed it. `decodeDecision` reads which, and why.
-final class TrajectoryClosedRead<R>
-    extends DecisionReadForTrajectoryFollowers<R> {
+final class TrajectoryClosedRead<M, T>
+    extends DecisionReadForTrajectoryFollowers<M, T> {
   const TrajectoryClosedRead({required this.trajectory, required this.mission});
 
   final TrajectoryId trajectory;
@@ -115,14 +149,15 @@ final class TrajectoryClosedRead<R>
 }
 
 /// The entry's kind is none the docking station writes.
-final class NotADecision<R> extends DecisionReadForTrajectoryFollowers<R> {
+final class NotADecision<M, T>
+    extends DecisionReadForTrajectoryFollowers<M, T> {
   const NotADecision();
 }
 
 /// The entry has a kind the docking station writes, but is not one
 /// `encodeDecision` writes, for the reason [why].
-final class UnreadableForTrajectoryFollowers<R>
-    extends DecisionReadForTrajectoryFollowers<R> {
+final class UnreadableForTrajectoryFollowers<M, T>
+    extends DecisionReadForTrajectoryFollowers<M, T> {
   const UnreadableForTrajectoryFollowers(this.why);
 
   final String why;
@@ -132,9 +167,10 @@ final class UnreadableForTrajectoryFollowers<R>
 }
 
 /// The kinds of entry the docking station writes, as their headers name
-/// them. `DecisionEntryKind` holds the same four, but its library loads what
+/// them. `DecisionEntryKind` holds the same five, but its library loads what
 /// decodes what people said; a test holds that the two agree.
 enum DecisionKindForTrajectoryFollowers {
+  rulesVersion('rules-version'),
   eventAdmittedToMission('event-admitted-to-mission'),
   eventNotAdmittedToMission('event-not-admitted-to-mission'),
   missionEnded('mission-ended'),
@@ -153,13 +189,16 @@ enum DecisionKindForTrajectoryFollowers {
 
 /// The logbook entry [entry] (its bytes as the logbook holds them, the
 /// `<kind>\n<previous>\n` header included, which its ids are hashes of),
-/// read for what a follower of trajectories acts on. [rules] reads the
-/// rules from their JSON, null when they aren't rules.
-DecisionReadForTrajectoryFollowers<R> readForTrajectoryFollowers<R>(
+/// read for what a follower of trajectories acts on. [trajectoryMakeup]
+/// reads a trajectory's makeup and [rulesTable] a rules version's table,
+/// each throwing a [FormatException] for JSON that isn't one, as
+/// flight_rules' `TrajectoryMakeup.fromJson` and `RulesTable.fromJson` do.
+DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
   Uint8List entry, {
-  required R? Function(Object? json) rules,
+  required M Function(JsonObject json) trajectoryMakeup,
+  required T Function(JsonObject json) rulesTable,
 }) {
-  UnreadableForTrajectoryFollowers<R> unreadable(String why) =>
+  UnreadableForTrajectoryFollowers<M, T> unreadable(String why) =>
       UnreadableForTrajectoryFollowers(why);
 
   final first = entry.indexOf(0x0a);
@@ -177,6 +216,17 @@ DecisionReadForTrajectoryFollowers<R> readForTrajectoryFollowers<R>(
     );
   } on FormatException catch (e) {
     return unreadable('not a JSON object: ${e.message}');
+  }
+  // A rules version's body is the table itself, in the table's own format.
+  if (kind == DecisionKindForTrajectoryFollowers.rulesVersion) {
+    try {
+      return RulesVersionRead(
+        version: ObjectId.of(entry),
+        table: rulesTable(written),
+      );
+    } on FormatException catch (e) {
+      return unreadable('not a rules table: ${e.message}');
+    }
   }
   final json = withoutKnownDecisionFormat(written);
   if (json == null) {
@@ -204,12 +254,16 @@ DecisionReadForTrajectoryFollowers<R> readForTrajectoryFollowers<R>(
   if (event == null) return unreadable('`event` is not an entry hash');
 
   return switch (kind) {
+    // Returned above, before the fields only a decision has.
+    DecisionKindForTrajectoryFollowers.rulesVersion => unreadable(
+      'a rules version read as a decision',
+    ),
     DecisionKindForTrajectoryFollowers.eventAdmittedToMission => _admitted(
       entry,
       event,
       by,
       json,
-      rules,
+      trajectoryMakeup,
     ),
     DecisionKindForTrajectoryFollowers.eventNotAdmittedToMission =>
       EventNotAdmittedRead(),
@@ -244,7 +298,7 @@ String? _eventCase(JsonObject json) =>
       _ => null,
     };
 
-TrajectoryClosedRead<R>? _closedBecausePersonAsked<R>(JsonObject json) {
+TrajectoryClosedRead<M, T>? _closedBecausePersonAsked<M, T>(JsonObject json) {
   final trajectory = _id(json, 'trajectory', TrajectoryId.parse);
   final mission = _id(json, 'mission', MissionId.parse);
   final eventCase = _eventCase(json);
@@ -259,7 +313,10 @@ TrajectoryClosedRead<R>? _closedBecausePersonAsked<R>(JsonObject json) {
   return TrajectoryClosedRead(trajectory: trajectory, mission: mission);
 }
 
-TrajectoryClosedRead<R>? _closedByOperator<R>(DecidedBy by, JsonObject json) {
+TrajectoryClosedRead<M, T>? _closedByOperator<M, T>(
+  DecidedBy by,
+  JsonObject json,
+) {
   final trajectory = _id(json, 'trajectory', TrajectoryId.parse);
   final mission = _id(json, 'mission', MissionId.parse);
   final operator = _id(json, 'operator', OperatorName.parse);
@@ -276,14 +333,14 @@ TrajectoryClosedRead<R>? _closedByOperator<R>(DecidedBy by, JsonObject json) {
   return TrajectoryClosedRead(trajectory: trajectory, mission: mission);
 }
 
-DecisionReadForTrajectoryFollowers<R> _admitted<R>(
+DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
   Uint8List entry,
   ObjectId event,
   DecidedBy by,
   JsonObject json,
-  R? Function(Object? json) rules,
+  M Function(JsonObject json) trajectoryMakeup,
 ) {
-  UnreadableForTrajectoryFollowers<R> unreadable(String why) =>
+  UnreadableForTrajectoryFollowers<M, T> unreadable(String why) =>
       UnreadableForTrajectoryFollowers(why);
 
   final fields = {'event', 'by', 'translatedEvent'};
@@ -326,21 +383,30 @@ DecisionReadForTrajectoryFollowers<R> _admitted<R>(
     }
   }
 
-  // Rules exactly when it starts a mission or a trajectory, as
-  // EventAdmittedToMission.
-  final R? read;
-  if (json.has('rules')) {
-    read = rules(json.raw('rules'));
-    if (read == null) return unreadable('`rules` are not rules');
-    fields.add('rules');
+  // A makeup exactly when it starts a mission or a trajectory, as
+  // EventAdmittedToMission. A record, since M itself may hold null.
+  final (M,)? read;
+  if (json.has('trajectoryMakeup')) {
+    final object = JsonObject.parse(json.raw('trajectoryMakeup'));
+    if (object == null) {
+      return unreadable('`trajectoryMakeup` is not a JSON object');
+    }
+    try {
+      read = (trajectoryMakeup(object),);
+    } on FormatException catch (e) {
+      return unreadable('`trajectoryMakeup` is not a makeup: ${e.message}');
+    }
+    fields.add('trajectoryMakeup');
   } else {
     read = null;
   }
   if ((read != null) != (startsTrajectory || startsMission)) {
-    return unreadable('`rules` not given exactly when something starts');
+    return unreadable(
+      '`trajectoryMakeup` not given exactly when something starts',
+    );
   }
 
-  // Where replies go: only beside rules, and read without decoding the
+  // Where replies go: only beside a makeup, and read without decoding the
   // translated event it is copied from.
   ReplyEndpoint? replyEndpoint;
   if (json.has('replyEndpoint')) {
@@ -393,14 +459,47 @@ DecisionReadForTrajectoryFollowers<R> _admitted<R>(
   if (!startsTrajectory) {
     return EventJoinsMission(event: event, by: by, mission: mission);
   }
-  // Never null here: rules are given exactly when something starts.
-  if (read == null) return unreadable('a trajectory start with no `rules`');
+  // Never null here: a makeup is given exactly when something starts.
+  if (read == null) {
+    return unreadable('a trajectory start with no `trajectoryMakeup`');
+  }
+  final (address, containingAddress) = _addresses(json) ?? (null, null);
+  if (address == null) {
+    return unreadable('`translatedEvent`\'s addresses are not addresses');
+  }
   return TrajectoryStarts(
     event: event,
     by: by,
     trajectory: TrajectoryId.of(entry),
     mission: mission,
-    rules: read,
+    address: address,
+    containingAddress: containingAddress,
+    trajectoryMakeup: read.$1,
     replyEndpoint: replyEndpoint,
   );
+}
+
+/// The two addresses [json]'s `translatedEvent` holds as plain strings,
+/// read without decoding anything else in it; null when either is there but
+/// isn't an address, or the first is missing. Every case writes them at its
+/// top level: `addressInExternalSystem`, and `containingAddress` only when
+/// it has one.
+(AddressInExternalSystem, AddressInExternalSystem?)? _addresses(
+  JsonObject json,
+) {
+  final event = JsonObject.parse(json.raw('translatedEvent'));
+  if (event == null) return null;
+  final address = _id(
+    event,
+    'addressInExternalSystem',
+    AddressInExternalSystem.parse,
+  );
+  if (address == null) return null;
+  if (!event.has('containingAddress')) return (address, null);
+  final containing = _id(
+    event,
+    'containingAddress',
+    AddressInExternalSystem.parse,
+  );
+  return containing == null ? null : (address, containing);
 }

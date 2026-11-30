@@ -108,7 +108,7 @@ final closeAsked = PersonAskedToCloseTrajectory(
   trajectory: TrajectoryId.parse(_c)!,
 );
 
-final rules = JsonObject.of({'tools': 'all'});
+final makeup = JsonObject.of({'tools': 'all'});
 
 EventAdmittedToMission _admitted(AdmittedPlacement placement, DecidedBy by) =>
     EventAdmittedToMission(
@@ -116,7 +116,9 @@ EventAdmittedToMission _admitted(AdmittedPlacement placement, DecidedBy by) =>
       by: by,
       translatedEvent: said,
       placement: placement,
-      rules: EventAdmittedToMission.starts(placement) ? rules : null,
+      trajectoryMakeup: EventAdmittedToMission.starts(placement)
+          ? makeup
+          : null,
       startsTurn: true,
     );
 
@@ -322,7 +324,7 @@ void main() {
       '"source":"19:x;messageid=1|1","text":"hi"},'
       '"conversationKind":"group-chat","forTheAgent":"mentions-the-agent"},'
       '"startsTrajectory":true,"startsMission":true,'
-      '"rules":{"tools":"all"},$_replyEndpointField,"startsTurn":true}',
+      '"trajectoryMakeup":{"tools":"all"},$_replyEndpointField,"startsTurn":true}',
     );
   });
 
@@ -841,7 +843,7 @@ void main() {
       ...good,
       'startsTrajectory': true,
       'startsMission': true,
-      'rules': {'tools': 'all'},
+      'trajectoryMakeup': {'tools': 'all'},
     }..remove('trajectory');
     expect(
       decodeDecision(DecisionEntryKind.eventAdmittedToMission, bytes(starts)),
@@ -850,11 +852,11 @@ void main() {
     for (final json in [
       {
         ...good,
-        'rules': {'tools': 'all'},
+        'trajectoryMakeup': {'tools': 'all'},
       },
-      {...starts}..remove('rules'),
-      {...starts, 'rules': 'all'},
-      {...starts, 'rules': null},
+      {...starts}..remove('trajectoryMakeup'),
+      {...starts, 'trajectoryMakeup': 'all'},
+      {...starts, 'trajectoryMakeup': null},
       // Something said that starts no turn starts no trajectory.
       {...starts, 'startsTurn': false},
     ]) {
