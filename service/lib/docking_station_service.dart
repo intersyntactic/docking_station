@@ -30,6 +30,7 @@ export 'src/decide.dart';
 export 'src/decided.dart';
 export 'src/rules.dart';
 export 'src/run.dart';
+export 'src/write_rules_version.dart';
 
 /// The addresses in external systems whose missions come in, each under the
 /// trajectory makeup [makeups] gives its address. A channel on the list lets

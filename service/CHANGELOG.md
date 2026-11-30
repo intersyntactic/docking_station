@@ -1,6 +1,28 @@
 Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
 deploy names the tag.
 
+## 0.14.0
+
+The rules-table set: is_docking_station_api ^0.15.0, is_flight_rules
+^0.15.0, is_relay 0.11.0, is_airlock_api 0.28.0, is_conversation_vocabulary
+^0.3.0, teams_module 0.0.26 and whatsapp_module 0.0.5. It includes 0.13.0's
+change, the mission address from is_conversation_vocabulary, since 0.13.0
+was never tagged.
+
+Breaking for deploys:
+- `--flight-rules=` is gone. `--trajectory-makeup=` names the makeup file,
+  `{"default": <makeup>, "byMissionAddress": {"<address>": <makeup>}}`,
+  each flight_rules' `TrajectoryMakeup`, read strictly. An admission that
+  starts a mission or a trajectory carries the makeup where it carried
+  rules.
+- The service decides nothing until the logbook holds a `rules-version`
+  entry. `bin/write_rules_version.dart --rules-table=PATH` writes one, as
+  the `sets-rules-for-operator` user, chained to the newest version. Write
+  version 1 before the first start.
+
+Decisions are the api's sealed admission cases. The turn rule is asked
+with the service's own `WhereSaidGoes`.
+
 ## 0.12.1
 
 Re-locked only, with no code change, so the api 0.11 window's builds agree

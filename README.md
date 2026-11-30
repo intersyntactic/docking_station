@@ -57,7 +57,7 @@ trajectories, and a trajectory is one agent's line of turns.
 Whether an address with no mission yet starts one is the docking station's
 first rule, `DecidesWhichAddressStartsAMission`. It is asked about the
 outermost address, a channel or a chat, on its first event, and its answer
-(the mission's rules, or none) is recorded. Every thread within then joins
+(the mission's trajectory makeup, or none) is recorded. Every thread within then joins
 the mission without asking. Whether something said starts a turn is the
 second, `TurnRule`. Each rule is asked at most once per event, and what it
 answered is kept in the decision, so a rule can change between restarts
@@ -84,6 +84,14 @@ lets send `trajectory-closed` and nothing else, so no request into the
 running docking station can close anything. The running docking station
 need not stop: whichever of the two sends second is told it is not the
 chain's tip, reads the other's entry, and goes on.
+
+What may leave the machine is the newest `rules-version` entry, a version
+of flight_rules' rules table, which the airlock reads. An operator writes
+each with `service/bin/write_rules_version.dart --rules-table=PATH`, as its
+own user, `sets-rules-for-operator`, the only one the sender table lets send
+that kind. Each version names the one before as previous, so the versions
+are one chain. The docking station decides nothing until the first version
+is in, and never reads what a version says.
 
 ## What a module never does
 
