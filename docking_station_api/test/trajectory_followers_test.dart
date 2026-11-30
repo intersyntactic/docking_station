@@ -618,6 +618,10 @@ void main() {
     );
     final (kind, body) = encodeDecision(decision);
     final json = JsonObject.decode(utf8.decode(body));
+    // The same entry with its joiners decodes, and `joiners` is the
+    // translated event's own key, so the refusal below is the empty list's.
+    expect(decodeDecision(kind, body), isA<JoinStartsMission>());
+    expect(json.object('translatedEvent').has('joiners'), isTrue);
     final noJoiners = jsonEncode(
       json.withFields({
         'translatedEvent': json.object('translatedEvent').withFields({
