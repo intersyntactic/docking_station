@@ -295,13 +295,29 @@ final class MessageSaid extends AdmissibleEvent {
   SourceMessageId get message => node.source;
 }
 
+/// An event about a message said earlier, [earlierMessage]: a change to it
+/// ([MessageChanged]) or a verdict on it ([ShownMessageJudged]). It goes on
+/// the trajectory that message is on, and never starts one.
+sealed class EventAboutEarlierMessage extends AdmissibleEvent {
+  const EventAboutEarlierMessage({
+    required super.addressInExternalSystem,
+    required super.containingAddress,
+    required super.addressedTo,
+    required super.replyEndpoint,
+    required super.key,
+  });
+
+  /// The message changed or judged.
+  SourceMessageId get earlierMessage;
+}
+
 /// A change to [message], said earlier: an edit, a delete or a restore, as
 /// [change] says. It is matched to the event that said [message].
 ///
 /// It is admitted whoever made it. Whether it counts is for whatever reads
 /// it: a change counts only when [from] is who said [message], the rule
 /// `Withdrawal` keeps.
-final class MessageChanged extends AdmissibleEvent {
+final class MessageChanged extends EventAboutEarlierMessage {
   const MessageChanged({
     required super.addressInExternalSystem,
     required super.containingAddress,
@@ -322,6 +338,9 @@ final class MessageChanged extends AdmissibleEvent {
   /// What [message] became: what it says now, or that it was deleted or
   /// restored, in message terms, before anything maps it to a turn.
   final WhatChanged change;
+
+  @override
+  SourceMessageId get earlierMessage => message;
 }
 
 /// [joiners] joined [addressInExternalSystem]. One event may bring in several.
@@ -375,7 +394,7 @@ final class ActorsJoinedAddress extends AdmissibleEvent {
 /// annotation, a `NodeApproval`, a `NodeSeenMark` or a `NodeCorrection`,
 /// once it knows which turn [to] showed. A verdict always names who gave
 /// it, since a verdict from no one approves nothing.
-final class ShownMessageJudged extends AdmissibleEvent {
+final class ShownMessageJudged extends EventAboutEarlierMessage {
   const ShownMessageJudged({
     required super.addressInExternalSystem,
     required super.containingAddress,
@@ -394,6 +413,9 @@ final class ShownMessageJudged extends AdmissibleEvent {
   final SourceMessageId to;
 
   final VerdictOnShownMessage verdict;
+
+  @override
+  SourceMessageId get earlierMessage => to;
 }
 
 /// [from] asked to close [trajectory], on [message], a reply the agent sent

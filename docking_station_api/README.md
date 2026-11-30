@@ -47,11 +47,12 @@ strictly.
 ## Decisions out
 
 The docking station records one entry per event, each of a kind in
-`DecisionEntryKind`. An operator's close is the one decision at no event:
+`DockingStationEntryKind.decisions`. An operator's close is the one decision
+at no event:
 
 | Entry kind | Decision |
 |---|---|
-| `event-admitted-to-mission` | `EventAdmittedToMission`: on a trajectory, starting one, or into a mission |
+| `event-admitted-to-mission` | One of `EventAdmittedToMission`'s cases, each holding only the events that may go where it says: something said on a trajectory (`SaidOnTrajectory`) or starting one (`SaidStartsTrajectory`), a change or verdict on a trajectory (`EventAboutEarlierMessageOnTrajectory`), a join into a mission (`JoinIntoMission`) or starting one (`JoinStartsMission`). Only something said that starts a turn starts a trajectory |
 | `event-not-admitted-to-mission` | One of `EventNotAdmittedToMission`'s cases; `why` says which |
 | `trajectory-closed` | One of `TrajectoryClosed`'s cases: a person at the address asked (`TrajectoryClosedBecausePersonAsked`), or an operator closed it from outside the conversation (`TrajectoryClosedByOperator`) |
 | `mission-ended` | `MissionEnded`: a mission is over |

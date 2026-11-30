@@ -40,7 +40,7 @@ import 'translated_event.dart';
 /// decision kinds, an operator command's user [trajectoryClosed] too, and
 /// only the rules operator's user [rulesVersion], since the airlock trusts
 /// it as the live rules.
-abstract final class DecisionEntryKind {
+abstract final class DockingStationEntryKind {
   /// An [EventAdmittedToMission]'s kind.
   static final eventAdmittedToMission = Kind.parse(
     'event-admitted-to-mission',
@@ -63,51 +63,17 @@ abstract final class DecisionEntryKind {
   /// `RulesTable.toJson` writes it, and the version is the entry's own hash.
   /// An operator command writes it, as a user of its own, never the
   /// service: version 1 before any admission, and the service admits nothing
-  /// until one is written. It is not a decision, so [all] leaves it out.
+  /// until one is written. It is not a decision, so [decisions] leaves it out.
   static final rulesVersion = Kind.parse('rules-version')!;
 
   /// Every decision kind above, as the docking station subscribes to its own
   /// decisions.
-  static final all = {
+  static final decisions = {
     eventAdmittedToMission,
     eventNotAdmittedToMission,
     missionEnded,
     trajectoryClosed,
   };
-}
-
-/// Where an admitted event goes. Something said, or a change, goes
-/// [OnTrajectory] a trajectory already started, or
-/// [StartsTrajectory], a new one its admission starts. A join goes
-/// [IntoMission]: it says who is in a mission, and is under none of its
-/// trajectories.
-sealed class AdmittedPlacement {
-  const AdmittedPlacement();
-}
-
-/// Under [trajectory], in the mission it was started in.
-final class OnTrajectory extends AdmittedPlacement {
-  const OnTrajectory(this.trajectory);
-
-  final TrajectoryId trajectory;
-}
-
-/// Under a new trajectory in [mission], which the admission starts and is named
-/// by: its id is the hash of the `event-admitted-to-mission` entry that started
-/// it. A [TrajectoryId] is given by whoever starts the trajectory, and here
-/// that is the docking station, so the entry that started it is its one name,
-/// the way a turn's id is the hash of its entry.
-final class StartsTrajectory extends AdmittedPlacement {
-  const StartsTrajectory(this.mission);
-
-  final MissionPlacement mission;
-}
-
-/// Into [mission]: a join, which is about who is in it.
-final class IntoMission extends AdmittedPlacement {
-  const IntoMission(this.mission);
-
-  final MissionPlacement mission;
 }
 
 /// Which mission: [InMission], one already started, or [StartsMission], a new
@@ -150,105 +116,60 @@ sealed class DecidedAtEvent implements AdmissionDecision {
   ObjectId get event;
 }
 
-/// [event], translated as [translatedEvent], admitted by [placement].
+/// [event], translated as [translatedEvent], admitted to a mission. The case
+/// says where it goes, and each case holds only the events that may go
+/// there: something said goes on a trajectory or starts one
+/// ([MessageSaidAdmitted]), a change or a verdict goes on the trajectory
+/// already there ([EventAboutEarlierMessageOnTrajectory]), and a join goes
+/// into a mission, starting it or not ([JoinAdmitted]). So only something
+/// said that starts a turn starts a trajectory, which brings up an agent
+/// loop.
 ///
 /// The entry, of kind `event-admitted-to-mission`:
 ///
 ///     {"event": <hex>, "by": <who>, "translatedEvent": <translated event>,
-///      ...the placement, "trajectoryMakeup": <makeup>?,
-///      "startsTurn": <bool>?}
+///      ...the case's own fields}
 ///
-/// Where replies go is written once, as the translated event's own
-/// `replyEndpoint`, so no second copy can disagree with it.
-///
-/// `<translated event>` is the whole of it, as [encodeTranslatedEvent] writes
-/// it, so whatever hands
-/// the event to its trajectory's crux reads the node from the decision, and
-/// never reads a module's bytes. The placement is `"trajectory": <id>` for
-/// [OnTrajectory]; `"startsTrajectory": true` and the mission for
-/// [StartsTrajectory]; the mission alone for [IntoMission]. The mission is
+/// `<translated event>` is the whole of it, as [encodeTranslatedEvent]
+/// writes it, so whatever hands the event to its trajectory's crux reads the
+/// node from the decision, and never reads a module's bytes. Where replies
+/// go is written once, as the translated event's own `replyEndpoint`, so no
+/// second copy can disagree with it. A mission, where a case names one, is
 /// `"mission": <id>` for [InMission], or `"startsMission": true` for
 /// [StartsMission].
 ///
-/// [trajectoryMakeup] is there exactly when the admission starts a mission
-/// or a trajectory: the programs and tools a trajectory is made up of, fixed
-/// at its start (flight_rules' `TrajectoryMakeup`), copied into each
+/// The two cases that start a mission or a trajectory carry its
+/// `trajectoryMakeup`: the programs and tools a trajectory is made up of,
+/// fixed at its start (flight_rules' `TrajectoryMakeup`), copied into each
 /// trajectory it starts. loop_launcher reads a trajectory's makeup from the
 /// entry that started it, and the airlock enforces it; the docking station
 /// passes it through unread. What may leave the machine is not here: it is
 /// the newest `rules-version` entry's, which changes while trajectories run.
 ///
-/// [startsTurn] is there exactly when the event is [MessageSaid]: whether the
-/// agent answers it, as the docking station's turn rule said. Something said
-/// that starts no turn is still admitted under its address's trajectory, so the
-/// agent has it as context. It never starts a trajectory, since a trajectory
-/// brings up an agent loop: one that starts no turn where its address has no
-/// trajectory yet is [SaidStartsNoTurn].
-///
 /// The event's [containingAddress] is kept so which mission an address in an
 /// external system is can be rebuilt from decisions alone; its [from], for
 /// rules about who starts turns, such as a cap on turns bots start.
-final class EventAdmittedToMission extends AdmissionDecision
+sealed class EventAdmittedToMission extends AdmissionDecision
     implements DecidedAtEvent {
-  /// Throws an [ArgumentError] when [trajectoryMakeup] is given for an admission
-  /// that starts nothing, or missing for one that starts something; when
-  /// [startsTurn] is given for anything but something said, or missing for
-  /// something said; and when something said starts a trajectory but no
-  /// turn.
-  EventAdmittedToMission(
-    this.event, {
-    required super.by,
-    required this.translatedEvent,
-    required this.placement,
-    this.trajectoryMakeup,
-    this.startsTurn,
-  }) {
-    if ((trajectoryMakeup != null) != starts(placement)) {
-      throw ArgumentError.value(
-        trajectoryMakeup,
-        'trajectoryMakeup',
-        'given exactly when the admission starts a mission or a trajectory',
-      );
-    }
-    if ((startsTurn != null) != (translatedEvent is MessageSaid)) {
-      throw ArgumentError.value(
-        startsTurn,
-        'startsTurn',
-        'given exactly when the event is something said',
-      );
-    }
-    if (placement is StartsTrajectory && startsTurn == false) {
-      throw ArgumentError.value(
-        startsTurn,
-        'startsTurn',
-        'something said that starts no turn starts no trajectory',
-      );
-    }
-  }
+  const EventAdmittedToMission(this.event, {required super.by});
 
   @override
   final ObjectId event;
-  final AdmissibleEvent translatedEvent;
-  final AdmittedPlacement placement;
-  final JsonObject? trajectoryMakeup;
 
-  /// Whether the agent answers it: for something said, and null for
-  /// anything else.
-  final bool? startsTurn;
-
-  /// Whether [placement] starts a trajectory or a mission.
-  static bool starts(AdmittedPlacement placement) => switch (placement) {
-    StartsTrajectory() || IntoMission(mission: StartsMission()) => true,
-    OnTrajectory() || IntoMission(mission: InMission()) => false,
-  };
+  AdmissibleEvent get translatedEvent;
 
   /// Where replies go, on an admission that starts a mission or a
   /// trajectory: [translatedEvent]'s endpoint, which a follower of
   /// trajectories reads from the translated event's own `replyEndpoint`
   /// without decoding the rest. Null on any other admission, and when the
   /// module named none.
-  ReplyEndpoint? get replyEndpoint =>
-      starts(placement) ? translatedEvent.replyEndpoint : null;
+  ReplyEndpoint? get replyEndpoint => switch (this) {
+    SaidStartsTrajectory() ||
+    JoinStartsMission() => translatedEvent.replyEndpoint,
+    SaidOnTrajectory() ||
+    EventAboutEarlierMessageOnTrajectory() ||
+    JoinIntoMission() => null,
+  };
 
   AddressInExternalSystem get addressInExternalSystem =>
       translatedEvent.addressInExternalSystem;
@@ -259,10 +180,138 @@ final class EventAdmittedToMission extends AdmissionDecision
 
   /// The message it says, changes or judges; null for a join.
   SourceMessageId? get message => switch (translatedEvent) {
-    MessageSaid(:final message) || MessageChanged(:final message) => message,
-    ShownMessageJudged(:final to) => to,
+    MessageSaid(:final message) => message,
+    EventAboutEarlierMessage(:final earlierMessage) => earlierMessage,
     ActorsJoinedAddress() => null,
   };
+}
+
+/// Something said, admitted: on a trajectory already started
+/// ([SaidOnTrajectory]), or starting one ([SaidStartsTrajectory]). A chat's
+/// first message is both the start and the first thing said, so one match
+/// on this reads both.
+///
+/// Both write `"startsTurn": <bool>`: whether the agent answers it, as the
+/// docking station's turn rule said.
+sealed class MessageSaidAdmitted extends EventAdmittedToMission {
+  const MessageSaidAdmitted(super.event, {required super.by});
+
+  @override
+  MessageSaid get translatedEvent;
+
+  /// Whether the agent answers it.
+  bool get startsTurn;
+}
+
+/// Said on [trajectory], already started. Something said that starts no
+/// turn is still admitted, so the agent has it as context.
+///
+///     ..., "trajectory": <id>, "startsTurn": <bool>
+final class SaidOnTrajectory extends MessageSaidAdmitted {
+  const SaidOnTrajectory(
+    super.event, {
+    required super.by,
+    required this.translatedEvent,
+    required this.trajectory,
+    required this.startsTurn,
+  });
+
+  @override
+  final MessageSaid translatedEvent;
+  final TrajectoryId trajectory;
+  @override
+  final bool startsTurn;
+}
+
+/// Said where its address has no trajectory, starting a new one in
+/// [mission], made up of [trajectoryMakeup]. It always starts a turn:
+/// something said that starts none there is [SaidStartsNoTurn], not
+/// admitted.
+///
+/// The trajectory is named by the admission: its id is the hash of this
+/// entry. A [TrajectoryId] is given by whoever starts the trajectory, and
+/// here that is the docking station, so the entry that started it is its one
+/// name, the way a turn's id is the hash of its entry.
+///
+///     ..., "startsTrajectory": true, <the mission>,
+///     "trajectoryMakeup": <makeup>, "startsTurn": true
+final class SaidStartsTrajectory extends MessageSaidAdmitted {
+  const SaidStartsTrajectory(
+    super.event, {
+    required super.by,
+    required this.translatedEvent,
+    required this.mission,
+    required this.trajectoryMakeup,
+  });
+
+  @override
+  final MessageSaid translatedEvent;
+  final MissionPlacement mission;
+  final JsonObject trajectoryMakeup;
+
+  @override
+  bool get startsTurn => true;
+}
+
+/// A change to, or a verdict on, a message said earlier, on [trajectory],
+/// the one already at its address. It never starts one.
+///
+///     ..., "trajectory": <id>
+final class EventAboutEarlierMessageOnTrajectory
+    extends EventAdmittedToMission {
+  const EventAboutEarlierMessageOnTrajectory(
+    super.event, {
+    required super.by,
+    required this.translatedEvent,
+    required this.trajectory,
+  });
+
+  @override
+  final EventAboutEarlierMessage translatedEvent;
+  final TrajectoryId trajectory;
+}
+
+/// A join, admitted into a mission, which says who is in it. It is under
+/// none of the mission's trajectories and starts none: into one already
+/// started ([JoinIntoMission]), or starting it ([JoinStartsMission]).
+sealed class JoinAdmitted extends EventAdmittedToMission {
+  const JoinAdmitted(super.event, {required super.by});
+
+  @override
+  ActorsJoinedAddress get translatedEvent;
+}
+
+/// A join into [mission], already started.
+///
+///     ..., "mission": <id>
+final class JoinIntoMission extends JoinAdmitted {
+  const JoinIntoMission(
+    super.event, {
+    required super.by,
+    required this.translatedEvent,
+    required this.mission,
+  });
+
+  @override
+  final ActorsJoinedAddress translatedEvent;
+  final MissionId mission;
+}
+
+/// A join that starts a new mission, named by this entry's hash, under
+/// [trajectoryMakeup], the makeup its rules gave the mission.
+///
+///     ..., "startsMission": true, "trajectoryMakeup": <makeup>
+final class JoinStartsMission extends JoinAdmitted {
+  const JoinStartsMission(
+    super.event, {
+    required super.by,
+    required this.translatedEvent,
+    required this.trajectoryMakeup,
+  });
+
+  @override
+  final ActorsJoinedAddress translatedEvent;
+  final JsonObject trajectoryMakeup;
 }
 
 /// [mission] ended, at [event]: its loops stop, its programs close and its
@@ -429,7 +478,7 @@ final class AddressNotAdmittedToMission extends NotAdmittedKeyedEvent {
 
 /// Something said that the turn rule says starts no turn, in an address
 /// with no trajectory yet. Where it has one, it is admitted, with
-/// [EventAdmittedToMission.startsTurn] false.
+/// [SaidOnTrajectory.startsTurn] false.
 final class SaidStartsNoTurn extends NotAdmittedKeyedEvent {
   const SaidStartsNoTurn(
     super.event, {
