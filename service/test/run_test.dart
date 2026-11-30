@@ -9,6 +9,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, ConversationKind, SourceMessageId, UserSaid;
 import 'package:docking_station_service/docking_station_service.dart';
 import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_shapes/is_shapes.dart' show ActorId, DecidedBy, TrajectoryId;
 import 'package:test/test.dart';
@@ -254,11 +255,21 @@ final class _LatestTextPerMessage
   }
 }
 
+/// A makeup with no network of its own, no programs and no tools.
+final _makeup = TrajectoryMakeup.fromJson(
+  JsonObject.of({
+    'programsNetwork': 'noNetworkOfTheirOwn',
+    'programsItMayRun': <String>[],
+    'programsItNeeds': <String>[],
+    'givenTools': <Object?>[],
+  }),
+);
+
 final class _TakesIn implements DecidesWhichAddressStartsAMission {
   const _TakesIn();
 
   @override
-  JsonObject takeIn(AdmissibleEvent first) => JsonObject.of({'tools': 'all'});
+  TrajectoryMakeup takeIn(AdmissibleEvent first) => _makeup;
 }
 
 final class _EverySaid implements TurnRule {
@@ -310,7 +321,7 @@ SaidStartsTrajectory _startsChat(ObjectId event, String key) =>
         ),
       ),
       mission: const StartsMission(),
-      trajectoryMakeup: JsonObject.of({'tools': 'all'}),
+      trajectoryMakeup: _makeup.toJson(),
     );
 
 void main() {

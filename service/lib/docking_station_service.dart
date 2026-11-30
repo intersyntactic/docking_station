@@ -45,11 +45,7 @@ export 'src/write_rules_version.dart';
 /// named twice, or an empty list refuses the whole file, since a service
 /// that started with half a list would turn away missions nobody meant to.
 final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
-  AddressesLetIn._(this.addresses, this.makeups)
-    : _makeupByAddress = {
-        for (final address in addresses)
-          address: makeups.forMission(address).toJson(),
-      };
+  AddressesLetIn._(this.addresses, this.makeups);
 
   /// The list in [config], the config file's contents, with [makeups] for
   /// the missions it lets in. Throws a [FormatException] naming what is
@@ -94,14 +90,14 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
   /// The trajectory makeup each mission the list takes in starts with.
   final TrajectoryMakeupByMissionAddress makeups;
 
-  final Map<AddressInExternalSystem, JsonObject> _makeupByAddress;
-
   @override
-  JsonObject? takeIn(AdmissibleEvent first) =>
-      _makeupByAddress[missionAddress(
-        address: first.addressInExternalSystem,
-        containingAddress: first.containingAddress,
-      )];
+  TrajectoryMakeup? takeIn(AdmissibleEvent first) {
+    final mission = missionAddress(
+      address: first.addressInExternalSystem,
+      containingAddress: first.containingAddress,
+    );
+    return addresses.contains(mission) ? makeups.forMission(mission) : null;
+  }
 }
 
 /// The makeup file: the trajectory makeup a mission starts with, by the

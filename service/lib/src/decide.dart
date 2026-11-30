@@ -192,7 +192,7 @@ AdmissionDecision decide(
 )) {
   final mission? => (InMission(mission), decided.makeupOf(mission)),
   null => switch (rule.takeIn(first)) {
-    final makeup? => (const StartsMission(), makeup),
+    final makeup? => (const StartsMission(), makeup.toJson()),
     null => null,
   },
 };

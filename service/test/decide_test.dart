@@ -12,14 +12,32 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         UserSaid;
 import 'package:docking_station_service/docking_station_service.dart';
 import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart' show ObjectId;
 import 'package:is_shapes/is_shapes.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
 import 'package:test/test.dart';
 
+/// A makeup with no network of its own that may run [mayRun], needing
+/// nothing and given no tools.
+TrajectoryMakeup _makeup([List<String> mayRun = const []]) =>
+    TrajectoryMakeup.fromJson(
+      JsonObject.of({
+        'programsNetwork': 'noNetworkOfTheirOwn',
+        'programsItMayRun': mayRun,
+        'programsItNeeds': <String>[],
+        'givenTools': <Object?>[],
+      }),
+    );
+
+/// The makeup [_Counting] gives on its [n]th asking, as an admission holds
+/// it.
+Map<String, Object?> _countedMakeup(int n) =>
+    _makeup(['p$n']).toJson().asUncheckedMap();
+
 final class _All implements DecidesWhichAddressStartsAMission, TurnRule {
   @override
-  JsonObject takeIn(AdmissibleEvent first) => JsonObject.of({'tools': 'all'});
+  TrajectoryMakeup takeIn(AdmissibleEvent first) => _makeup();
 
   @override
   bool startsTurn(MessageSaid said, WhereSaidGoes where) => true;
@@ -173,7 +191,7 @@ void main() {
           .having(
             (s) => s.trajectoryMakeup.asUncheckedMap(),
             'trajectoryMakeup',
-            {'asked': 1},
+            _countedMakeup(1),
           ),
     );
   });
@@ -415,7 +433,7 @@ void _joinsAndChanges() {
       isA<JoinStartsMission>().having(
         (j) => j.trajectoryMakeup.asUncheckedMap(),
         'trajectoryMakeup',
-        {'asked': 1},
+        _countedMakeup(1),
       ),
     );
     expect(decided.trajectoryOf(channel), isNull);
@@ -434,7 +452,7 @@ void _joinsAndChanges() {
           .having(
             (s) => s.trajectoryMakeup.asUncheckedMap(),
             'trajectoryMakeup',
-            {'asked': 1},
+            _countedMakeup(1),
           ),
     );
     expect(rule.asked, 1);
@@ -474,5 +492,5 @@ final class _Counting implements DecidesWhichAddressStartsAMission {
   var asked = 0;
 
   @override
-  JsonObject takeIn(AdmissibleEvent first) => JsonObject.of({'asked': ++asked});
+  TrajectoryMakeup takeIn(AdmissibleEvent first) => _makeup(['p${++asked}']);
 }

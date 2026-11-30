@@ -15,7 +15,7 @@
 /// decided.
 library;
 
-import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 
 import 'package:is_docking_station_api/is_docking_station_api.dart';
@@ -27,15 +27,15 @@ import 'package:is_docking_station_api/is_docking_station_api.dart';
 /// asked on that address's first admissible event, and once a mission has
 /// started, the addresses within it join it without asking.
 abstract interface class DecidesWhichAddressStartsAMission {
-  /// The trajectory makeup [first]'s mission starts with, as flight_rules'
-  /// `TrajectoryMakeup.toJson` writes it, or null when it starts none. Then
-  /// [first] is [AddressNotAdmittedToMission], and the address's next event
-  /// is asked about again.
+  /// The trajectory makeup [first]'s mission starts with, or null when it
+  /// starts none. Then [first] is [AddressNotAdmittedToMission], and the
+  /// address's next event is asked about again.
   ///
-  /// The docking station never reads the makeup: it records it in the entry
-  /// that starts the mission, and copies it into each entry that starts one
-  /// of its trajectories, where loop_launcher reads it.
-  JsonObject? takeIn(AdmissibleEvent first);
+  /// A [TrajectoryMakeup], so only a valid one can start a mission. The
+  /// docking station records it, as its `toJson` writes it, in the entry
+  /// that starts the mission, and copies that into each entry that starts
+  /// one of its trajectories, where loop_launcher reads it.
+  TrajectoryMakeup? takeIn(AdmissibleEvent first);
 }
 
 /// Where something said would go, as a [TurnRule] is asked about it.

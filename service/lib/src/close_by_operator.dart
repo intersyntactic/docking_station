@@ -96,27 +96,36 @@ Future<OperatorCloseOutcome> closeTrajectoryByOperator({
 }) async {
   for (var attempt = 0; attempt < attempts; attempt++) {
     final decided = DecidedSoFar();
-    ObjectId? start;
-    final entries = await readUntilCaughtUp(
-      subscribe({...DockingStationEntryKind.decisions, startKind}),
+    // The start entry, and the first decision that couldn't be read: once
+    // there is one, nothing after it is taken.
+    const ({ObjectId? start, ObjectId? unreadable}) nothingRead = (
+      start: null,
+      unreadable: null,
     );
-    if (entries == null) {
+    final read = await foldUntilCaughtUp(
+      subscribe({...DockingStationEntryKind.decisions, startKind}),
+      nothingRead,
+      (state, entry) {
+        if (state.unreadable != null) return state;
+        final Entry(:id, :kind, :body) = entry;
+        if (kind == startKind) {
+          return (start: state.start ?? id, unreadable: null);
+        }
+        final decision = decodeDecision(kind, body);
+        if (decision == null) return (start: state.start, unreadable: id);
+        decided.take(id, decision);
+        return state;
+      },
+    );
+    if (read == null) {
       return const OperatorCloseNotSent(
         'the logbook\'s subscription ended before it caught up',
       );
     }
-    for (final Entry(:id, :kind, :body) in entries) {
-      if (kind == startKind) {
-        start ??= id;
-        continue;
-      }
-      final decision = decodeDecision(kind, body);
-      if (decision == null) {
-        return OperatorCloseNotSent('cannot read the decision ${id.hex}');
-      }
-      decided.take(id, decision);
+    if (read.unreadable case final id?) {
+      return OperatorCloseNotSent('cannot read the decision ${id.hex}');
     }
-    final previous = decided.tip ?? start;
+    final previous = decided.tip ?? read.start;
     if (previous == null) return const NoStartEntry();
     final mission = decided.missionOfOpenTrajectory(trajectory);
     if (mission == null) return const NoOpenTrajectory();

@@ -1,21 +1,26 @@
-/// Reading a subscription's backlog: every entry up to the logbook's
-/// `caught-up`, or nothing when the subscription ends before it.
+/// Reading a subscription's backlog up to the logbook's `caught-up`, folding
+/// each entry as it comes, or nothing when the subscription ends first.
 library;
 
 import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, Subscribed;
 
-/// The entries [subscription] sends before `caught-up`, in order, or null
-/// when it ends first: a backlog cut short is not the logbook's state, so a
-/// caller can't take its last entry for the newest.
-Future<List<Entry>?> readUntilCaughtUp(Stream<Subscribed> subscription) async {
-  final entries = <Entry>[];
+/// [state] after [step] has taken each entry [subscription] sends before
+/// `caught-up`, in order, or null when it ends first: a backlog cut short
+/// is not the logbook's state, so a caller can't act on it. Only [state] is
+/// kept, never the entries, so a long backlog costs what the caller keeps.
+Future<S?> foldUntilCaughtUp<S>(
+  Stream<Subscribed> subscription,
+  S state,
+  S Function(S state, Entry entry) step,
+) async {
+  var folded = state;
   await for (final item in subscription) {
     switch (item) {
       case Entry():
-        entries.add(item);
+        folded = step(folded, item);
       case CaughtUp():
-        return entries;
+        return folded;
     }
   }
   return null;
