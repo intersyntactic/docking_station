@@ -41,6 +41,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.2"
+  characters:
+    dependency: transitive
+    description:
+      name: characters
+      sha256: faf38497bda5ead2a8c7615f4f7939df04333478bf32e4173fcb06d428b5716b
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.4.1"
   checked_json:
     dependency: "direct main"
     description:
@@ -157,10 +165,10 @@ packages:
     dependency: transitive
     description:
       name: is_airlock_api
-      sha256: fede8ce44dbb61bad265ebd8f80ee12b1c905ebb5495d5582d8658c48625cd5a
+      sha256: b4a8c23df70fd99bf11e2ad4c359fd140ab8ef45103ffe4e23ebf097b426935a
       url: "https://pub.dev"
     source: hosted
-    version: "0.26.0"
+    version: "0.28.0"
   is_annotation_shapes:
     dependency: transitive
     description:
@@ -181,18 +189,18 @@ packages:
     dependency: "direct main"
     description:
       name: is_conversation_vocabulary
-      sha256: "776cec3cc71e7a5b330ebb613d402db28dbda54c30617d93f1bcd34d79dfab6b"
+      sha256: f7aea8f81783b0dd3fcd8274d08f171f3799115f820c39f5710d8fb2c7914e79
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.1"
+    version: "0.3.0"
   is_docking_station_api:
     dependency: "direct main"
     description:
       name: is_docking_station_api
-      sha256: "593ee736e007d849dffb39e793fd8f48fc46e8da97fe5a159b63534420694305"
+      sha256: fd9903e90a012defa263cd4c606780df0a2b02a9ce0e4b746bb0c0e599e0f3a9
       url: "https://pub.dev"
     source: hosted
-    version: "0.12.2"
+    version: "0.15.0"
   is_file_request_vocabulary:
     dependency: transitive
     description:
@@ -205,10 +213,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_flight_rules
-      sha256: "0d2731f72aeaf3f358bfc8644b157d627dc37ba2854980cf4904a309c855e793"
+      sha256: "331287125033cfd5f5482ff9ce72ef231b608df78085a58b829ffb3a6cf1727b"
       url: "https://pub.dev"
     source: hosted
-    version: "0.12.0"
+    version: "0.15.0"
   is_logbook_client:
     dependency: "direct main"
     description:
@@ -261,18 +269,18 @@ packages:
     dependency: transitive
     description:
       name: is_relay
-      sha256: "6d9fa0f0cf7a403dfa3e07cb483c8f682808cdca43f30c17c14676afda29f0f1"
+      sha256: "04b3408045df2e493fc20f4ec33a81dbb3c239b87ccf0b7c0978d71ab70c0acb"
       url: "https://pub.dev"
     source: hosted
-    version: "0.9.0"
+    version: "0.11.0"
   is_shapes:
     dependency: "direct main"
     description:
       name: is_shapes
-      sha256: aa5d5f37840ab8a09517bcf7313418bdb6ffab2dea29b3ac06d2e95875f8c2e8
+      sha256: "70041be4980eeed3256059d6bee1a4a7efe566d81fb884b6aa957aa005d25994"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.0"
+    version: "0.6.1"
   is_sign_in_vocabulary:
     dependency: transitive
     description:
@@ -285,11 +293,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "285e56f387c976884eaa2ff51498411f1fe1181c"
-      resolved-ref: "285e56f387c976884eaa2ff51498411f1fe1181c"
+      ref: "34f06aaf72ce4acde5bf22be83f3f220b1dd54ae"
+      resolved-ref: "34f06aaf72ce4acde5bf22be83f3f220b1dd54ae"
       url: "https://github.com/intersyntactic/teams_module.git"
     source: git
-    version: "0.0.23"
+    version: "0.0.26"
   is_tool_definition_vocabulary:
     dependency: transitive
     description:
@@ -318,19 +326,19 @@ packages:
     dependency: transitive
     description:
       name: is_whatsapp_linked_device_api
-      sha256: "6c0309de54eddfa55b2d043722987a2b705daa83248f54d330c381c2de49e481"
+      sha256: "9849b6156a61eae2f879e31acfe705d5507677927ed6e53ac53ccb878cb070e2"
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.0"
+    version: "0.4.0"
   is_whatsapp_module:
     dependency: "direct main"
     description:
       path: "."
-      ref: "726747820f9ca2355f903a3be85bdac87e722114"
-      resolved-ref: "726747820f9ca2355f903a3be85bdac87e722114"
+      ref: "524eace4419e7c7c26a089d9eedac85fa1ed63b7"
+      resolved-ref: "524eace4419e7c7c26a089d9eedac85fa1ed63b7"
       url: "https://github.com/intersyntactic/whatsapp_module.git"
     source: git
-    version: "0.0.2"
+    version: "0.0.5"
   lints:
     dependency: "direct dev"
     description:

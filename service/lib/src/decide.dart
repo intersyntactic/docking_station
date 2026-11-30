@@ -19,10 +19,10 @@ import 'rules.dart';
 ///
 /// In order: an event whose key was decided already is a [DuplicateEvent]. A
 /// close closes its address's trajectory. A change goes where the message it
-/// changes went, and a verdict under its address's trajectory. A join goes
-/// into its mission, and something said under its address's trajectory,
-/// marked with whether the turn rule says it starts a turn, or under a new
-/// one when it does. A mission not yet started is started only when
+/// changes went, and a verdict on its address's trajectory. A join goes
+/// into its mission, on no trajectory, and something said on its address's
+/// trajectory, marked with whether the turn rule says it starts a turn, or
+/// on a new one when it does. A mission not yet started is started only when
 /// [missions] takes it in.
 ///
 /// Every decision it makes is [DecidedBy.rules]: nothing here asks the
@@ -80,17 +80,11 @@ AdmissionDecision decide(
       admissible = addressed;
   }
 
-  EventAdmittedToMission admit(
-    AdmittedPlacement placement, {
-    JsonObject? rules,
-    bool? startsTurn,
-  }) => EventAdmittedToMission(
+  AddressNotAdmittedToMission notAdmitted() => AddressNotAdmittedToMission(
     event,
     by: by,
-    translatedEvent: admissible,
-    placement: placement,
-    rules: rules,
-    startsTurn: startsTurn,
+    addressInExternalSystem: addressInExternalSystem,
+    key: key,
   );
 
   switch (admissible) {
@@ -99,7 +93,12 @@ AdmissionDecision decide(
         addressInExternalSystem,
         message,
       )) {
-        final trajectory? => admit(OnTrajectory(trajectory)),
+        final trajectory? => EventAboutEarlierMessageOnTrajectory(
+          event,
+          by: by,
+          translatedEvent: admissible,
+          trajectory: trajectory,
+        ),
         null => ChangeToUnadmittedMessage(
           event,
           by: by,
@@ -110,7 +109,12 @@ AdmissionDecision decide(
       };
     case ShownMessageJudged():
       return switch (decided.trajectoryOf(addressInExternalSystem)) {
-        final trajectory? => admit(OnTrajectory(trajectory)),
+        final trajectory? => EventAboutEarlierMessageOnTrajectory(
+          event,
+          by: by,
+          translatedEvent: admissible,
+          trajectory: trajectory,
+        ),
         null => JudgedMessageHasNoTrajectory(
           event,
           by: by,
@@ -120,53 +124,59 @@ AdmissionDecision decide(
       };
     case ActorsJoinedAddress():
       return switch (_mission(admissible, decided, missions)) {
-        (InMission() && final mission, _) => admit(IntoMission(mission)),
-        (final mission, final rules) => admit(
-          IntoMission(mission),
-          rules: rules,
-        ),
-        null => AddressNotAdmittedToMission(
+        (InMission(:final mission), _) => JoinIntoMission(
           event,
           by: by,
-          addressInExternalSystem: addressInExternalSystem,
-          key: key,
+          translatedEvent: admissible,
+          mission: mission,
         ),
+        (StartsMission(), final makeup) => JoinStartsMission(
+          event,
+          by: by,
+          translatedEvent: admissible,
+          trajectoryMakeup: makeup,
+        ),
+        null => notAdmitted(),
       };
     case MessageSaid():
-      final AdmittedPlacement placement;
-      JsonObject? rules;
       if (decided.trajectoryOf(addressInExternalSystem)
           case final trajectory?) {
-        placement = OnTrajectory(trajectory);
-      } else if (_mission(admissible, decided, missions)
-          case (final mission, final missionRules)?) {
-        placement = StartsTrajectory(mission);
-        rules = missionRules;
-      } else {
-        return AddressNotAdmittedToMission(
+        return SaidOnTrajectory(
           event,
           by: by,
-          addressInExternalSystem: addressInExternalSystem,
-          key: key,
+          translatedEvent: admissible,
+          trajectory: trajectory,
+          startsTurn: turns.startsTurn(
+            admissible,
+            SaidGoesOnTrajectory(trajectory),
+          ),
         );
       }
-      final startsTurn = turns.startsTurn(admissible, placement);
-      // Something said that starts no turn still goes under a trajectory that
-      // has started, as context; it never starts one, since a trajectory brings
-      // up an agent loop with nothing to answer.
-      if (!startsTurn && placement is StartsTrajectory) {
-        return SaidStartsNoTurn(
-          event,
-          by: by,
-          addressInExternalSystem: addressInExternalSystem,
-          key: key,
-        );
+      if (_mission(admissible, decided, missions)
+          case (final mission, final makeup)?) {
+        // Something said that starts no turn goes on a trajectory already
+        // started, as context; it never starts one, since a trajectory
+        // brings up an agent loop with nothing to answer.
+        return turns.startsTurn(admissible, SaidWouldStartTrajectory(mission))
+            ? SaidStartsTrajectory(
+                event,
+                by: by,
+                translatedEvent: admissible,
+                mission: mission,
+                trajectoryMakeup: makeup,
+              )
+            : SaidStartsNoTurn(
+                event,
+                by: by,
+                addressInExternalSystem: addressInExternalSystem,
+                key: key,
+              );
       }
-      return admit(placement, rules: rules, startsTurn: startsTurn);
+      return notAdmitted();
   }
 }
 
-/// The mission [first]'s address goes in, with its rules: the
+/// The mission [first]'s address goes in, with its trajectory makeup: the
 /// mission of what it sits within (or of itself, when it sits within
 /// nothing) when that has started; a new one when [rule] starts one; null
 /// when it doesn't.
@@ -180,9 +190,9 @@ AdmissionDecision decide(
     containingAddress: first.containingAddress,
   ),
 )) {
-  final mission? => (InMission(mission), decided.rulesOf(mission)),
+  final mission? => (InMission(mission), decided.makeupOf(mission)),
   null => switch (rule.takeIn(first)) {
-    final rules? => (const StartsMission(), rules),
+    final makeup? => (const StartsMission(), makeup.toJson()),
     null => null,
   },
 };

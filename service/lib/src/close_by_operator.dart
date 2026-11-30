@@ -7,7 +7,6 @@ import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_logbook_client/is_logbook_client.dart'
     show
         AlreadyRecorded,
-        CaughtUp,
         Entry,
         Kind,
         NotTip,
@@ -21,6 +20,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 
 import 'decided.dart';
+import 'read_until_caught_up.dart';
 
 /// How [closeTrajectoryByOperator] ended.
 sealed class OperatorCloseOutcome {
@@ -96,23 +96,36 @@ Future<OperatorCloseOutcome> closeTrajectoryByOperator({
 }) async {
   for (var attempt = 0; attempt < attempts; attempt++) {
     final decided = DecidedSoFar();
-    ObjectId? start;
-    await for (final item in subscribe({...DecisionEntryKind.all, startKind})) {
-      switch (item) {
-        case Entry(:final id, :final kind) when kind == startKind:
-          start ??= id;
-        case Entry(:final id, :final kind, :final body):
-          final decision = decodeDecision(kind, body);
-          if (decision == null) {
-            return OperatorCloseNotSent('cannot read the decision ${id.hex}');
-          }
-          decided.take(id, decision);
-        case CaughtUp():
-          break;
-      }
-      if (item is CaughtUp) break;
+    // The start entry, and the first decision that couldn't be read: once
+    // there is one, nothing after it is taken.
+    const ({ObjectId? start, ObjectId? unreadable}) nothingRead = (
+      start: null,
+      unreadable: null,
+    );
+    final read = await foldUntilCaughtUp(
+      subscribe({...DockingStationEntryKind.decisions, startKind}),
+      nothingRead,
+      (state, entry) {
+        if (state.unreadable != null) return state;
+        final Entry(:id, :kind, :body) = entry;
+        if (kind == startKind) {
+          return (start: state.start ?? id, unreadable: null);
+        }
+        final decision = decodeDecision(kind, body);
+        if (decision == null) return (start: state.start, unreadable: id);
+        decided.take(id, decision);
+        return state;
+      },
+    );
+    if (read == null) {
+      return const OperatorCloseNotSent(
+        'the logbook\'s subscription ended before it caught up',
+      );
     }
-    final previous = decided.tip ?? start;
+    if (read.unreadable case final id?) {
+      return OperatorCloseNotSent('cannot read the decision ${id.hex}');
+    }
+    final previous = decided.tip ?? read.start;
     if (previous == null) return const NoStartEntry();
     final mission = decided.missionOfOpenTrajectory(trajectory);
     if (mission == null) return const NoOpenTrajectory();

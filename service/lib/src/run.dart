@@ -2,6 +2,8 @@
 /// and sending each decision to it.
 library;
 
+import 'dart:io' show stderr;
+
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
 import 'package:is_logbook_client/is_logbook_client.dart'
@@ -43,14 +45,19 @@ final class LogbookNoRestartChanges implements Exception {
 ///
 /// It reads the logbook from its start, subscribing with [subscribe] to the
 /// events of its [translators]' sources, each the entries of that source's
-/// kind, its decisions and its start entry, the one entry of [startKind].
-/// Each event is translated by the one of [translators] for its source, in
-/// the logbook's order, and each decision is taken into a [DecidedSoFar]. Once
-/// the subscription has caught up, each event after the start entry with no
+/// kind, its decisions, the rules versions and its start entry, the one entry
+/// of [startKind]. Each event is translated by the one of [translators] for
+/// its source, in the logbook's order, and each decision is taken into a
+/// [DecidedSoFar]. Once the subscription has caught up and at least one rules
+/// version is in, each event after the start entry with no
 /// decision is decided under [missions] and [turns], in order, and sent with
 /// [send], naming the decision before it as previous, or the start entry for
 /// the first; so is each event after that, as it comes. [subscribe] and
 /// [send] are a `LogbookReader`'s and a `LogbookWriter`'s, or stand-ins.
+///
+/// [note] is given one line for each rules version read, naming its entry
+/// id, and one when caught up with none, so a gate that stays shut is
+/// visible.
 ///
 /// The start entry is written once, at setup, by whoever sets the docking
 /// station up, never by the docking station: two of them starting at once
@@ -83,6 +90,7 @@ Future<void> runDockingStation({
   required Iterable<TranslatesRelayedEvents<Object?>> translators,
   required DecidesWhichAddressStartsAMission missions,
   required TurnRule turns,
+  void Function(String line) note = writeLineToStderr,
 }) async {
   final bySource = <RelayedEventSource, _TranslatorWithState<Object?>>{};
   for (final translator in translators) {
@@ -100,12 +108,14 @@ Future<void> runDockingStation({
   // A translator added later is given its source's events from the start
   // entry on, since none of them were subscribed to before.
   final eventKinds = {for (final source in bySource.keys) source.kind};
+  final rulesVersionKind = DockingStationEntryKind.rulesVersion;
   if (RelayedEventSource.ofKind(startKind) != null ||
-      DecisionEntryKind.all.contains(startKind)) {
+      DockingStationEntryKind.decisions.contains(startKind) ||
+      startKind == rulesVersionKind) {
     throw ArgumentError.value(
       startKind,
       'startKind',
-      'is the kind of an event or a decision',
+      'is the kind of an event, a decision or a rules version',
     );
   }
   final decided = DecidedSoFar();
@@ -146,9 +156,22 @@ Future<void> runDockingStation({
   }
 
   var caughtUp = false;
-  final kinds = {...eventKinds, ...DecisionEntryKind.all, startKind};
+  // Whether any rules version is in the logbook. Its content is the
+  // airlock's to read; until one is written, every trajectory would start
+  // with no rules to act under, so nothing is decided.
+  var rulesWritten = false;
+  var saidWaitingForRules = false;
+  final kinds = {
+    ...eventKinds,
+    ...DockingStationEntryKind.decisions,
+    rulesVersionKind,
+    startKind,
+  };
   await for (final item in subscribe(kinds)) {
     switch (item) {
+      case Entry(:final id, :final kind) when kind == rulesVersionKind:
+        rulesWritten = true;
+        note('rules version ${id.hex} read');
       case Entry(:final id, :final kind) when eventKinds.contains(kind):
         // Translated whether or not it is decided, so a translator learns
         // from the events before the start entry too.
@@ -181,7 +204,19 @@ Future<void> runDockingStation({
       case CaughtUp():
         caughtUp = true;
     }
-    if (caughtUp && start != null) await decideWaiting(start);
+    if (caughtUp && start != null) {
+      if (rulesWritten) {
+        await decideWaiting(start);
+      } else if (!saidWaitingForRules) {
+        // Once, so a service that can't read or hasn't been given a rules
+        // version says why it decides nothing.
+        saidWaitingForRules = true;
+        note(
+          'caught up, but no rules-version entry is in the logbook: '
+          'deciding nothing until one is written',
+        );
+      }
+    }
   }
 }
 
@@ -211,3 +246,7 @@ final class _TranslatorWithState<S> {
     return translated;
   }
 }
+
+/// Writes [line] to standard error, where the service manager's journal
+/// keeps it.
+void writeLineToStderr(String line) => stderr.writeln('docking station: $line');

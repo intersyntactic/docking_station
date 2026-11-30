@@ -9,6 +9,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, ConversationKind, SourceMessageId, UserSaid;
 import 'package:docking_station_service/docking_station_service.dart';
 import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_shapes/is_shapes.dart' show ActorId, DecidedBy, TrajectoryId;
 import 'package:test/test.dart';
@@ -32,9 +33,11 @@ const _startKind = 'test-start';
 /// A logbook in memory: entries in order, a subscription that sends the
 /// backlog, then caught-up, then each new entry, and one chain of decisions
 /// whose tip a sent decision must name as previous, as the logbook service
-/// checks. It starts with its start entry, unless [started] is false.
+/// checks. It starts with a rules version, unless [rulesWritten] is false,
+/// and its start entry, unless [started] is false.
 final class _Logbook {
-  _Logbook({bool started = true}) {
+  _Logbook({bool started = true, bool rulesWritten = true}) {
+    if (rulesWritten) writeRules();
     if (started) start();
   }
 
@@ -108,6 +111,12 @@ final class _Logbook {
     _tip ??= entry.id;
     return entry;
   }
+
+  /// A rules version, as the operator's command writes one. Its body is
+  /// never read by the docking station, so any object stands in for a
+  /// table.
+  Entry writeRules() =>
+      add(DockingStationEntryKind.rulesVersion.name, null, utf8.encode('{}'));
 
   /// [decision], sent by another docking station, naming the tip.
   void decideElsewhere(AdmissionDecision decision) {
@@ -246,29 +255,43 @@ final class _LatestTextPerMessage
   }
 }
 
+/// A makeup with no network of its own, no programs and no tools.
+final _makeup = TrajectoryMakeup.fromJson(
+  JsonObject.of({
+    'programsNetwork': 'noNetworkOfTheirOwn',
+    'programsItMayRun': <String>[],
+    'programsItNeeds': <String>[],
+    'givenTools': <Object?>[],
+  }),
+);
+
 final class _TakesIn implements DecidesWhichAddressStartsAMission {
   const _TakesIn();
 
   @override
-  JsonObject takeIn(AdmissibleEvent first) => JsonObject.of({'tools': 'all'});
+  TrajectoryMakeup takeIn(AdmissibleEvent first) => _makeup;
 }
 
 final class _EverySaid implements TurnRule {
   const _EverySaid();
 
   @override
-  bool startsTurn(MessageSaid said, AdmittedPlacement placement) => true;
+  bool startsTurn(MessageSaid said, WhereSaidGoes where) => true;
 }
 
-Future<void> _run(_Logbook logbook, _Translator translator) =>
-    runDockingStation(
-      subscribe: logbook.subscribe,
-      send: logbook.send,
-      startKind: Kind.parse(_startKind)!,
-      translators: [translator],
-      missions: const _TakesIn(),
-      turns: const _EverySaid(),
-    );
+Future<void> _run(
+  _Logbook logbook,
+  _Translator translator, {
+  List<String>? notes,
+}) => runDockingStation(
+  subscribe: logbook.subscribe,
+  send: logbook.send,
+  startKind: Kind.parse(_startKind)!,
+  translators: [translator],
+  missions: const _TakesIn(),
+  turns: const _EverySaid(),
+  note: (notes ?? <String>[]).add,
+);
 
 /// Runs the docking station on [logbook] until it has done all it can, then
 /// ends the logbook and waits for it to finish.
@@ -279,8 +302,8 @@ Future<void> _runToEnd(_Logbook logbook, _Translator translator) async {
   await running;
 }
 
-EventAdmittedToMission _startsChat(ObjectId event, String key) =>
-    EventAdmittedToMission(
+SaidStartsTrajectory _startsChat(ObjectId event, String key) =>
+    SaidStartsTrajectory(
       event,
       by: DecidedBy.rules,
       translatedEvent: MessageSaid(
@@ -297,9 +320,8 @@ EventAdmittedToMission _startsChat(ObjectId event, String key) =>
           text: 'hi',
         ),
       ),
-      placement: const StartsTrajectory(StartsMission()),
-      rules: JsonObject.of({'tools': 'all'}),
-      startsTurn: true,
+      mission: const StartsMission(),
+      trajectoryMakeup: _makeup.toJson(),
     );
 
 void main() {
@@ -316,9 +338,9 @@ void main() {
     expect(first.event, a.id);
     expect(first.by, DecidedBy.rules);
     expect(
-      (first as EventAdmittedToMission).placement,
-      isA<StartsTrajectory>().having(
-        (p) => p.mission,
+      first,
+      isA<SaidStartsTrajectory>().having(
+        (s) => s.mission,
         'mission',
         isA<StartsMission>(),
       ),
@@ -326,11 +348,35 @@ void main() {
     expect(secondPrevious, firstEntry);
     expect(second.event, b.id);
     expect(
-      ((second as EventAdmittedToMission).placement as OnTrajectory)
-          .trajectory
-          .hex,
-      firstEntry.hex,
+      second,
+      isA<SaidOnTrajectory>().having(
+        (s) => s.trajectory.hex,
+        'trajectory',
+        firstEntry.hex,
+      ),
     );
+  });
+
+  test('decides nothing until a rules version is in, then decides each '
+      'waiting event', () async {
+    final logbook = _Logbook(rulesWritten: false);
+    final notes = <String>[];
+    final running = _run(logbook, _Translator(), notes: notes);
+    final a = logbook.recordEvent({'said': 'hello', 'key': 'a'});
+    await pumpEventQueue();
+    expect(logbook.sent, isEmpty);
+    // Said once, however many events wait.
+    expect(notes, [
+      'caught up, but no rules-version entry is in the logbook: '
+          'deciding nothing until one is written',
+    ]);
+
+    final rules = logbook.writeRules();
+    await pumpEventQueue();
+    await logbook.close();
+    await running;
+    expect(logbook.decisions.map((d) => d.event), [a.id]);
+    expect(notes.last, 'rules version ${rules.id.hex} read');
   });
 
   test('takes the decisions in the logbook, and decides only what is left, '
@@ -348,10 +394,12 @@ void main() {
     expect(previous, aDecision);
     expect(decision.event, b.id);
     expect(
-      ((decision as EventAdmittedToMission).placement as OnTrajectory)
-          .trajectory
-          .hex,
-      aDecision.hex,
+      decision,
+      isA<SaidOnTrajectory>().having(
+        (s) => s.trajectory.hex,
+        'trajectory',
+        aDecision.hex,
+      ),
     );
   });
 
@@ -619,11 +667,10 @@ void main() {
       await logbook.close();
       await running;
 
-      final after = logbook.decisions.last as EventAdmittedToMission;
       expect(
-        after.placement,
-        isA<StartsTrajectory>().having(
-          (p) => p.mission,
+        logbook.decisions.last,
+        isA<SaidStartsTrajectory>().having(
+          (s) => s.mission,
           'in the same mission',
           isA<InMission>().having((m) => m.mission.hex, 'mission', started.hex),
         ),
