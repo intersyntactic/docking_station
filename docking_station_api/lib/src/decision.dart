@@ -35,9 +35,11 @@ import 'package:is_shapes/is_shapes.dart'
 import 'operator_name.dart';
 import 'translated_event.dart';
 
-/// The kinds of entry the docking station sends: a decision per event, and
-/// each rules version. Its user's row in the logbook's sender table allows
-/// these five and nothing else.
+/// The kinds of entry the docking station's programs send: a decision per
+/// event, and each rules version. The service's user may write the four
+/// decision kinds, an operator command's user [trajectoryClosed] too, and
+/// only the rules operator's user [rulesVersion], since the airlock trusts
+/// it as the live rules.
 abstract final class DecisionEntryKind {
   /// An [EventAdmittedToMission]'s kind.
   static final eventAdmittedToMission = Kind.parse(
@@ -59,8 +61,9 @@ abstract final class DecisionEntryKind {
 
   /// A version of the rules table: its body is the table as flight_rules'
   /// `RulesTable.toJson` writes it, and the version is the entry's own hash.
-  /// The docking station's user writes it with an operator command, version
-  /// 1 before any admission. It is not a decision, so [all] leaves it out.
+  /// An operator command writes it, as a user of its own, never the
+  /// service: version 1 before any admission, and the service admits nothing
+  /// until one is written. It is not a decision, so [all] leaves it out.
   static final rulesVersion = Kind.parse('rules-version')!;
 
   /// Every decision kind above, as the docking station subscribes to its own

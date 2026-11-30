@@ -5,11 +5,12 @@
 /// makeup and learns both from the logbook, and the loop launcher, which
 /// hands each trajectory's events to its loop.
 ///
-/// The docking station writes rules version 1 before it admits anything, so
+/// The operator writes rules version 1 before the docking station admits
+/// anything, and the docking station admits nothing until one is written, so
 /// in logbook order every trajectory's start comes after some
 /// [RulesVersionRead]. A follower that meets a [TrajectoryStarts] before any
-/// rules version is reading a logbook the docking station didn't write, and
-/// treats the start as unreadable.
+/// rules version is reading a logbook not written that way, and treats the
+/// start as unreadable.
 ///
 /// An entry's `translatedEvent` is what strangers sent, made into a node.
 /// No follower needs what they said, so only its `case` and its two
@@ -25,7 +26,7 @@ import 'dart:typed_data';
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_shapes/is_shapes.dart'
-    show DecidedBy, MissionId, TrajectoryId;
+    show DecidedBy, EntryId, MissionId, TrajectoryId;
 
 // The reply endpoint alone: the package's main library also decodes what
 // people said, which the airlock must never load.
@@ -48,13 +49,14 @@ sealed class DecisionReadForTrajectoryFollowers<M, T> {
 }
 
 /// A version of the rules table, [table], named [version]: the hash of the
-/// entry that wrote it, which a decision under it records. It holds for
-/// every action proposed after it in logbook order, until the next version.
+/// entry that wrote it, which a decision under it records, so flight_rules'
+/// `RulesVersion(version, table)` takes it as it is. It holds for every
+/// action proposed after it in logbook order, until the next version.
 final class RulesVersionRead<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
   const RulesVersionRead({required this.version, required this.table});
 
-  final ObjectId version;
+  final EntryId version;
   final T table;
 }
 
@@ -221,7 +223,7 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
   if (kind == DecisionKindForTrajectoryFollowers.rulesVersion) {
     try {
       return RulesVersionRead(
-        version: ObjectId.of(entry),
+        version: EntryId.of(entry),
         table: rulesTable(written),
       );
     } on FormatException catch (e) {

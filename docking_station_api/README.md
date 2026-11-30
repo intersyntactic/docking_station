@@ -80,9 +80,9 @@ entry for what a follower of trajectories acts on, as one case of
 The airlock and the loop launcher read with it. It never decodes the
 translated event, which is what strangers sent, and a test walks its import
 graph to hold that. A reader that enforces rules stops on
-`UnreadableForTrajectoryFollowers`. The docking station writes rules version
-1 before it admits anything, so a start met before any rules version is one
-to stop on too.
+`UnreadableForTrajectoryFollowers`. The operator writes rules version 1
+before the docking station admits anything, so a start met before any rules
+version is one to stop on too.
 
 ## Versions
 

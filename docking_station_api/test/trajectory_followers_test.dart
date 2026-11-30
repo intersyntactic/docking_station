@@ -15,11 +15,11 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         RepliesThroughDriverToAddress,
         RepliesWithPinnedBodyFields,
         encodeReplyEndpoint;
-import 'package:is_content_id/is_content_id.dart' show ObjectId;
+
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_docking_station_api/trajectory_followers.dart';
 import 'package:is_shapes/is_shapes.dart'
-    show DecidedBy, MissionId, TrajectoryId;
+    show DecidedBy, EntryId, MissionId, TrajectoryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin, WebPath;
 import 'package:test/test.dart';
@@ -478,7 +478,7 @@ void main() {
     test('reads as its table, named by the hash of the whole entry', () {
       final entry = _raw('rules-version', table);
       final read = _read(entry) as RulesVersionRead<JsonObject, JsonObject>;
-      expect(read.version, ObjectId.of(entry));
+      expect(read.version, EntryId.of(entry));
       expect(read.table.asUncheckedMap(), table);
       // The header is in the hash, so the same table written again is a
       // version of its own.

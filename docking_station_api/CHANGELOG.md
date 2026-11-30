@@ -15,9 +15,11 @@ the newest rules version's.
   by this version, nor this one's by the old.
 - A `rules-version` entry, `DecisionEntryKind.rulesVersion`, is a version
   of the rules table: its body is the table as `RulesTable.toJson` writes
-  it, and the version is the entry's own hash. The docking station's user
-  writes version 1 before any admission. It is not a decision, so
-  `DecisionEntryKind.all` leaves it out.
+  it, and the version is the entry's own hash, as an `EntryId` so
+  flight_rules' `RulesVersion` takes it as it is. An operator command
+  writes it as a user of its own, never the service, version 1 before any
+  admission. It is not a decision, so `DecisionEntryKind.all` leaves it
+  out.
 - `readForTrajectoryFollowers<M, T>` takes `trajectoryMakeup:` and
   `rulesTable:`, each a parser that throws a `FormatException` for JSON
   that isn't one, as `TrajectoryMakeup.fromJson` and `RulesTable.fromJson`
