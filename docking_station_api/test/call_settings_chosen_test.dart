@@ -59,22 +59,11 @@ void main() {
       ).toJson()['how'],
       {'accepted': _c},
     );
-    expect(
-      CallSettingsChosen(
-        event: _choice.event,
-        chooser: _choice.chooser,
-        settings: _choice.settings,
-        effort: _choice.effort,
-        how: const ChosenByCommand(),
-      ).toJson()['how'],
-      'chosenByCommand',
-    );
   });
 
   test('a follower reads it back whole, named by its whole entry', () {
     for (final how in [
       const ChosenInDialog(),
-      const ChosenByCommand(),
       AcceptedProposal(ObjectId.parse(_c)!),
     ]) {
       final written = CallSettingsChosen(
@@ -137,14 +126,13 @@ void main() {
       // The trajectory comes from the event's admission, never the choice.
       good.withFields({'trajectory': _b}): 'not exactly',
       good.withFields({'chooser': 'nick'}): '`chooser` is not an actor',
-      good.withFields({'how': 'chosen'}): '`how` is none of',
-      good.withFields({'how': 'ChosenByCommand'}): '`how` is none of',
+      good.withFields({'how': 'chosen'}): '`how` is neither',
       good.withFields({
         'how': {'accepted': 'x'},
       }): '`how.accepted` is not an entry hash',
       good.withFields({
         'how': {'accepted': _c, 'by': 'nick'},
-      }): '`how` is none of',
+      }): '`how` is neither',
       [1]: 'not a JSON object',
     };
     for (final MapEntry(key: json, value: why) in bad.entries) {
