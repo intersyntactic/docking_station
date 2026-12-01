@@ -19,6 +19,8 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         encodeReplyEndpoint;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind, ObjectId;
+import 'package:is_model_vocabulary/is_model_vocabulary.dart'
+    show Effort, ModelAndSignIn, ModelName, ModelSignInName;
 import 'package:is_shapes/is_shapes.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
@@ -96,6 +98,21 @@ final translatedEvents = <AdmissibleEvent>[
     key: key,
     to: message,
     verdict: ProposedCorrectionVerdict({'note': 'not yet'}),
+  ),
+  PersonChoseCallSettings(
+    addressInExternalSystem: addressInExternalSystem,
+    containingAddress: containingAddress,
+    addressedTo: bot,
+    replyEndpoint: replyEndpoint,
+    from: from,
+    key: key,
+    on: message,
+    settings: ModelAndSignIn(
+      signIn: ModelSignInName.parse('cam-chatgpt')!,
+      model: ModelName.parse('gpt-6.2-sol')!,
+    ),
+    effort: Effort.high,
+    how: const ChosenInDialog(),
   ),
 ];
 
@@ -203,6 +220,12 @@ List<AdmissionDecision> everyDecision(DecidedBy by) {
       key: key,
     ),
     JudgedMessageHasNoTrajectory(
+      event,
+      by: by,
+      addressInExternalSystem: addressInExternalSystem,
+      key: key,
+    ),
+    SettingsChoiceHasNoTrajectory(
       event,
       by: by,
       addressInExternalSystem: addressInExternalSystem,
@@ -513,6 +536,7 @@ void main() {
           AddressNotAdmittedToMission.new,
           SaidStartsNoTurn.new,
           JudgedMessageHasNoTrajectory.new,
+          SettingsChoiceHasNoTrajectory.new,
           CloseAskedForTrajectoryNotOpenAtAddress.new,
         ])
           why(
@@ -530,6 +554,7 @@ void main() {
         'address-not-admitted-to-mission',
         'said-starts-no-turn',
         'judged-message-has-no-trajectory',
+        'settings-choice-has-no-trajectory',
         'close-asked-for-trajectory-not-open-at-address',
       ],
     );
@@ -552,6 +577,7 @@ void main() {
         'message-changed',
         'actors-joined-address',
         'shown-message-judged',
+        'person-chose-call-settings',
       ],
     );
     expect(

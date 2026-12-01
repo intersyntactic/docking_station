@@ -21,6 +21,8 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         encodeReplyEndpoint;
 import 'package:is_shapes/is_shapes.dart' show ActorId, TrajectoryId;
 
+import 'call_settings_chosen.dart'
+    show HowCallSettingsWereChosen, decodeCallSettings, encodeCallSettings;
 import 'translated_event.dart';
 import 'translated_event_case.dart';
 import 'whether_for_the_agent.dart';
@@ -48,8 +50,11 @@ const translatedEventNodeShapes = <String, Set<String>>{
 /// [UserSaid], `"conversationKind"` and `"forTheAgent"`; `message-changed`, with `"from"?`, `"message"` and
 /// `"change"`, a [WhatChanged]; `actors-joined-address`, with `"from"?` and
 /// `"joiners"`; `shown-message-judged`, with `"from"`, `"to"` and
-/// `"verdict"`, a [VerdictOnShownMessage]; `person-asked-to-close-trajectory`,
-/// with `"from"`, `"message"` and `"trajectory"`.
+/// `"verdict"`, a [VerdictOnShownMessage]; `person-chose-call-settings`,
+/// with `"from"`, `"on"`, `"settings"` (the sign-in, model and effort, as a
+/// `call-settings-chosen` entry writes them) and `"how"`;
+/// `person-asked-to-close-trajectory`, with `"from"`, `"message"` and
+/// `"trajectory"`.
 JsonObject encodeTranslatedEvent(AddressedEvent event) => JsonObject.of({
   'case': _case(event),
   'addressInExternalSystem': event.addressInExternalSystem.value,
@@ -78,6 +83,19 @@ JsonObject encodeTranslatedEvent(AddressedEvent event) => JsonObject.of({
       'to': to.value,
       'verdict': verdict.toJson(),
     },
+    PersonChoseCallSettings(
+      :final from,
+      :final on,
+      :final settings,
+      :final effort,
+      :final how,
+    ) =>
+      {
+        'from': from.value,
+        'on': on.value,
+        'settings': encodeCallSettings(settings, effort),
+        'how': how.toJson(),
+      },
     PersonAskedToCloseTrajectory(
       :final from,
       :final message,
@@ -96,6 +114,7 @@ String _case(AddressedEvent event) => switch (event) {
   MessageChanged() => TranslatedEventCase.messageChanged,
   ActorsJoinedAddress() => TranslatedEventCase.actorsJoinedAddress,
   ShownMessageJudged() => TranslatedEventCase.shownMessageJudged,
+  PersonChoseCallSettings() => TranslatedEventCase.personChoseCallSettings,
   PersonAskedToCloseTrajectory() =>
     TranslatedEventCase.personAskedToCloseTrajectory,
 }.wire;
@@ -183,6 +202,24 @@ AddressedEvent decodeTranslatedEvent(JsonObject json) {
       ),
       const {'from', 'to', 'verdict'},
     ),
+    TranslatedEventCase.personChoseCallSettings => () {
+      final (settings, effort) = decodeCallSettings(json.raw('settings'));
+      return (
+        PersonChoseCallSettings(
+          addressInExternalSystem: addressInExternalSystem,
+          containingAddress: containingAddress,
+          addressedTo: addressedTo,
+          replyEndpoint: replyEndpoint,
+          from: _parse(json, 'from', ActorId.parse),
+          key: key,
+          on: _parse(json, 'on', SourceMessageId.parse),
+          settings: settings,
+          effort: effort,
+          how: HowCallSettingsWereChosen.fromJson(json.raw('how')),
+        ),
+        const {'from', 'on', 'settings', 'how'},
+      );
+    }(),
     TranslatedEventCase.personAskedToCloseTrajectory => (
       PersonAskedToCloseTrajectory(
         addressInExternalSystem: addressInExternalSystem,

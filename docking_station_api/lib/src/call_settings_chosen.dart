@@ -64,13 +64,13 @@ final class CallSettingsChosen {
         '${json.keys.join(', ')}',
       );
     }
-    final (settings, effort) = _settingsFromJson(json.raw('settings'));
+    final (settings, effort) = decodeCallSettings(json.raw('settings'));
     return CallSettingsChosen(
       event: _read(json, 'event', ObjectId.parse, 'an entry hash'),
       chooser: _read(json, 'chooser', ActorId.parse, 'an actor'),
       settings: settings,
       effort: effort,
-      how: HowCallSettingsWereChosen._fromJson(json.raw('how')),
+      how: HowCallSettingsWereChosen.fromJson(json.raw('how')),
     );
   }
 
@@ -93,8 +93,8 @@ final class CallSettingsChosen {
     callSettingsChoiceFormatField: callSettingsChoiceFormatWritten,
     'event': event.hex,
     'chooser': chooser.value,
-    'settings': {...settings.toJson(), 'effort': effort.wire},
-    'how': how._toJson(),
+    'settings': encodeCallSettings(settings, effort),
+    'how': how.toJson(),
   });
 }
 
@@ -105,10 +105,13 @@ sealed class HowCallSettingsWereChosen {
   const HowCallSettingsWereChosen();
 
   /// A bare word for a case with no value, a one-key object for a case with
-  /// one, as flight_rules spells its cases.
-  Object _toJson();
+  /// one, as flight_rules spells its cases. The choice entry and the
+  /// translated event a module writes for a choice both carry it.
+  Object toJson();
 
-  static HowCallSettingsWereChosen _fromJson(Object? raw) {
+  /// [raw] read back as [toJson] wrote it; a [FormatException] for anything
+  /// else.
+  static HowCallSettingsWereChosen fromJson(Object? raw) {
     if (raw == ChosenInDialog._wire) return const ChosenInDialog();
     final object = JsonObject.parse(raw);
     if (object != null &&
@@ -135,7 +138,7 @@ final class ChosenInDialog extends HowCallSettingsWereChosen {
   static const _wire = 'chosenInDialog';
 
   @override
-  Object _toJson() => _wire;
+  Object toJson() => _wire;
 }
 
 /// The person accepted the settings the entry [proposal] proposed. The
@@ -149,7 +152,7 @@ final class AcceptedProposal extends HowCallSettingsWereChosen {
   final ObjectId proposal;
 
   @override
-  Object _toJson() => {_wire: proposal.hex};
+  Object toJson() => {_wire: proposal.hex};
 }
 
 T _read<T>(
@@ -164,8 +167,17 @@ T _read<T>(
     } ??
     (throw FormatException('`$field` is not $wanted'));
 
-/// `settings` as written: the model and sign-in, and the effort beside them.
-(ModelAndSignIn, Effort) _settingsFromJson(Object? raw) {
+/// [settings] and [effort] as a choice's `settings` field writes them: the
+/// sign-in and model, and the effort beside them. The choice entry and the
+/// translated event a module writes for a choice share it.
+Map<String, Object?> encodeCallSettings(
+  ModelAndSignIn settings,
+  Effort effort,
+) => {...settings.toJson(), 'effort': effort.wire};
+
+/// `settings` read back as [encodeCallSettings] wrote it; a
+/// [FormatException] naming the part for anything else.
+(ModelAndSignIn, Effort) decodeCallSettings(Object? raw) {
   final object = JsonObject.parse(raw);
   if (object == null) {
     throw const FormatException('`settings` is not a JSON object');

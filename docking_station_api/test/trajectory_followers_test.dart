@@ -522,6 +522,10 @@ void main() {
       'case': 'shown-message-judged',
       'addressInExternalSystem': 'teams:19:x/1',
     };
+    final choseAt = <String, Object?>{
+      'case': 'person-chose-call-settings',
+      'addressInExternalSystem': 'teams:19:x/1',
+    };
     final startNotSaid = {...good}..remove('startsTurn');
     final refusedFor = <Map<String, Object?>, String>{
       {...startNotSaid, 'translatedEvent': joinedAt}:
@@ -529,11 +533,15 @@ void main() {
       {...under, 'translatedEvent': joinedAt}..remove('startsTurn'):
           'a join never starts or goes on a trajectory',
       {...startNotSaid, 'translatedEvent': changedAt}:
-          'a change or a verdict never starts a trajectory',
+          'a change, a verdict or a settings choice never starts a trajectory',
       {...startNotSaid, 'translatedEvent': judgedAt}:
-          'a change or a verdict never starts a trajectory',
+          'a change, a verdict or a settings choice never starts a trajectory',
+      {...startNotSaid, 'translatedEvent': choseAt}:
+          'a change, a verdict or a settings choice never starts a trajectory',
       {...startsMission, 'translatedEvent': changedAt}:
-          'a change or a verdict not on a trajectory',
+          'a change, a verdict or a settings choice not on a trajectory',
+      {...startsMission, 'translatedEvent': choseAt}:
+          'a change, a verdict or a settings choice not on a trajectory',
       {...good}..remove('startsTrajectory'):
           'something said that neither goes on a trajectory nor starts one',
       {

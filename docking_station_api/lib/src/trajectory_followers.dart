@@ -465,14 +465,21 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         replyEndpoint: replyEndpoint,
       );
 
-    // A change or a verdict, on the trajectory already there.
+    // A change, a verdict or a settings choice, on the trajectory already
+    // there. A settings choice reads as any event on it: its loop is told
+    // the airlock's answer from the airlock's own entry.
     case TranslatedEventCase.messageChanged ||
-        TranslatedEventCase.shownMessageJudged:
+        TranslatedEventCase.shownMessageJudged ||
+        TranslatedEventCase.personChoseCallSettings:
       if (json.has('startsTrajectory')) {
-        return unreadable('a change or a verdict never starts a trajectory');
+        return unreadable(
+          'a change, a verdict or a settings choice never starts a trajectory',
+        );
       }
       if (trajectory == null) {
-        return unreadable('a change or a verdict not on a trajectory id');
+        return unreadable(
+          'a change, a verdict or a settings choice not on a trajectory id',
+        );
       }
       return unlessExactly({'trajectory'}) ??
           EventGoesOnTrajectory(event: event, by: by, trajectory: trajectory);

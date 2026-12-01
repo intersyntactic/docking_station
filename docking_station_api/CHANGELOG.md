@@ -4,9 +4,25 @@ published from. Versions up to 0.3.0 were published as
 
 ## 0.16.0
 
-Breaking for an exhaustive switch over
-`DecisionReadForTrajectoryFollowers`, which has a new case. The decision
-wire is unchanged.
+Breaking for an exhaustive switch over `DecisionReadForTrajectoryFollowers`,
+`TranslatedEvent`, `EventAboutEarlierMessage` or `EventNotAdmittedToMission`,
+each of which has a new case. A reader on 0.15 reads an entry with a new
+translated event case or a new `why` as unreadable, so every follower is
+deployed on 0.16 before anything writes one.
+
+- A person's choice of settings, as a module translates it,
+  `PersonChoseCallSettings` (`person-chose-call-settings`): who chose, the
+  message they chose it `on`, the sign-in, model and effort (always a
+  level), and `how`. It is an `EventAboutEarlierMessage`, so it goes on the
+  trajectory open at its address as `EventAboutEarlierMessageOnTrajectory`,
+  starting no turn and never a trajectory, and a follower reads it as
+  `EventGoesOnTrajectory`, so the trajectory's loop sees it. Where no
+  trajectory is open it is `SettingsChoiceHasNoTrajectory`
+  (`settings-choice-has-no-trajectory`). The docking station then writes
+  the `CallSettingsChosen` below naming this event.
+- `HowCallSettingsWereChosen.toJson`/`fromJson`, and `encodeCallSettings`/
+  `decodeCallSettings` for the `settings` field, shared by the event and the
+  choice entry.
 
 - A person's choice of a trajectory's call settings, `CallSettingsChosen`,
   recorded as a `call-settings-chosen` entry

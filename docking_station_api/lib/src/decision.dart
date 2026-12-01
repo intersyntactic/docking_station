@@ -420,6 +420,7 @@ final class TrajectoryClosedByOperator extends TrajectoryClosed {
 /// `<case>` is `no-translator-for-source`, `translator-found-nothing`,
 /// `duplicate-event`, `address-not-admitted-to-mission`,
 /// `said-starts-no-turn`, `judged-message-has-no-trajectory`,
+/// `settings-choice-has-no-trajectory`,
 /// `close-asked-for-trajectory-not-open-at-address` or
 /// `change-to-unadmitted-message`.
 sealed class EventNotAdmittedToMission extends AdmissionDecision
@@ -500,6 +501,18 @@ final class SaidStartsNoTurn extends NotAdmittedKeyedEvent {
 /// turn of the agent's there could have shown what was judged.
 final class JudgedMessageHasNoTrajectory extends NotAdmittedKeyedEvent {
   const JudgedMessageHasNoTrajectory(
+    super.event, {
+    required super.by,
+    required super.addressInExternalSystem,
+    required super.key,
+  });
+}
+
+/// A settings choice in [addressInExternalSystem], which is under no
+/// trajectory, so there are no model calls for it to govern. The person's
+/// module can tell them to start a conversation first.
+final class SettingsChoiceHasNoTrajectory extends NotAdmittedKeyedEvent {
+  const SettingsChoiceHasNoTrajectory(
     super.event, {
     required super.by,
     required super.addressInExternalSystem,

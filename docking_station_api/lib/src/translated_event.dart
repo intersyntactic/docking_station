@@ -26,8 +26,11 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         UserSaid,
         WhatChanged;
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_model_vocabulary/is_model_vocabulary.dart'
+    show Effort, ModelAndSignIn;
 import 'package:is_shapes/is_shapes.dart' show ActorId, TrajectoryId;
 
+import 'call_settings_chosen.dart' show HowCallSettingsWereChosen;
 import 'whether_for_the_agent.dart';
 
 /// Where relayed events come from, such as `teams`: a lowercase letter, then
@@ -184,7 +187,8 @@ abstract interface class TranslatesRelayedEvents<S> {
 /// What one event is: something said ([MessageSaid]), a change to an
 /// earlier message ([MessageChanged]), an address joined
 /// ([ActorsJoinedAddress]), a person's verdict on something the agent showed
-/// ([ShownMessageJudged]), a person asking to close a trajectory
+/// ([ShownMessageJudged]), a person choosing a trajectory's call settings
+/// ([PersonChoseCallSettings]), a person asking to close a trajectory
 /// ([PersonAskedToCloseTrajectory]), or nothing to admit ([NothingToAdmit]).
 sealed class TranslatedEvent {
   const TranslatedEvent();
@@ -416,6 +420,46 @@ final class ShownMessageJudged extends EventAboutEarlierMessage {
 
   @override
   SourceMessageId get earlierMessage => to;
+}
+
+/// [from] chose [settings] at [effort] for the model calls of the
+/// trajectory open at the address, from [on], the message they chose it on,
+/// in the way [how] says: a Slack message shortcut, or a Teams dialog. It goes
+/// on that trajectory as a verdict does, starting no turn and never a
+/// trajectory, and the docking station then writes the choice as a
+/// `CallSettingsChosen` naming this event, which the airlock judges.
+///
+/// Built by a module from what the person submitted, so it is a stranger's
+/// word until the docking station has read it. A choice always names who
+/// made it and always an effort level, which a dialog always shows.
+final class PersonChoseCallSettings extends EventAboutEarlierMessage {
+  const PersonChoseCallSettings({
+    required super.addressInExternalSystem,
+    required super.containingAddress,
+    required super.addressedTo,
+    required super.replyEndpoint,
+    required this.from,
+    required super.key,
+    required this.on,
+    required this.settings,
+    required this.effort,
+    required this.how,
+  });
+
+  @override
+  final ActorId from;
+
+  /// The message the person chose the settings on, as it was sent.
+  final SourceMessageId on;
+
+  final ModelAndSignIn settings;
+
+  final Effort effort;
+
+  final HowCallSettingsWereChosen how;
+
+  @override
+  SourceMessageId get earlierMessage => on;
 }
 
 /// [from] asked to close [trajectory], on [message], a reply the agent sent

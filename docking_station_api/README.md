@@ -37,6 +37,7 @@ what it is:
 | `MessageChanged` | An edit, delete or restore of an earlier message |
 | `ActorsJoinedAddress` | People or the agent joined an address |
 | `ShownMessageJudged` | A person's verdict on something the agent showed them |
+| `PersonChoseCallSettings` | A person's choice of the sign-in, model and effort the trajectory's model calls go out as, made on a message |
 | `PersonAskedToCloseTrajectory` | A person asked to close the trajectory at an address |
 | `NothingToAdmit` | Anything the module doesn't carry |
 
