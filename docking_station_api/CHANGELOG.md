@@ -6,9 +6,11 @@ published from. Versions up to 0.3.0 were published as
 
 Breaking for an exhaustive switch over `DecisionReadForTrajectoryFollowers`,
 `TranslatedEvent`, `EventAboutEarlierMessage` or `EventNotAdmittedToMission`,
-each of which has a new case. A reader on 0.15 reads an entry with a new
-translated event case or a new `why` as unreadable, so every follower is
-deployed on 0.16 before anything writes one.
+each of which has a new case. A follower on 0.15 reads an admission with
+the new translated event case as unreadable, and stops, so every follower
+is deployed on 0.16 before any module writes one. The new `why` needs no
+such order: a follower never reads `why`, and only the docking station
+decodes it.
 
 - A person's choice of settings, as a module translates it,
   `PersonChoseCallSettings` (`person-chose-call-settings`): who chose, the
@@ -29,12 +31,13 @@ deployed on 0.16 before anything writes one.
   (`DockingStationEntryKind.callSettingsChosen`, not one of `decisions`).
   It holds the relayed entry the person acted in (`event`), the
   `chooser`'s `ActorId`, the sign-in and model, and an effort that is
-  always a level, never null: the one the dialog showed when the person
-  changed nothing. It names no trajectory: a follower takes it from the
-  docking station's admission of `event`, so a choice can't name another
-  trajectory than the one its event went on, and a follower that saw no
-  such admission acts on nothing. `how` records `ChosenInDialog` or
-  `AcceptedProposal(proposal)`. It names its own format,
+  always a level, never null: the one the dialog or the effort menu showed
+  when the person changed nothing. It names no trajectory: a follower takes
+  it from the docking station's admission of `event`, so a choice can't
+  name another trajectory than the one its event went on, and a follower
+  that saw no such admission acts on nothing. `how` records
+  `ChosenInDialog` (Teams), `ChosenFromMenuInMessage` (Slack's menus after
+  its message shortcut) or `AcceptedProposal(proposal)`. It names its own format,
   `"choiceFormat": 1`, and is read strictly. Only the service's user may
   write it; the airlock judges each choice against the newest rules.
 - `readForTrajectoryFollowers` reads it as `CallSettingsChosenRead(entry,

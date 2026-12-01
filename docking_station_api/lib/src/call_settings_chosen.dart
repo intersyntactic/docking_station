@@ -98,9 +98,10 @@ final class CallSettingsChosen {
   });
 }
 
-/// How a person made a settings choice: [ChosenInDialog], or
-/// [AcceptedProposal] of settings someone else proposed. It is a record of
-/// where the choice came from; the airlock judges the settings alone.
+/// How a person made a settings choice: [ChosenInDialog],
+/// [ChosenFromMenuInMessage], or [AcceptedProposal] of settings someone else
+/// proposed. It is a record of where the choice came from; the airlock
+/// judges the settings alone.
 sealed class HowCallSettingsWereChosen {
   const HowCallSettingsWereChosen();
 
@@ -113,6 +114,9 @@ sealed class HowCallSettingsWereChosen {
   /// else.
   static HowCallSettingsWereChosen fromJson(Object? raw) {
     if (raw == ChosenInDialog._wire) return const ChosenInDialog();
+    if (raw == ChosenFromMenuInMessage._wire) {
+      return const ChosenFromMenuInMessage();
+    }
     final object = JsonObject.parse(raw);
     if (object != null &&
         object.keys.length == 1 &&
@@ -125,17 +129,31 @@ sealed class HowCallSettingsWereChosen {
       };
     }
     throw FormatException(
-      '`how` is neither "${ChosenInDialog._wire}" nor '
+      '`how` is none of "${ChosenInDialog._wire}", '
+      '"${ChosenFromMenuInMessage._wire}" and '
       '{"${AcceptedProposal._wire}": <entry hash>}: $raw',
     );
   }
 }
 
-/// The person picked the settings in a settings dialog.
+/// The person picked the settings in a settings dialog, such as Teams'.
 final class ChosenInDialog extends HowCallSettingsWereChosen {
   const ChosenInDialog();
 
   static const _wire = 'chosenInDialog';
+
+  @override
+  Object toJson() => _wire;
+}
+
+/// The person picked the settings from menus in a message sent to them,
+/// such as the model and effort selects Slack shows after its message
+/// shortcut. The effort menu has a default, so the choice still names a
+/// level.
+final class ChosenFromMenuInMessage extends HowCallSettingsWereChosen {
+  const ChosenFromMenuInMessage();
+
+  static const _wire = 'chosenFromMenuInMessage';
 
   @override
   Object toJson() => _wire;

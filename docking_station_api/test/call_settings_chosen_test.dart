@@ -64,6 +64,7 @@ void main() {
   test('a follower reads it back whole, named by its whole entry', () {
     for (final how in [
       const ChosenInDialog(),
+      const ChosenFromMenuInMessage(),
       AcceptedProposal(ObjectId.parse(_c)!),
     ]) {
       final written = CallSettingsChosen(
@@ -126,13 +127,14 @@ void main() {
       // The trajectory comes from the event's admission, never the choice.
       good.withFields({'trajectory': _b}): 'not exactly',
       good.withFields({'chooser': 'nick'}): '`chooser` is not an actor',
-      good.withFields({'how': 'chosen'}): '`how` is neither',
+      good.withFields({'how': 'chosen'}): '`how` is none of',
+      good.withFields({'how': 'ChosenFromMenuInMessage'}): '`how` is none of',
       good.withFields({
         'how': {'accepted': 'x'},
       }): '`how.accepted` is not an entry hash',
       good.withFields({
         'how': {'accepted': _c, 'by': 'nick'},
-      }): '`how` is neither',
+      }): '`how` is none of',
       [1]: 'not a JSON object',
     };
     for (final MapEntry(key: json, value: why) in bad.entries) {
