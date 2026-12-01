@@ -205,16 +205,21 @@ enum DecisionKindForTrajectoryFollowers {
 }
 
 /// The logbook entry [entry] (its bytes as the logbook holds them, the
-/// `<kind>\n<previous>\n` header included, which its ids are hashes of),
-/// read for what a follower of trajectories acts on. [trajectoryMakeup]
+/// `<kind>\n<previous>\n` header included), read for what a follower of
+/// trajectories acts on. [logbookId] is the id the logbook gave it, which a
+/// rules version and a settings choice are named by: only the logbook makes
+/// an entry's id, so nothing here hashes bytes into one. [trajectoryMakeup]
 /// reads a trajectory's makeup and [rulesTable] a rules version's table,
 /// each throwing a [FormatException] for JSON that isn't one, as
 /// flight_rules' `TrajectoryMakeup.fromJson` and `RulesTable.fromJson` do.
 DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
   Uint8List entry, {
+  required ObjectId logbookId,
   required M Function(JsonObject json) trajectoryMakeup,
   required T Function(JsonObject json) rulesTable,
 }) {
+  // An ObjectId always holds a well-formed hash, so its hex always parses.
+  final entryId = EntryId.parse(logbookId.hex)!;
   UnreadableForTrajectoryFollowers<M, T> unreadable(String why) =>
       UnreadableForTrajectoryFollowers(why);
 
@@ -237,10 +242,7 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
   // A rules version's body is the table itself, in the table's own format.
   if (kind == DecisionKindForTrajectoryFollowers.rulesVersion) {
     try {
-      return RulesVersionRead(
-        version: EntryId.of(entry),
-        table: rulesTable(written),
-      );
+      return RulesVersionRead(version: entryId, table: rulesTable(written));
     } on FormatException catch (e) {
       return unreadable('not a rules table: ${e.message}');
     }
@@ -249,7 +251,7 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
   if (kind == DecisionKindForTrajectoryFollowers.callSettingsChosen) {
     try {
       return CallSettingsChosenRead(
-        entry: EntryId.of(entry),
+        entry: entryId,
         choice: CallSettingsChosen.fromJson(written),
       );
     } on FormatException catch (e) {

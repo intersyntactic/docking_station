@@ -32,6 +32,8 @@ DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
   Uint8List entry,
 ) => readForTrajectoryFollowers(
   entry,
+  // The id the logbook gives an entry is the hash of its bytes.
+  logbookId: ObjectId.of(entry),
   trajectoryMakeup: (json) => json,
   rulesTable: (json) => json,
 );
@@ -79,7 +81,7 @@ void main() {
         :final entry,
         :final choice,
       )) {
-        expect(entry, EntryId.of(bytes));
+        expect(entry.hex, ObjectId.of(bytes).hex);
         expect(choice.toJson(), written.toJson());
         expect(choice.event, written.event);
         expect(choice.chooser, written.chooser);

@@ -22,6 +22,11 @@ decodes it.
   trajectory is open it is `SettingsChoiceHasNoTrajectory`
   (`settings-choice-has-no-trajectory`). The docking station then writes
   the `CallSettingsChosen` below naming this event.
+- `readForTrajectoryFollowers` takes `logbookId:`, the id the logbook gave
+  the entry (the client's `Entry.id`), and names a rules version and a
+  settings choice by it. It no longer hashes the entry's bytes into an
+  `EntryId`, since only the logbook makes an entry's id; is_shapes 0.7.0
+  removes `EntryId.of`. Every caller passes the id it already has.
 - `HowCallSettingsWereChosen.toJson`/`fromJson`, and `encodeCallSettings`/
   `decodeCallSettings` for the `settings` field, shared by the event and the
   choice entry.
