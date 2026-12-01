@@ -10,7 +10,10 @@ each of which has a new case. A follower on 0.15 reads an admission with
 the new translated event case as unreadable, and stops, so every follower
 is deployed on 0.16 before any module writes one. The new `why` needs no
 such order: a follower never reads `why`, and only the docking station
-decodes it.
+decodes it. A follower on 0.15 never subscribes to `call-settings-chosen`,
+and would read one as `NotADecision` and skip it: no choice is applied, so
+its trajectories' calls keep going out as they did, never as something no
+one chose.
 
 - A person's choice of settings, as a module translates it,
   `PersonChoseCallSettings` (`person-chose-call-settings`): who chose, the

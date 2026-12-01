@@ -96,8 +96,11 @@ void main() {
       _ => null,
     };
     final first = idOf(_entry(_choice.toJson()));
+    final afterAnother = idOf(_entry(_choice.toJson(), previous: _c));
+    // Both read, so a difference is the previous's, never a failed read.
     expect(first, isNotNull);
-    expect(idOf(_entry(_choice.toJson(), previous: _c)), isNot(first));
+    expect(afterAnother, isNotNull);
+    expect(afterAnother, isNot(first));
   });
 
   test('anything else is unreadable, with its reason', () {
