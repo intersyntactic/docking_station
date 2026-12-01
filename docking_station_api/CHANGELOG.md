@@ -2,6 +2,63 @@ Each version is tagged `docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and tagged `admission_vocabulary-vX.Y.Z`.
 
+## 0.16.0
+
+Breaking for an exhaustive switch over `DecisionReadForTrajectoryFollowers`,
+`TranslatedEvent`, `EventAboutEarlierMessage` or `EventNotAdmittedToMission`,
+each of which has a new case. A follower on 0.15 reads an admission with
+the new translated event case as unreadable, and stops, so every follower
+is deployed on 0.16 before any module writes one. The new `why` needs no
+such order: a follower never reads `why`, and only the docking station
+decodes it. A follower on 0.15 never subscribes to `call-settings-chosen`,
+and would read one as `NotADecision` and skip it: no choice is applied, so
+its trajectories' calls keep going out as they did, never as something no
+one chose.
+
+- A person's choice of settings, as a module translates it,
+  `PersonChoseCallSettings` (`person-chose-call-settings`): who chose, the
+  message they chose it `on`, the sign-in, model and effort (always a
+  level), and `how`. It is an `EventAboutEarlierMessage`, so it goes on the
+  trajectory open at its address as `EventAboutEarlierMessageOnTrajectory`,
+  starting no turn and never a trajectory, and a follower reads it as
+  `EventGoesOnTrajectory`, so the trajectory's loop sees it. Where no
+  trajectory is open it is `SettingsChoiceHasNoTrajectory`
+  (`settings-choice-has-no-trajectory`). The docking station then writes
+  the `CallSettingsChosen` below naming this event.
+- `readForTrajectoryFollowers` takes `logbookId:`, the id the logbook gave
+  the entry (the client's `Entry.id`), and names a rules version and a
+  settings choice by it. It no longer hashes the entry's bytes into an
+  `EntryId`, since only the logbook makes an entry's id; is_shapes 0.7.0
+  removes `EntryId.of`. Every caller passes the id it already has.
+- `HowCallSettingsWereChosen.toJson`/`fromJson`, and `encodeCallSettings`/
+  `decodeCallSettings` for the `settings` field, shared by the event and the
+  choice entry.
+
+- A person's choice of a trajectory's call settings, `CallSettingsChosen`,
+  recorded as a `call-settings-chosen` entry
+  (`DockingStationEntryKind.callSettingsChosen`, not one of `decisions`).
+  It holds the relayed entry the person acted in (`event`), the
+  `chooser`'s `ActorId`, the sign-in and model, and an effort that is
+  always a level, never null: the one the dialog or the effort menu showed
+  when the person changed nothing. It names no trajectory: a follower takes
+  it from the docking station's admission of `event`, so a choice can't
+  name another trajectory than the one its event went on, and a follower
+  that saw no such admission acts on nothing. `how` records
+  `ChosenInDialog` (Teams), `ChosenFromMenuInMessage` (Slack's menus after
+  its message shortcut) or `AcceptedProposal(proposal)`. It names its own format,
+  `"choiceFormat": 1`, and is read strictly. Only the service's user may
+  write it; the airlock judges each choice against the newest rules.
+- `readForTrajectoryFollowers` reads it as `CallSettingsChosenRead(entry,
+  choice)`, `entry` being the entry's own hash, which the airlock's
+  decision on it records, and anything else of that kind as unreadable.
+  `trajectory_followers.dart` now reaches is_model_vocabulary and the
+  is_outcome_vocabulary under it, neither of which decodes what people
+  said, and the import test allows those two.
+- Docs: an admission goes to a mission, on a trajectory or not; and the
+  follower refuses what `decodeDecision` refuses only in the fields it
+  reads. A join whose joiners are empty is read by the follower and
+  refused by `decodeDecision`, and a test now holds that.
+
 ## 0.15.0
 
 Breaking, for the rules-table batch (live rules, in a fresh logbook): a

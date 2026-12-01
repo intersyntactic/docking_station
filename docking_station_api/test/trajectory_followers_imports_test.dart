@@ -9,9 +9,13 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
-/// The packages trajectory_followers.dart may reach: this one, the three it names,
-/// and what they import. checked_json is trusted: it decodes JSON text and
-/// reads fields, and decodes no shape a stranger defined.
+/// The packages trajectory_followers.dart may reach: this one, the four it
+/// names, and what they import. checked_json is trusted: it decodes JSON
+/// text and reads fields, and decodes no shape a stranger defined.
+/// is_model_vocabulary, for a settings choice's model and effort, and
+/// is_outcome_vocabulary under it, are the words of model calls the
+/// airlock already reads; neither decodes what people said in a
+/// conversation.
 const _allowed = {
   'checked_json',
   'is_docking_station_api',
@@ -19,6 +23,8 @@ const _allowed = {
   'is_content_id',
   'is_conversation_vocabulary',
   'is_web_address_vocabulary',
+  'is_model_vocabulary',
+  'is_outcome_vocabulary',
 };
 
 /// is_conversation_vocabulary also holds what people said, decoded from
@@ -38,18 +44,26 @@ const _allowedConversationVocabularyFiles = {
 
 /// The files of this package trajectory_followers.dart may reach: itself,
 /// the translated event's case names and the operator's name, which import
-/// nothing, and the decision format, which imports only checked_json.
+/// nothing, the decision format, which imports only checked_json, and the
+/// settings choice, which imports only packages allowed above.
 const _allowedOwnFiles = {
   'trajectory_followers.dart',
+  'call_settings_chosen.dart',
   'translated_event_case.dart',
   'operator_name.dart',
   'decision_format.dart',
 };
 
+/// A whole import, export or part directive, up to its semicolon, with its
+/// first URI.
 final _directive = RegExp(
-  r'''^\s*(?:import|export|part)\s+['"]([^'"]+)['"]''',
+  r'''^\s*(?:import|export|part)\s+['"]([^'"]+)['"][^;]*;''',
   multiLine: true,
 );
+
+/// A conditional import's alternative, `if (dart.library.x) 'uri'`, looked
+/// for only inside a directive [_directive] matched.
+final _conditional = RegExp(r'''\bif\s*\([^)]*\)\s*['"]([^'"]+)['"]''');
 
 void main() {
   test('trajectory_followers.dart reaches no package that decodes what '
@@ -93,13 +107,25 @@ void main() {
       if (!seen.add(file)) continue;
       reached.add(packageOf(file) ?? '$file');
       final source = File.fromUri(file).readAsStringSync();
-      for (final match in _directive.allMatches(source)) {
-        final target = match[1]!;
-        if (target.startsWith('dart:')) continue;
-        todo.add(resolve(file, target));
+      for (final directive in _directive.allMatches(source)) {
+        for (final target in [
+          directive[1]!,
+          for (final alternative in _conditional.allMatches(directive[0]!))
+            alternative[1]!,
+        ]) {
+          if (target.startsWith('dart:')) continue;
+          todo.add(resolve(file, target));
+        }
       }
     }
 
+    // The walk followed imports at all: a walk that stopped at the start
+    // file would pass every check below.
+    expect(
+      reached,
+      containsAll(['is_shapes', 'is_conversation_vocabulary']),
+      reason: '$reached',
+    );
     expect(reached.difference(_allowed), isEmpty, reason: '$reached');
     // And within this package, only the files allowed above.
     final own = seen

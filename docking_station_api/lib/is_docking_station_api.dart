@@ -6,13 +6,15 @@
 /// [AdmissionDecision] and its cases, which the docking station records one
 /// entry each. And the logbook encoding of both: [encodeTranslatedEvent] and
 /// [decodeTranslatedEvent], [encodeDecision] and [decodeDecision], with the
-/// entry kinds in [DockingStationEntryKind].
+/// entry kinds in [DockingStationEntryKind]. And a person's choice of a
+/// trajectory's call settings, [CallSettingsChosen], with its own JSON.
 ///
 /// A follower of trajectories, which needs only where each event goes,
 /// imports `trajectory_followers.dart` instead, which never decodes what
 /// strangers sent.
 library;
 
+export 'src/call_settings_chosen.dart';
 export 'src/decision.dart';
 export 'src/decision_wire.dart';
 export 'src/operator_name.dart';

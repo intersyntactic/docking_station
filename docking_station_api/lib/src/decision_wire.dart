@@ -91,6 +91,7 @@ import 'translated_event_wire.dart';
             AddressNotAdmittedToMission() ||
             SaidStartsNoTurn() ||
             JudgedMessageHasNoTrajectory() ||
+            SettingsChoiceHasNoTrajectory() ||
             CloseAskedForTrajectoryNotOpenAtAddress():
           break;
       }
@@ -125,6 +126,7 @@ enum _NotAdmittedWhy {
   addressNotAdmittedToMission('address-not-admitted-to-mission'),
   saidStartsNoTurn('said-starts-no-turn'),
   judgedMessageHasNoTrajectory('judged-message-has-no-trajectory'),
+  settingsChoiceHasNoTrajectory('settings-choice-has-no-trajectory'),
   closeAskedForTrajectoryNotOpenAtAddress(
     'close-asked-for-trajectory-not-open-at-address',
   ),
@@ -147,6 +149,7 @@ enum _NotAdmittedWhy {
         AddressNotAdmittedToMission() => addressNotAdmittedToMission,
         SaidStartsNoTurn() => saidStartsNoTurn,
         JudgedMessageHasNoTrajectory() => judgedMessageHasNoTrajectory,
+        SettingsChoiceHasNoTrajectory() => settingsChoiceHasNoTrajectory,
         CloseAskedForTrajectoryNotOpenAtAddress() =>
           closeAskedForTrajectoryNotOpenAtAddress,
         ChangeToUnadmittedMessage() => changeToUnadmittedMessage,
@@ -411,6 +414,14 @@ EventNotAdmittedToMission? _notAdmitted(
     case _NotAdmittedWhy.judgedMessageHasNoTrajectory:
       if (json.keys.length != 5) return null;
       return JudgedMessageHasNoTrajectory(
+        event,
+        by: by,
+        addressInExternalSystem: addressInExternalSystem,
+        key: key,
+      );
+    case _NotAdmittedWhy.settingsChoiceHasNoTrajectory:
+      if (json.keys.length != 5) return null;
+      return SettingsChoiceHasNoTrajectory(
         event,
         by: by,
         addressInExternalSystem: addressInExternalSystem,

@@ -1,9 +1,10 @@
 /// Reading the docking station's entries for what a follower of
 /// trajectories acts on: a version of the rules table, a trajectory starting
 /// and its makeup, an event going on one, a mission ending, a trajectory
-/// closing. For the airlock, which enforces the rules and each trajectory's
-/// makeup and learns both from the logbook, and the loop launcher, which
-/// hands each trajectory's events to its loop.
+/// closing, a person choosing a trajectory's call settings. For the airlock,
+/// which enforces the rules and each trajectory's makeup and learns both
+/// from the logbook, and the loop launcher, which hands each trajectory's
+/// events to its loop.
 ///
 /// The operator writes rules version 1 before the docking station admits
 /// anything, and the docking station admits nothing until one is written, so
@@ -33,6 +34,7 @@ import 'package:is_shapes/is_shapes.dart'
 import 'package:is_conversation_vocabulary/reply_endpoint.dart'
     show AddressInExternalSystem, ReplyEndpoint, decodeReplyEndpoint;
 
+import 'call_settings_chosen.dart';
 import 'decision_format.dart';
 import 'operator_name.dart';
 import 'translated_event_case.dart';
@@ -150,6 +152,18 @@ final class TrajectoryClosedRead<M, T>
   final MissionId mission;
 }
 
+/// A `call-settings-chosen` entry, named [entry] (its own hash, which the
+/// airlock's decision on it records): [choice], for the airlock to judge
+/// against the newest rules version. Read strictly, as
+/// [CallSettingsChosen.fromJson] reads it.
+final class CallSettingsChosenRead<M, T>
+    extends DecisionReadForTrajectoryFollowers<M, T> {
+  const CallSettingsChosenRead({required this.entry, required this.choice});
+
+  final EntryId entry;
+  final CallSettingsChosen choice;
+}
+
 /// The entry's kind is none the docking station writes.
 final class NotADecision<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
@@ -169,10 +183,11 @@ final class UnreadableForTrajectoryFollowers<M, T>
 }
 
 /// The kinds of entry the docking station writes, as their headers name
-/// them. `DockingStationEntryKind` holds the same five, but its library loads what
-/// decodes what people said; a test holds that the two agree.
+/// them. `DockingStationEntryKind` holds the same six, but its library loads
+/// what decodes what people said; a test holds that the two agree.
 enum DecisionKindForTrajectoryFollowers {
   rulesVersion('rules-version'),
+  callSettingsChosen('call-settings-chosen'),
   eventAdmittedToMission('event-admitted-to-mission'),
   eventNotAdmittedToMission('event-not-admitted-to-mission'),
   missionEnded('mission-ended'),
@@ -190,16 +205,21 @@ enum DecisionKindForTrajectoryFollowers {
 }
 
 /// The logbook entry [entry] (its bytes as the logbook holds them, the
-/// `<kind>\n<previous>\n` header included, which its ids are hashes of),
-/// read for what a follower of trajectories acts on. [trajectoryMakeup]
+/// `<kind>\n<previous>\n` header included), read for what a follower of
+/// trajectories acts on. [logbookId] is the id the logbook gave it, which a
+/// rules version and a settings choice are named by: only the logbook makes
+/// an entry's id, so nothing here hashes bytes into one. [trajectoryMakeup]
 /// reads a trajectory's makeup and [rulesTable] a rules version's table,
 /// each throwing a [FormatException] for JSON that isn't one, as
 /// flight_rules' `TrajectoryMakeup.fromJson` and `RulesTable.fromJson` do.
 DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
   Uint8List entry, {
+  required ObjectId logbookId,
   required M Function(JsonObject json) trajectoryMakeup,
   required T Function(JsonObject json) rulesTable,
 }) {
+  // An ObjectId always holds a well-formed hash, so its hex always parses.
+  final entryId = EntryId.parse(logbookId.hex)!;
   UnreadableForTrajectoryFollowers<M, T> unreadable(String why) =>
       UnreadableForTrajectoryFollowers(why);
 
@@ -222,12 +242,20 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
   // A rules version's body is the table itself, in the table's own format.
   if (kind == DecisionKindForTrajectoryFollowers.rulesVersion) {
     try {
-      return RulesVersionRead(
-        version: EntryId.of(entry),
-        table: rulesTable(written),
-      );
+      return RulesVersionRead(version: entryId, table: rulesTable(written));
     } on FormatException catch (e) {
       return unreadable('not a rules table: ${e.message}');
+    }
+  }
+  // A settings choice names its own format, apart from the decisions'.
+  if (kind == DecisionKindForTrajectoryFollowers.callSettingsChosen) {
+    try {
+      return CallSettingsChosenRead(
+        entry: entryId,
+        choice: CallSettingsChosen.fromJson(written),
+      );
+    } on FormatException catch (e) {
+      return unreadable('not a settings choice: ${e.message}');
     }
   }
   final json = withoutKnownDecisionFormat(written);
@@ -259,6 +287,9 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
     // Returned above, before the fields only a decision has.
     DecisionKindForTrajectoryFollowers.rulesVersion => unreadable(
       'a rules version read as a decision',
+    ),
+    DecisionKindForTrajectoryFollowers.callSettingsChosen => unreadable(
+      'a settings choice read as a decision',
     ),
     DecisionKindForTrajectoryFollowers.eventAdmittedToMission => _admitted(
       entry,
@@ -436,14 +467,21 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         replyEndpoint: replyEndpoint,
       );
 
-    // A change or a verdict, on the trajectory already there.
+    // A change, a verdict or a settings choice, on the trajectory already
+    // there. A settings choice reads as any event on it: its loop is told
+    // the airlock's answer from the airlock's own entry.
     case TranslatedEventCase.messageChanged ||
-        TranslatedEventCase.shownMessageJudged:
+        TranslatedEventCase.shownMessageJudged ||
+        TranslatedEventCase.personChoseCallSettings:
       if (json.has('startsTrajectory')) {
-        return unreadable('a change or a verdict never starts a trajectory');
+        return unreadable(
+          'a change, a verdict or a settings choice never starts a trajectory',
+        );
       }
       if (trajectory == null) {
-        return unreadable('a change or a verdict not on a trajectory id');
+        return unreadable(
+          'a change, a verdict or a settings choice not on a trajectory id',
+        );
       }
       return unlessExactly({'trajectory'}) ??
           EventGoesOnTrajectory(event: event, by: by, trajectory: trajectory);
@@ -470,7 +508,8 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         return refused;
       }
       // Read though nothing here returns them, as on anything that starts,
-      // so a follower refuses what decodeDecision refuses.
+      // so a follower refuses what decodeDecision refuses in the fields it
+      // reads. The joiners are never read, as the library doc says.
       try {
         _makeup(json, trajectoryMakeup);
         _replyEndpoint(json);

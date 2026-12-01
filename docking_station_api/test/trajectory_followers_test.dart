@@ -18,8 +18,9 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
 
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_docking_station_api/trajectory_followers.dart';
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_shapes/is_shapes.dart'
-    show DecidedBy, EntryId, MissionId, TrajectoryId;
+    show DecidedBy, MissionId, TrajectoryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin, WebPath;
 import 'package:test/test.dart';
@@ -30,6 +31,7 @@ import 'decision_wire_test.dart'
         everyDecisionMission,
         everyDecisionTrajectory,
         event,
+        joined,
         makeup,
         said;
 
@@ -53,28 +55,32 @@ DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
   Uint8List entry,
 ) => readForTrajectoryFollowers(
   entry,
+  // The id the logbook gives an entry is the hash of its bytes.
+  logbookId: ObjectId.of(entry),
   trajectoryMakeup: (json) => json,
   rulesTable: (json) => json,
 );
 
 void main() {
-  test(
-    'names the four decision kinds DockingStationEntryKind does, and its rules '
-    'version',
-    () {
-      expect(
-        {for (final k in DecisionKindForTrajectoryFollowers.values) k.wire},
-        {
-          for (final k in DockingStationEntryKind.decisions) k.name,
-          DockingStationEntryKind.rulesVersion.name,
-        },
-      );
-      expect(
-        DockingStationEntryKind.decisions,
-        isNot(contains(DockingStationEntryKind.rulesVersion)),
-      );
-    },
-  );
+  test('names the four decision kinds DockingStationEntryKind does, its rules '
+      'version and its settings choice', () {
+    expect(
+      {for (final k in DecisionKindForTrajectoryFollowers.values) k.wire},
+      {
+        for (final k in DockingStationEntryKind.decisions) k.name,
+        DockingStationEntryKind.rulesVersion.name,
+        DockingStationEntryKind.callSettingsChosen.name,
+      },
+    );
+    expect(
+      DockingStationEntryKind.decisions,
+      isNot(contains(DockingStationEntryKind.rulesVersion)),
+    );
+    expect(
+      DockingStationEntryKind.decisions,
+      isNot(contains(DockingStationEntryKind.callSettingsChosen)),
+    );
+  });
 
   test('reads every decision the docking station writes as its case, and '
       'agrees with decodeDecision on what it reads', () {
@@ -519,6 +525,10 @@ void main() {
       'case': 'shown-message-judged',
       'addressInExternalSystem': 'teams:19:x/1',
     };
+    final choseAt = <String, Object?>{
+      'case': 'person-chose-call-settings',
+      'addressInExternalSystem': 'teams:19:x/1',
+    };
     final startNotSaid = {...good}..remove('startsTurn');
     final refusedFor = <Map<String, Object?>, String>{
       {...startNotSaid, 'translatedEvent': joinedAt}:
@@ -526,11 +536,15 @@ void main() {
       {...under, 'translatedEvent': joinedAt}..remove('startsTurn'):
           'a join never starts or goes on a trajectory',
       {...startNotSaid, 'translatedEvent': changedAt}:
-          'a change or a verdict never starts a trajectory',
+          'a change, a verdict or a settings choice never starts a trajectory',
       {...startNotSaid, 'translatedEvent': judgedAt}:
-          'a change or a verdict never starts a trajectory',
+          'a change, a verdict or a settings choice never starts a trajectory',
+      {...startNotSaid, 'translatedEvent': choseAt}:
+          'a change, a verdict or a settings choice never starts a trajectory',
       {...startsMission, 'translatedEvent': changedAt}:
-          'a change or a verdict not on a trajectory',
+          'a change, a verdict or a settings choice not on a trajectory',
+      {...startsMission, 'translatedEvent': choseAt}:
+          'a change, a verdict or a settings choice not on a trajectory',
       {...good}..remove('startsTrajectory'):
           'something said that neither goes on a trajectory nor starts one',
       {
@@ -563,10 +577,10 @@ void main() {
       'rules': <Object?>[],
     };
 
-    test('reads as its table, named by the hash of the whole entry', () {
+    test('reads as its table, named by the id the logbook gave it', () {
       final entry = _raw('rules-version', table);
       final read = _read(entry) as RulesVersionRead<JsonObject, JsonObject>;
-      expect(read.version, EntryId.of(entry));
+      expect(read.version.hex, ObjectId.of(entry).hex);
       expect(read.table.asUncheckedMap(), table);
       // The header is in the hash, so the same table written again is a
       // version of its own.
@@ -585,8 +599,10 @@ void main() {
     });
 
     test('is unreadable when the table parser refuses it, with its reason', () {
+      final rulesEntry = _raw('rules-version', table);
       final read = readForTrajectoryFollowers<JsonObject, JsonObject>(
-        _raw('rules-version', table),
+        rulesEntry,
+        logbookId: ObjectId.of(rulesEntry),
         trajectoryMakeup: (json) => json,
         rulesTable: (json) => throw const FormatException('no `who`'),
       );
@@ -605,6 +621,38 @@ void main() {
     });
   });
 
+  test('a join with no joiners is read by the follower, which never decodes '
+      'the joiners, and refused by decodeDecision', () {
+    final decision = JoinStartsMission(
+      event,
+      by: DecidedBy.rules,
+      translatedEvent: joined,
+      trajectoryMakeup: makeup,
+    );
+    final (kind, body) = encodeDecision(decision);
+    final json = JsonObject.decode(utf8.decode(body));
+    // The same entry with its joiners decodes, and `joiners` is the
+    // translated event's own key, so the refusal below is the empty list's.
+    expect(decodeDecision(kind, body), isA<JoinStartsMission>());
+    expect(json.object('translatedEvent').has('joiners'), isTrue);
+    final noJoiners = jsonEncode(
+      json.withFields({
+        'translatedEvent': json.object('translatedEvent').withFields({
+          'joiners': <String>[],
+        }),
+      }),
+    );
+
+    expect(
+      decodeDecision(kind, Uint8List.fromList(utf8.encode(noJoiners))),
+      isNull,
+    );
+    expect(
+      _read(Uint8List.fromList(utf8.encode('$kind\n-\n$noJoiners'))),
+      isA<EventJoinsMission<JsonObject, JsonObject>>(),
+    );
+  });
+
   test('a start whose makeup the parser refuses is unreadable, with its '
       'reason', () {
     final decision = SaidStartsTrajectory(
@@ -614,8 +662,10 @@ void main() {
       mission: const StartsMission(),
       trajectoryMakeup: makeup,
     );
+    final startEntry = _entry(decision);
     final read = readForTrajectoryFollowers<JsonObject, JsonObject>(
-      _entry(decision),
+      startEntry,
+      logbookId: ObjectId.of(startEntry),
       trajectoryMakeup: (json) => throw const FormatException('givenTools'),
       rulesTable: (json) => json,
     );

@@ -10,6 +10,7 @@ enum TranslatedEventCase {
   messageChanged('message-changed'),
   actorsJoinedAddress('actors-joined-address'),
   shownMessageJudged('shown-message-judged'),
+  personChoseCallSettings('person-chose-call-settings'),
   personAskedToCloseTrajectory('person-asked-to-close-trajectory');
 
   const TranslatedEventCase(this.wire);
