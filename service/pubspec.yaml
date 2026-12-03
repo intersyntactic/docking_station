@@ -16,12 +16,12 @@ dependencies:
   is_flight_rules: ^0.17.0
   is_logbook_client: ^0.5.0
   is_shapes: ^0.7.0
-  is_teams_module: ^0.0.27
-  # is_whatsapp_module-v0.0.5
+  is_teams_module: ^0.0.30
+  # is_whatsapp_module-v0.0.6
   is_whatsapp_module:
     git:
       url: https://github.com/intersyntactic/whatsapp_module.git
-      ref: 524eace4419e7c7c26a089d9eedac85fa1ed63b7
+      ref: 2ef7d7aa1a7e047cd307bbbb46744fefbb079ff7
 
 dev_dependencies:
   # Tests build a settings choice's model, sign-in and effort.

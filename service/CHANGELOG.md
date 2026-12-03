@@ -4,8 +4,16 @@ deploy names the tag.
 ## 0.15.0
 
 On the checked_json 0.5 / is_shapes 0.7 line: is_docking_station_api
-^0.18.0, is_logbook_client ^0.5.0, is_flight_rules ^0.17.0 and
-is_conversation_vocabulary ^0.3.3.
+^0.18.0, is_logbook_client ^0.5.0, is_flight_rules ^0.17.0,
+is_conversation_vocabulary ^0.3.3, is_teams_module ^0.0.30 and
+is_whatsapp_module at its is_whatsapp_module-v0.0.6 tag. The lock holds the
+call-settings window's set: is_shapes 0.7.0 (not 0.7.1) and
+is_web_request_vocabulary 0.1.1.
+
+WhatsApp's Cloud translator (0.0.6) now reads a message with a malformed
+`group_id` as nothing to admit, where it became a one-to-one chat with the
+sender, and an out-of-range timestamp as no time, where it threw out of
+`step`.
 
 - A person's settings choice, `PersonChoseCallSettings`, is admitted onto
   the trajectory open at its address, as a verdict is, or is
