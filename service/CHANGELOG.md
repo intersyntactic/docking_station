@@ -27,6 +27,13 @@ sender, and an out-of-range timestamp as no time, where it threw out of
   racing write the same bytes.
 - An unreadable `call-settings-chosen` entry stops it, as an unreadable
   decision does.
+- An ended mission is over: after a `MissionEnded`, its addresses go back
+  to the mission rule, which may start a new mission there with its own
+  makeup. Before, the next message continued inside the ended mission with
+  its old makeup. Nothing decides a `MissionEnded` yet, so no running
+  logbook changes.
+- `call-settings-chosen` is refused as the start entry's kind, as event,
+  decision and rules-version kinds are.
 
 Readers first: the airlock and the loop launcher must be deployed on
 ds-api 0.16 or later before this service runs, since it writes

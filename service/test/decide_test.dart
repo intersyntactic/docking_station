@@ -196,8 +196,8 @@ void main() {
     );
   });
 
-  test('after a mission ends, its address starts a new trajectory in the '
-      'same mission, with the same makeup', () {
+  test('after a mission ends, its address goes back to the mission rule, '
+      'which starts a new mission with its own makeup', () {
     final channel = AddressInExternalSystem.parse('test:channel')!;
     MessageSaid said(String key) => MessageSaid(
       addressInExternalSystem: AddressInExternalSystem.parse(
@@ -241,15 +241,16 @@ void main() {
       ),
     );
     final again = step('c') as SaidStartsTrajectory;
-    expect(
-      again.mission,
-      isA<InMission>().having((j) => j.mission, 'mission', mission),
-    );
+    expect(again.mission, isA<StartsMission>());
     expect(
       again.trajectoryMakeup.asUncheckedMap(),
-      first.trajectoryMakeup.asUncheckedMap(),
+      isNot(first.trajectoryMakeup.asUncheckedMap()),
     );
-    expect(rule.asked, 1);
+    expect(rule.asked, 2);
+    // The new mission is the one its next message goes into, never the
+    // ended one.
+    final next = step('d') as SaidOnTrajectory;
+    expect(decided.missionOfTrajectory(next.trajectory), isNot(mission));
   });
 
   test('a close closes only its thread\'s trajectory; the thread\'s next '

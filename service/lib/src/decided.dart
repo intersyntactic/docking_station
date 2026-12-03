@@ -118,12 +118,16 @@ final class DecidedSoFar {
         :final event,
       ):
         _events.putIfAbsent((addressInExternalSystem, key), () => event);
+      // An ended mission is over: its addresses go back to the mission
+      // rule, which may start a new one there.
       case MissionEnded(:final mission):
         _forget({
           for (final MapEntry(key: trajectory, value: of)
               in _trajectoryMissions.entries)
             if (of == mission) trajectory,
         });
+        _missions.removeWhere((_, of) => of == mission);
+        _makeups.remove(mission);
       case TrajectoryClosedBecausePersonAsked(
         :final translatedEvent,
         :final trajectory,
