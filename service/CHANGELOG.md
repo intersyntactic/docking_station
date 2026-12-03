@@ -1,6 +1,12 @@
 Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
 deploy names the tag.
 
+## 0.14.2
+
+is_flight_rules ^0.16.0, with no code change. Its only break renames
+`choiceRowFor` to `choiceUnderRules`, which the service does not call; the
+rules-table and makeup parsing it does use is unchanged.
+
 ## 0.14.1
 
 Re-locked only, with no code change: is_teams_module ^0.0.27 from pub.dev,
