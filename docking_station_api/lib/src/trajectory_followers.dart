@@ -208,8 +208,9 @@ enum DecisionKindForTrajectoryFollowers {
 /// The logbook entry [entry] (its bytes as the logbook holds them, the
 /// `<kind>\n<previous>\n` header included), read for what a follower of
 /// trajectories acts on. [logbookId] is the id the logbook gave it, which a
-/// rules version and a settings choice are named by: only the logbook makes
-/// an entry's id, so nothing here hashes bytes into one. [trajectoryMakeup]
+/// rules version, a settings choice, and the trajectory or mission an
+/// admitted event starts are named by: only the logbook makes an entry's id,
+/// so nothing here hashes bytes into one. [trajectoryMakeup]
 /// reads a trajectory's makeup and [rulesTable] a rules version's table,
 /// each throwing a [FormatException] for JSON that isn't one, as
 /// flight_rules' `TrajectoryMakeup.fromJson` and `RulesTable.fromJson` do.
@@ -292,7 +293,7 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
       'a settings choice read as a decision',
     ),
     DecisionKindForTrajectoryFollowers.eventAdmittedToMission => _admitted(
-      entry,
+      entryId,
       event,
       by,
       json,
@@ -367,7 +368,7 @@ TrajectoryClosedRead<M, T>? _closedByOperator<M, T>(
 }
 
 DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
-  Uint8List entry,
+  EntryId entry,
   ObjectId event,
   DecidedBy by,
   JsonObject json,
@@ -427,7 +428,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         json.raw('startsMission'),
       )) {
         (true, null) => (_id(json, 'mission', MissionId.parse), 'mission'),
-        (false, true) => (MissionId.of(entry), 'startsMission'),
+        (false, true) => (MissionId.startedBy(entry), 'startsMission'),
         _ => (null, ''),
       };
       if (mission == null) {
@@ -459,7 +460,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
       return TrajectoryStarts(
         event: event,
         by: by,
-        trajectory: TrajectoryId.of(entry),
+        trajectory: TrajectoryId.startedBy(entry),
         mission: mission,
         address: address,
         containingAddress: containingAddress,
@@ -519,7 +520,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
       return EventJoinsMission(
         event: event,
         by: by,
-        mission: MissionId.of(entry),
+        mission: MissionId.startedBy(entry),
       );
 
     case TranslatedEventCase.personAskedToCloseTrajectory:

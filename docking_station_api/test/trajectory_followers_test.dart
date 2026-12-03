@@ -20,7 +20,7 @@ import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_docking_station_api/trajectory_followers.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_shapes/is_shapes.dart'
-    show DecidedBy, MissionId, TrajectoryId;
+    show DecidedBy, EntryId, MissionId, TrajectoryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin, WebPath;
 import 'package:test/test.dart';
@@ -87,6 +87,8 @@ void main() {
     for (final by in DecidedBy.values) {
       for (final decision in everyDecision(by)) {
         final entry = _entry(decision);
+        // The id the logbook gives an entry is the hash of its bytes.
+        final id = EntryId.parse(ObjectId.of(entry).hex)!;
         final (kind, body) = encodeDecision(decision);
         final full = decodeDecision(kind, body)!;
         final narrow = _read(entry);
@@ -105,7 +107,7 @@ void main() {
             final joins = narrow as EventJoinsMission<JsonObject, JsonObject>;
             expect(joins.mission, switch (full) {
               JoinIntoMission(:final mission) => mission,
-              JoinStartsMission() => MissionId.of(entry),
+              JoinStartsMission() => MissionId.startedBy(id),
             }, reason: reason);
             expect(joins.event, full.event);
             expect(joins.by, full.by);
@@ -116,10 +118,10 @@ void main() {
             final starts = narrow as TrajectoryStarts<JsonObject, JsonObject>;
             expect(starts.event, full.event);
             expect(starts.by, full.by);
-            expect(starts.trajectory, TrajectoryId.of(entry));
+            expect(starts.trajectory, TrajectoryId.startedBy(id));
             expect(starts.mission, switch (into) {
               InMission(:final mission) => mission,
-              StartsMission() => MissionId.of(entry),
+              StartsMission() => MissionId.startedBy(id),
             });
             expect(
               starts.trajectoryMakeup.asUncheckedMap(),
@@ -312,17 +314,48 @@ void main() {
     }
   });
 
-  test('a trajectory is named by the whole entry, header included', () {
-    final decision = SaidStartsTrajectory(
-      event,
-      by: DecidedBy.rules,
-      translatedEvent: said,
-      mission: const StartsMission(),
-      trajectoryMakeup: makeup,
+  test('what an entry starts is named by the id the logbook gave it, never '
+      'by a hash of its bytes', () {
+    // An id that is not the hash of the entry read, so a follower that
+    // hashed the bytes itself would name a different trajectory.
+    final logbookId = ObjectId.of(Uint8List.fromList(utf8.encode('other')));
+    final id = EntryId.parse(logbookId.hex)!;
+    DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> read(
+      AdmissionDecision decision,
+    ) => readForTrajectoryFollowers(
+      _entry(decision),
+      logbookId: logbookId,
+      trajectoryMakeup: (json) => json,
+      rulesTable: (json) => json,
     );
-    final a = _read(_entry(decision)) as TrajectoryStarts;
-    final b = _read(_entry(decision, previous: _b)) as TrajectoryStarts;
-    expect(a.trajectory, isNot(b.trajectory));
+
+    final starts = read(
+      SaidStartsTrajectory(
+        event,
+        by: DecidedBy.rules,
+        translatedEvent: said,
+        mission: const StartsMission(),
+        trajectoryMakeup: makeup,
+      ),
+    ) as TrajectoryStarts;
+    expect(starts.trajectory, TrajectoryId.startedBy(id));
+    expect(starts.mission, MissionId.startedBy(id));
+    // The id is the logbook id's own digest, the sha256 of the bytes the
+    // logbook stored, as ids recorded before is_shapes 0.7 were.
+    const sha256OfOther =
+        'd9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa';
+    expect(starts.trajectory.hex, sha256OfOther);
+    expect(starts.mission.hex, sha256OfOther);
+
+    final joins = read(
+      JoinStartsMission(
+        event,
+        by: DecidedBy.rules,
+        translatedEvent: joined,
+        trajectoryMakeup: makeup,
+      ),
+    ) as EventJoinsMission;
+    expect(joins.mission, MissionId.startedBy(id));
   });
 
   test('a kind the docking station never writes is not a decision', () {

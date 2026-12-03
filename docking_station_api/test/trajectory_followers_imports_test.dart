@@ -31,7 +31,8 @@ const _allowed = {
 /// what strangers sent; trajectory_followers.dart may reach only its reply
 /// endpoint, and what that entry point exports: an address, and what a
 /// driver sends (the reply's own text, checked only for being blank, and
-/// the opaque key the enforcer sets). None of them reads what people said.
+/// the opaque key the enforcer sets), and the closed set of reasons those
+/// refuse with, which imports nothing. None of them reads what people said.
 const _allowedConversationVocabularyFiles = {
   'reply_endpoint.dart',
   'reply_endpoint_case.dart',
@@ -40,6 +41,7 @@ const _allowedConversationVocabularyFiles = {
   'send_to_address.dart',
   'reply_text.dart',
   'granted_reply_key.dart',
+  'refused.dart',
 };
 
 /// The files of this package trajectory_followers.dart may reach: itself,

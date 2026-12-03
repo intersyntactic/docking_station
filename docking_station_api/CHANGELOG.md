@@ -2,6 +2,21 @@ Each version is tagged `docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and tagged `admission_vocabulary-vX.Y.Z`.
 
+## 0.18.0
+
+On is_shapes ^0.7.0, is_annotation_shapes ^0.7.0 and
+is_conversation_vocabulary ^0.3.3. The same entries and translated events
+are read, written and refused as in 0.17.
+
+- Breaking: is_shapes types (`MissionId`, `TrajectoryId`, `EntryId`,
+  `ActorId` and the rest) appear in this package's types, so a package that
+  uses both must also be on is_shapes ^0.7.0. That is the one change
+  needed to resolve with is_airlock_api 0.29.
+- `readForTrajectoryFollowers` names a mission or trajectory an entry
+  starts by `MissionId.startedBy` and `TrajectoryId.startedBy`, given the
+  logbook's id for the entry, instead of hashing the entry's bytes itself.
+  The digest is the same, so ids already recorded are unchanged.
+
 ## 0.17.0
 
 On checked_json ^0.5.0 and is_annotation_shapes ^0.6.0. The same entries and
