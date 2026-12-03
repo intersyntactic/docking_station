@@ -208,8 +208,9 @@ enum DecisionKindForTrajectoryFollowers {
 /// The logbook entry [entry] (its bytes as the logbook holds them, the
 /// `<kind>\n<previous>\n` header included), read for what a follower of
 /// trajectories acts on. [logbookId] is the id the logbook gave it, which a
-/// rules version and a settings choice are named by: only the logbook makes
-/// an entry's id, so nothing here hashes bytes into one. [trajectoryMakeup]
+/// rules version, a settings choice, and the trajectory or mission an
+/// admitted event starts are named by: only the logbook makes an entry's id,
+/// so nothing here hashes bytes into one. [trajectoryMakeup]
 /// reads a trajectory's makeup and [rulesTable] a rules version's table,
 /// each throwing a [FormatException] for JSON that isn't one, as
 /// flight_rules' `TrajectoryMakeup.fromJson` and `RulesTable.fromJson` do.
