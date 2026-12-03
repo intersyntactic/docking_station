@@ -37,6 +37,7 @@ import 'package:is_conversation_vocabulary/reply_endpoint.dart'
 import 'call_settings_chosen.dart';
 import 'decision_format.dart';
 import 'operator_name.dart';
+import 'refusal.dart';
 import 'translated_event_case.dart';
 
 /// What an entry the docking station writes says to a follower of
@@ -207,8 +208,9 @@ enum DecisionKindForTrajectoryFollowers {
 /// The logbook entry [entry] (its bytes as the logbook holds them, the
 /// `<kind>\n<previous>\n` header included), read for what a follower of
 /// trajectories acts on. [logbookId] is the id the logbook gave it, which a
-/// rules version and a settings choice are named by: only the logbook makes
-/// an entry's id, so nothing here hashes bytes into one. [trajectoryMakeup]
+/// rules version, a settings choice, and the trajectory or mission an
+/// admitted event starts are named by: only the logbook makes an entry's id,
+/// so nothing here hashes bytes into one. [trajectoryMakeup]
 /// reads a trajectory's makeup and [rulesTable] a rules version's table,
 /// each throwing a [FormatException] for JSON that isn't one, as
 /// flight_rules' `TrajectoryMakeup.fromJson` and `RulesTable.fromJson` do.
@@ -236,15 +238,15 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
     written = JsonObject.decode(
       utf8.decode(Uint8List.sublistView(entry, second + 1)),
     );
-  } on FormatException catch (e) {
-    return unreadable('not a JSON object: ${e.message}');
+  } on FormatException {
+    return unreadable('not a JSON object');
   }
   // A rules version's body is the table itself, in the table's own format.
   if (kind == DecisionKindForTrajectoryFollowers.rulesVersion) {
     try {
       return RulesVersionRead(version: entryId, table: rulesTable(written));
-    } on FormatException catch (e) {
-      return unreadable('not a rules table: ${e.message}');
+    } on FormatException {
+      return unreadable('not a rules table');
     }
   }
   // A settings choice names its own format, apart from the decisions'.
@@ -254,16 +256,15 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
         entry: entryId,
         choice: CallSettingsChosen.fromJson(written),
       );
-    } on FormatException catch (e) {
+    } on RefusalHoldingNoSentText catch (e) {
       return unreadable('not a settings choice: ${e.message}');
+    } on FormatException {
+      return unreadable('not a settings choice');
     }
   }
   final json = withoutKnownDecisionFormat(written);
   if (json == null) {
-    return unreadable(
-      '`$decisionFormatField` is a format this does not read: '
-      '${written.raw(decisionFormatField)}',
-    );
+    return unreadable('`$decisionFormatField` is not a format this reads');
   }
   final by = switch (json.raw('by')) {
     final String name => DecidedBy.values.asNameMap()[name],
@@ -292,7 +293,7 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
       'a settings choice read as a decision',
     ),
     DecisionKindForTrajectoryFollowers.eventAdmittedToMission => _admitted(
-      entry,
+      entryId,
       event,
       by,
       json,
@@ -367,7 +368,7 @@ TrajectoryClosedRead<M, T>? _closedByOperator<M, T>(
 }
 
 DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
-  Uint8List entry,
+  EntryId entry,
   ObjectId event,
   DecidedBy by,
   JsonObject json,
@@ -384,7 +385,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
     }
     return unreadable(
       'not exactly `event`, `by`, `translatedEvent`, '
-      '${fields.map((f) => '`$f`').join(', ')}: ${json.keys.join(', ')}',
+      '${fields.map((f) => '`$f`').join(', ')}',
     );
   }
 
@@ -427,7 +428,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         json.raw('startsMission'),
       )) {
         (true, null) => (_id(json, 'mission', MissionId.parse), 'mission'),
-        (false, true) => (MissionId.of(entry), 'startsMission'),
+        (false, true) => (MissionId.startedBy(entry), 'startsMission'),
         _ => (null, ''),
       };
       if (mission == null) {
@@ -441,15 +442,15 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
             'trajectoryMakeup',
             'startsTurn',
           })
-          case final refused?) {
-        return refused;
+          case final notExactly?) {
+        return notExactly;
       }
       final M makeup;
       final ReplyEndpoint? replyEndpoint;
       try {
         makeup = _makeup(json, trajectoryMakeup);
         replyEndpoint = _replyEndpoint(json);
-      } on FormatException catch (e) {
+      } on RefusalHoldingNoSentText catch (e) {
         return unreadable(e.message);
       }
       final (address, containingAddress) = _addresses(json) ?? (null, null);
@@ -459,7 +460,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
       return TrajectoryStarts(
         event: event,
         by: by,
-        trajectory: TrajectoryId.of(entry),
+        trajectory: TrajectoryId.startedBy(entry),
         mission: mission,
         address: address,
         containingAddress: containingAddress,
@@ -504,8 +505,8 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         );
       }
       if (unlessExactly({'startsMission', 'trajectoryMakeup'})
-          case final refused?) {
-        return refused;
+          case final notExactly?) {
+        return notExactly;
       }
       // Read though nothing here returns them, as on anything that starts,
       // so a follower refuses what decodeDecision refuses in the fields it
@@ -513,13 +514,13 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
       try {
         _makeup(json, trajectoryMakeup);
         _replyEndpoint(json);
-      } on FormatException catch (e) {
+      } on RefusalHoldingNoSentText catch (e) {
         return unreadable(e.message);
       }
       return EventJoinsMission(
         event: event,
         by: by,
-        mission: MissionId.of(entry),
+        mission: MissionId.startedBy(entry),
       );
 
     case TranslatedEventCase.personAskedToCloseTrajectory:
@@ -530,34 +531,32 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
   }
 }
 
-/// [json]'s `trajectoryMakeup`, read by [parse]. Throws a [FormatException]
-/// when it is missing, or isn't a makeup.
-M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) {
-  final object = JsonObject.parse(json.raw('trajectoryMakeup'));
-  if (object == null) {
-    throw const FormatException('`trajectoryMakeup` is not a JSON object');
-  }
-  try {
-    return parse(object);
-  } on FormatException catch (e) {
-    throw FormatException('`trajectoryMakeup` is not a makeup: ${e.message}');
-  }
-}
+/// [json]'s `trajectoryMakeup`, read by [parse]. Throws a
+/// [RefusalHoldingNoSentText] when it is missing or isn't a makeup, and
+/// nothing else.
+M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) =>
+    replacingForeignRefusal(RefusedPart.trajectoryMakeupParsed, () {
+      final object =
+          JsonObject.parse(json.raw('trajectoryMakeup')) ??
+          (throw refused(RefusedPart.trajectoryMakeup));
+      return parse(object);
+    });
 
 /// The reply endpoint [json]'s `translatedEvent` holds, decoded alone; null
-/// when the module named none. Throws a [FormatException] for one that isn't
-/// an endpoint, or a translated event that isn't an object.
-ReplyEndpoint? _replyEndpoint(JsonObject json) {
-  final event = JsonObject.parse(json.raw('translatedEvent'));
-  if (event == null) {
-    throw const FormatException('`translatedEvent` is not a JSON object');
-  }
-  if (!event.has('replyEndpoint')) return null;
-  return decodeReplyEndpoint(
-    event.raw('replyEndpoint'),
-    'translatedEvent.replyEndpoint',
-  );
-}
+/// when the module named none. Throws a [RefusalHoldingNoSentText] for one
+/// that isn't an endpoint, or a translated event that isn't an object, and
+/// nothing else.
+ReplyEndpoint? _replyEndpoint(JsonObject json) =>
+    replacingForeignRefusal(RefusedPart.translatedEventReplyEndpoint, () {
+      final event =
+          JsonObject.parse(json.raw('translatedEvent')) ??
+          (throw refused(RefusedPart.translatedEvent));
+      if (!event.has('replyEndpoint')) return null;
+      return decodeReplyEndpoint(
+        event.raw('replyEndpoint'),
+        'translatedEvent.replyEndpoint',
+      );
+    });
 
 /// The two addresses [json]'s `translatedEvent` holds as plain strings,
 /// read without decoding anything else in it; null when either is there but
