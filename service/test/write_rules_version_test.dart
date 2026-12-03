@@ -7,10 +7,12 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:docking_station_service/docking_station_service.dart';
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_docking_station_api/is_docking_station_api.dart'
     show DockingStationEntryKind;
 import 'package:is_flight_rules/is_flight_rules.dart' show RulesTable;
 import 'package:is_logbook_client/is_logbook_client.dart';
+import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:test/test.dart';
 
 /// A table starting every call on [model], with no people and no rows.
