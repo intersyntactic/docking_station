@@ -3,6 +3,9 @@ deploy names the tag.
 
 ## 0.14.2
 
+is_flight_rules ^0.16.0, with no code change. Its only break renames
+`choiceRowFor` to `choiceUnderRules`, which the service does not call; the
+rules-table and makeup parsing it does use is unchanged.
 Re-locked only, with no code change: is_sign_in_vocabulary and
 is_web_address_vocabulary 0.1.2 to 0.1.3, so the rules-table batch window
 locks one version of each across its programs. sign_in 0.1.3 changes only
