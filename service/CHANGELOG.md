@@ -1,6 +1,29 @@
 Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
 deploy names the tag.
 
+## 0.15.0
+
+On the checked_json 0.5 / is_shapes 0.7 line: is_docking_station_api
+^0.18.0, is_logbook_client ^0.5.0, is_flight_rules ^0.17.0 and
+is_conversation_vocabulary ^0.3.3.
+
+- A person's settings choice, `PersonChoseCallSettings`, is admitted onto
+  the trajectory open at its address, as a verdict is, or is
+  `SettingsChoiceHasNoTrajectory` where none is open.
+- An admitted choice owes a `call-settings-chosen` entry, built from the
+  admission alone, which the service writes next, after the admission in
+  the decisions' chain, before deciding any other event. It subscribes to
+  those entries and takes them back in, so a choice whose entry never got
+  in (the service stopped between the two writes) is written when it
+  starts again, one already in is never written again, and two services
+  racing write the same bytes.
+- An unreadable `call-settings-chosen` entry stops it, as an unreadable
+  decision does.
+
+Readers first: the airlock and the loop launcher must be deployed on
+ds-api 0.16 or later before this service runs, since it writes
+`call-settings-chosen` entries and new translated-event cases.
+
 ## 0.14.3
 
 is_flight_rules ^0.16.0, with no code change. Its only break renames

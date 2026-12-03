@@ -34,10 +34,22 @@ final class DecidedSoFar {
   final _makeups = <MissionId, JsonObject>{};
   final _messages =
       <(AddressInExternalSystem, SourceMessageId), TrajectoryId>{};
+  // Choices admitted with no `call-settings-chosen` entry yet, by event, in
+  // the order they were admitted.
+  final _owedChoices = <ObjectId, CallSettingsChosen>{};
 
-  /// The last decision: what the next one names as previous. Null before the
-  /// first.
+  /// The last decision or settings choice: what the next one names as
+  /// previous. Null before the first.
   ObjectId? get tip => _tip;
+
+  /// The first settings choice admitted onto a trajectory with no
+  /// `call-settings-chosen` entry yet: what is written before the next event
+  /// is decided. Null when none is owed.
+  ///
+  /// It is built from the admission alone, so a docking station that stops
+  /// between the two writes owes the same entry when started again, and two
+  /// that race write the same bytes.
+  CallSettingsChosen? get firstOwedChoice => _owedChoices.values.firstOrNull;
 
   /// Whether [event] has been decided.
   bool has(ObjectId event) => _decidedEvents.contains(event);
@@ -128,6 +140,18 @@ final class DecidedSoFar {
     }
   }
 
+  /// Takes in [choice], a `call-settings-chosen` entry recorded at [entry],
+  /// after the decision or choice before it, so it is the [tip]. The choice
+  /// it records is no longer owed, even when [entry] was taken already, so
+  /// an entry that comes back twice can never leave its choice owed and
+  /// written again and again. Otherwise an entry already taken is ignored,
+  /// as in [take].
+  void takeChoice(ObjectId entry, CallSettingsChosen choice) {
+    _owedChoices.remove(choice.event);
+    if (!_taken.add(entry)) return;
+    _tip = entry;
+  }
+
   /// Forgets [closed], trajectories whose chains the logbook now closes, and
   /// the messages admitted under them. Their addresses then start new
   /// trajectories, in the same missions, and a change to a message admitted
@@ -151,6 +175,18 @@ final class DecidedSoFar {
 
     final TrajectoryId? on;
     switch (admitted) {
+      case EventAboutEarlierMessageOnTrajectory(
+        :final trajectory,
+        translatedEvent: final PersonChoseCallSettings chose,
+      ):
+        on = trajectory;
+        _owedChoices[admitted.event] = CallSettingsChosen(
+          event: admitted.event,
+          chooser: chose.from,
+          settings: chose.settings,
+          effort: chose.effort,
+          how: chose.how,
+        );
       case SaidOnTrajectory(:final trajectory) ||
           EventAboutEarlierMessageOnTrajectory(:final trajectory):
         on = trajectory;

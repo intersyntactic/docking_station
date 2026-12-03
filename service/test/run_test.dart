@@ -11,6 +11,8 @@ import 'package:docking_station_service/docking_station_service.dart';
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart';
+import 'package:is_model_vocabulary/is_model_vocabulary.dart'
+    show Effort, ModelAndSignIn, ModelName, ModelSignInName;
 import 'package:is_shapes/is_shapes.dart' show ActorId, DecidedBy, TrajectoryId;
 import 'package:test/test.dart';
 
@@ -47,6 +49,31 @@ final class _Logbook {
 
   /// Each decision sent, refused or not, with the previous it named.
   final sent = <(ObjectId?, AdmissionDecision)>[];
+
+  /// Each settings choice sent, refused or not, with the previous it named.
+  final sentChoices = <(ObjectId?, CallSettingsChosen)>[];
+
+  /// The settings choices recorded, in order, each with its id.
+  List<(ObjectId, CallSettingsChosen)> get choices => [
+    for (final entry in _entries)
+      if (entry.kind == DockingStationEntryKind.callSettingsChosen)
+        (
+          entry.id,
+          CallSettingsChosen.fromJson(
+            JsonObject.decode(utf8.decode(entry.body)),
+          ),
+        ),
+  ];
+
+  /// The id of every entry the docking station chains, start entry first,
+  /// in the order recorded.
+  List<ObjectId> get chained => [
+    for (final entry in _entries)
+      if (entry.kind.name == _startKind ||
+          entry.kind == DockingStationEntryKind.callSettingsChosen ||
+          decodeDecision(entry.kind, entry.body) != null)
+        entry.id,
+  ];
 
   /// Run once, as the next decision is sent, before it is checked.
   void Function()? beforeNextSend;
@@ -124,6 +151,24 @@ final class _Logbook {
     _tip = add(kind.name, _tip, body).id;
   }
 
+  /// [choice], sent by another docking station, naming the tip.
+  void chooseElsewhere(CallSettingsChosen choice) {
+    _tip = add(
+      DockingStationEntryKind.callSettingsChosen.name,
+      _tip,
+      utf8.encode(jsonEncode(choice.toJson())),
+    ).id;
+  }
+
+  /// [body] as a settings choice, naming the tip.
+  void chooseElsewhereRaw(String body) {
+    _tip = add(
+      DockingStationEntryKind.callSettingsChosen.name,
+      _tip,
+      utf8.encode(body),
+    ).id;
+  }
+
   Stream<Subscribed> subscribe(Set<Kind> kinds) {
     final subscriber = StreamController<Subscribed>();
     for (final entry in _entries) {
@@ -139,7 +184,14 @@ final class _Logbook {
     List<int> body, {
     ObjectId? previous,
   }) async {
-    sent.add((previous, decodeDecision(kind, Uint8List.fromList(body))!));
+    if (kind == DockingStationEntryKind.callSettingsChosen) {
+      sentChoices.add((
+        previous,
+        CallSettingsChosen.fromJson(JsonObject.decode(utf8.decode(body))),
+      ));
+    } else {
+      sent.add((previous, decodeDecision(kind, Uint8List.fromList(body))!));
+    }
     final before = beforeNextSend;
     beforeNextSend = null;
     before?.call();
@@ -170,8 +222,9 @@ final class _Logbook {
 }
 
 /// Reads an event's bytes, `{"said": <text>, "key": <key>}`, as [ann]
-/// saying it in [chat]; anything else as nothing to admit. Keeps which
-/// events it was given, in order.
+/// saying it in [chat], and `{"chose": <model>, "key": <key>}` as [ann]
+/// choosing [_settings] with that model in [chat]; anything else as nothing
+/// to admit. Keeps which events it was given, in order.
 final class _Translator implements TranslatesRelayedEvents<int> {
   final given = <ObjectId>[];
 
@@ -185,6 +238,9 @@ final class _Translator implements TranslatesRelayedEvents<int> {
   (int, TranslatedEvent) step(int state, RelayedEvent event) {
     given.add(event.entry);
     final what = jsonDecode(utf8.decode(event.bytes)) as Map<String, Object?>;
+    if (what case {'chose': final String model, 'key': final String key}) {
+      return (state + 1, _chose(model, key));
+    }
     if (what case {'said': final String text, 'key': final String key}) {
       return (
         state + 1,
@@ -301,6 +357,34 @@ Future<void> _runToEnd(_Logbook logbook, _Translator translator) async {
   await logbook.close();
   await running;
 }
+
+final _signIn = ModelSignInName.parse('cam-chatgpt')!;
+
+/// [ann] choosing [model] under [_signIn] at high effort in a dialog, on a
+/// reply in [chat].
+PersonChoseCallSettings _chose(String model, String key) =>
+    PersonChoseCallSettings(
+      addressInExternalSystem: chat,
+      containingAddress: null,
+      addressedTo: null,
+      replyEndpoint: null,
+      from: ann,
+      key: EventKey.parse(key)!,
+      on: SourceMessageId.parse('chat|reply')!,
+      settings: ModelAndSignIn(signIn: _signIn, model: ModelName.parse(model)!),
+      effort: Effort.high,
+      how: const ChosenInDialog(),
+    );
+
+/// The entry [_chose] owes once admitted at [event].
+CallSettingsChosen _choiceAt(ObjectId event, String model) =>
+    CallSettingsChosen(
+      event: event,
+      chooser: ann,
+      settings: ModelAndSignIn(signIn: _signIn, model: ModelName.parse(model)!),
+      effort: Effort.high,
+      how: const ChosenInDialog(),
+    );
 
 SaidStartsTrajectory _startsChat(ObjectId event, String key) =>
     SaidStartsTrajectory(
@@ -755,5 +839,156 @@ void main() {
     await running;
 
     expect(translator.given.last, {'m': 'goodbye'});
+  });
+
+  group('a settings choice', () {
+    test('is admitted onto the trajectory open at its address, then its '
+        'entry is written after the admission, before the next event is '
+        'decided', () async {
+      final logbook = _Logbook();
+      logbook.recordEvent({'said': 'hello', 'key': 'a'});
+      final chose = logbook.recordEvent({'chose': 'gpt-6.2-sol', 'key': 'b'});
+      final later = logbook.recordEvent({'said': 'again', 'key': 'c'});
+      await _runToEnd(logbook, _Translator());
+
+      final [started, admitted, after] = logbook.decisions;
+      final [_, startedEntry, admittedEntry, choiceEntry, afterEntry] =
+          logbook.chained;
+      expect(
+        admitted,
+        isA<EventAboutEarlierMessageOnTrajectory>()
+            .having((a) => a.event, 'event', chose.id)
+            .having(
+              (a) => a.trajectory.hex,
+              'trajectory',
+              logbook.decisionEntries.first.hex,
+            )
+            .having(
+              (a) => a.translatedEvent,
+              'translatedEvent',
+              isA<PersonChoseCallSettings>(),
+            ),
+      );
+      expect(started, isA<SaidStartsTrajectory>());
+      expect(
+        after,
+        isA<SaidOnTrajectory>().having((s) => s.event, 'event', later.id),
+      );
+
+      final [(choiceId, choice)] = logbook.choices;
+      expect(choiceId, choiceEntry);
+      expect(choice.toJson(), _choiceAt(chose.id, 'gpt-6.2-sol').toJson());
+      // The choice names the admission as previous, and the next decision
+      // names the choice.
+      final [(choicePrevious, _)] = logbook.sentChoices;
+      expect(choicePrevious, admittedEntry);
+      expect(logbook.sent.last.$1, choiceEntry);
+      expect(startedEntry, logbook.decisionEntries.first);
+      expect(afterEntry, logbook.decisionEntries.last);
+    });
+
+    test('with no trajectory open at its address is not admitted, and owes '
+        'no entry', () async {
+      final logbook = _Logbook();
+      final chose = logbook.recordEvent({'chose': 'gpt-6.2-sol', 'key': 'b'});
+      await _runToEnd(logbook, _Translator());
+
+      expect(logbook.decisions, [
+        isA<SettingsChoiceHasNoTrajectory>().having(
+          (s) => s.event,
+          'event',
+          chose.id,
+        ),
+      ]);
+      expect(logbook.sentChoices, isEmpty);
+    });
+
+    test('admitted, with no entry yet, is written when it starts again, '
+        'after the admission', () async {
+      final logbook = _Logbook();
+      final said = logbook.recordEvent({'said': 'hi', 'key': 'a'});
+      final chose = logbook.recordEvent({'chose': 'gpt-6.2-sol', 'key': 'b'});
+      logbook.decideElsewhere(_startsChat(said.id, 'a'));
+      final trajectory = TrajectoryId.parse(logbook.decisionEntries.first.hex)!;
+      logbook.decideElsewhere(
+        EventAboutEarlierMessageOnTrajectory(
+          chose.id,
+          by: DecidedBy.rules,
+          translatedEvent: _chose('gpt-6.2-sol', 'b'),
+          trajectory: trajectory,
+        ),
+      );
+      await _runToEnd(logbook, _Translator());
+
+      expect(logbook.sent, isEmpty);
+      final [(previous, choice)] = logbook.sentChoices;
+      expect(previous, logbook.decisionEntries.last);
+      expect(choice.toJson(), _choiceAt(chose.id, 'gpt-6.2-sol').toJson());
+    });
+
+    test('already recorded is never written again', () async {
+      final logbook = _Logbook();
+      final said = logbook.recordEvent({'said': 'hi', 'key': 'a'});
+      final chose = logbook.recordEvent({'chose': 'gpt-6.2-sol', 'key': 'b'});
+      logbook.decideElsewhere(_startsChat(said.id, 'a'));
+      final trajectory = TrajectoryId.parse(logbook.decisionEntries.first.hex)!;
+      logbook.decideElsewhere(
+        EventAboutEarlierMessageOnTrajectory(
+          chose.id,
+          by: DecidedBy.rules,
+          translatedEvent: _chose('gpt-6.2-sol', 'b'),
+          trajectory: trajectory,
+        ),
+      );
+      logbook.chooseElsewhere(_choiceAt(chose.id, 'gpt-6.2-sol'));
+      final next = logbook.recordEvent({'said': 'again', 'key': 'c'});
+      await _runToEnd(logbook, _Translator());
+
+      expect(logbook.sentChoices, isEmpty);
+      // The next decision names the recorded choice, the decisions' tip.
+      final [(previous, decision)] = logbook.sent;
+      expect(previous, logbook.choices.single.$1);
+      expect(decision.event, next.id);
+    });
+
+    test('that another docking station wrote first, byte for byte, is taken '
+        'as written', () async {
+      final logbook = _Logbook();
+      final said = logbook.recordEvent({'said': 'hi', 'key': 'a'});
+      final chose = logbook.recordEvent({'chose': 'gpt-6.2-sol', 'key': 'b'});
+      logbook.decideElsewhere(_startsChat(said.id, 'a'));
+      final trajectory = TrajectoryId.parse(logbook.decisionEntries.first.hex)!;
+      logbook.decideElsewhere(
+        EventAboutEarlierMessageOnTrajectory(
+          chose.id,
+          by: DecidedBy.rules,
+          translatedEvent: _chose('gpt-6.2-sol', 'b'),
+          trajectory: trajectory,
+        ),
+      );
+      // The only send is the owed choice, and the same bytes go in from
+      // elsewhere just before it.
+      logbook.sameBytesFirst = true;
+      final next = logbook.recordEvent({'said': 'again', 'key': 'c'});
+      await _runToEnd(logbook, _Translator());
+
+      final [(choiceId, _)] = logbook.choices;
+      expect(logbook.sentChoices, hasLength(1));
+      // Taken as written: the next decision names it.
+      final [(previous, decision)] = logbook.sent;
+      expect(previous, choiceId);
+      expect(decision.event, next.id);
+    });
+
+    test('it cannot read stops it', () async {
+      final logbook = _Logbook();
+      logbook.chooseElsewhereRaw('{"not": "a choice"}');
+
+      await expectLater(
+        _run(logbook, _Translator()),
+        throwsA(isA<LogbookNoRestartChanges>()),
+      );
+      await logbook.close();
+    });
   });
 }

@@ -19,7 +19,8 @@ import 'rules.dart';
 ///
 /// In order: an event whose key was decided already is a [DuplicateEvent]. A
 /// close closes its address's trajectory. A change goes where the message it
-/// changes went, and a verdict on its address's trajectory. A join goes
+/// changes went, and a verdict or a settings choice on its address's
+/// trajectory. A join goes
 /// into its mission, on no trajectory, and something said on its address's
 /// trajectory, marked with whether the turn rule says it starts a turn, or
 /// on a new one when it does. A mission not yet started is started only when
@@ -116,6 +117,23 @@ AdmissionDecision decide(
           trajectory: trajectory,
         ),
         null => JudgedMessageHasNoTrajectory(
+          event,
+          by: by,
+          addressInExternalSystem: addressInExternalSystem,
+          key: key,
+        ),
+      };
+    // A settings choice goes where a verdict does: on the trajectory open
+    // at its address. Its `call-settings-chosen` entry is then owed.
+    case PersonChoseCallSettings():
+      return switch (decided.trajectoryOf(addressInExternalSystem)) {
+        final trajectory? => EventAboutEarlierMessageOnTrajectory(
+          event,
+          by: by,
+          translatedEvent: admissible,
+          trajectory: trajectory,
+        ),
+        null => SettingsChoiceHasNoTrajectory(
           event,
           by: by,
           addressInExternalSystem: addressInExternalSystem,
