@@ -20,7 +20,7 @@ import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_docking_station_api/trajectory_followers.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_shapes/is_shapes.dart'
-    show DecidedBy, MissionId, TrajectoryId;
+    show DecidedBy, EntryId, MissionId, TrajectoryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin, WebPath;
 import 'package:test/test.dart';
@@ -87,6 +87,8 @@ void main() {
     for (final by in DecidedBy.values) {
       for (final decision in everyDecision(by)) {
         final entry = _entry(decision);
+        // The id the logbook gives an entry is the hash of its bytes.
+        final id = EntryId.parse(ObjectId.of(entry).hex)!;
         final (kind, body) = encodeDecision(decision);
         final full = decodeDecision(kind, body)!;
         final narrow = _read(entry);
@@ -105,7 +107,7 @@ void main() {
             final joins = narrow as EventJoinsMission<JsonObject, JsonObject>;
             expect(joins.mission, switch (full) {
               JoinIntoMission(:final mission) => mission,
-              JoinStartsMission() => MissionId.of(entry),
+              JoinStartsMission() => MissionId.startedBy(id),
             }, reason: reason);
             expect(joins.event, full.event);
             expect(joins.by, full.by);
@@ -116,10 +118,10 @@ void main() {
             final starts = narrow as TrajectoryStarts<JsonObject, JsonObject>;
             expect(starts.event, full.event);
             expect(starts.by, full.by);
-            expect(starts.trajectory, TrajectoryId.of(entry));
+            expect(starts.trajectory, TrajectoryId.startedBy(id));
             expect(starts.mission, switch (into) {
               InMission(:final mission) => mission,
-              StartsMission() => MissionId.of(entry),
+              StartsMission() => MissionId.startedBy(id),
             });
             expect(
               starts.trajectoryMakeup.asUncheckedMap(),

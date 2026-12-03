@@ -292,7 +292,7 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
       'a settings choice read as a decision',
     ),
     DecisionKindForTrajectoryFollowers.eventAdmittedToMission => _admitted(
-      entry,
+      entryId,
       event,
       by,
       json,
@@ -367,7 +367,7 @@ TrajectoryClosedRead<M, T>? _closedByOperator<M, T>(
 }
 
 DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
-  Uint8List entry,
+  EntryId entry,
   ObjectId event,
   DecidedBy by,
   JsonObject json,
@@ -427,7 +427,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         json.raw('startsMission'),
       )) {
         (true, null) => (_id(json, 'mission', MissionId.parse), 'mission'),
-        (false, true) => (MissionId.of(entry), 'startsMission'),
+        (false, true) => (MissionId.startedBy(entry), 'startsMission'),
         _ => (null, ''),
       };
       if (mission == null) {
@@ -459,7 +459,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
       return TrajectoryStarts(
         event: event,
         by: by,
-        trajectory: TrajectoryId.of(entry),
+        trajectory: TrajectoryId.startedBy(entry),
         mission: mission,
         address: address,
         containingAddress: containingAddress,
@@ -519,7 +519,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
       return EventJoinsMission(
         event: event,
         by: by,
-        mission: MissionId.of(entry),
+        mission: MissionId.startedBy(entry),
       );
 
     case TranslatedEventCase.personAskedToCloseTrajectory:
