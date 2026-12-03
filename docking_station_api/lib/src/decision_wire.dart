@@ -15,7 +15,7 @@ import 'package:is_shapes/is_shapes.dart'
 import 'decision.dart';
 import 'decision_format.dart';
 import 'operator_name.dart';
-
+import 'refusal.dart';
 import 'translated_event.dart';
 import 'translated_event_wire.dart';
 
@@ -243,7 +243,7 @@ AddressedEvent? _translatedEvent(JsonObject json) {
   try {
     return decodeTranslatedEvent(
       JsonObject.parse(json.raw('translatedEvent')) ??
-          (throw const FormatException('`translatedEvent` is not an object')),
+          (throw refused('translatedEvent', 'a JSON object')),
     );
   } on FormatException {
     return null;

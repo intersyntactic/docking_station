@@ -15,6 +15,8 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn;
 import 'package:is_shapes/is_shapes.dart' show ActorId;
 
+import 'refusal.dart';
+
 /// The field a settings choice names its format in, so a field can be added
 /// reader first, as decisions do.
 const callSettingsChoiceFormatField = 'choiceFormat';
@@ -46,10 +48,7 @@ final class CallSettingsChosen {
   factory CallSettingsChosen.fromJson(JsonObject json) {
     if (json.raw(callSettingsChoiceFormatField) !=
         callSettingsChoiceFormatWritten) {
-      throw FormatException(
-        '`$callSettingsChoiceFormatField` is a format this does not read: '
-        '${json.raw(callSettingsChoiceFormatField)}',
-      );
+      throw refused(callSettingsChoiceFormatField, 'a format this reads');
     }
     const fields = {
       callSettingsChoiceFormatField,
@@ -59,9 +58,9 @@ final class CallSettingsChosen {
       'how',
     };
     if (json.keys.length != fields.length || !fields.every(json.has)) {
-      throw FormatException(
-        'not exactly ${fields.map((f) => '`$f`').join(', ')}: '
-        '${json.keys.join(', ')}',
+      throw refused(
+        'choice',
+        'exactly ${fields.map((f) => '`$f`').join(', ')}',
       );
     }
     final (settings, effort) = decodeCallSettings(json.raw('settings'));
@@ -125,13 +124,13 @@ sealed class HowCallSettingsWereChosen {
         final String hex? when ObjectId.parse(hex) != null => AcceptedProposal(
           ObjectId.parse(hex)!,
         ),
-        _ => throw const FormatException('`how.accepted` is not an entry hash'),
+        _ => throw refused('how.accepted', 'an entry hash'),
       };
     }
-    throw FormatException(
-      '`how` is none of "${ChosenInDialog._wire}", '
-      '"${ChosenFromMenuInMessage._wire}" and '
-      '{"${AcceptedProposal._wire}": <entry hash>}: $raw',
+    throw refused(
+      'how',
+      '"${ChosenInDialog._wire}", "${ChosenFromMenuInMessage._wire}" or '
+          '{"${AcceptedProposal._wire}": <entry hash>}',
     );
   }
 }
@@ -183,7 +182,7 @@ T _read<T>(
       final String text => parse(text),
       _ => null,
     } ??
-    (throw FormatException('`$field` is not $wanted'));
+    (throw refused(field, wanted));
 
 /// [settings] and [effort] as a choice's `settings` field writes them: the
 /// sign-in and model, and the effort beside them. The choice entry and the
@@ -198,15 +197,15 @@ Map<String, Object?> encodeCallSettings(
 (ModelAndSignIn, Effort) decodeCallSettings(Object? raw) {
   final object = JsonObject.parse(raw);
   if (object == null) {
-    throw const FormatException('`settings` is not a JSON object');
+    throw refused('settings', 'a JSON object');
   }
   final effort = Effort.parse(object.raw('effort'));
   if (effort == null) {
-    throw const FormatException('`settings.effort` is not an effort level');
+    throw refused('settings.effort', 'an effort level');
   }
   try {
     return (ModelAndSignIn.fromJson(object.without(const {'effort'})), effort);
-  } on FormatException catch (e) {
-    throw FormatException('`settings`: ${e.message}');
+  } on FormatException {
+    throw refused('settings', 'a model and its sign-in');
   }
 }

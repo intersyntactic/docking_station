@@ -4,4 +4,5 @@
 library;
 
 export 'src/call_settings_chosen.dart';
+export 'src/refusal.dart' show RefusalHoldingNoSentText;
 export 'src/trajectory_followers.dart';

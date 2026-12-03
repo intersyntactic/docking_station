@@ -23,6 +23,7 @@ import 'package:is_shapes/is_shapes.dart' show ActorId, TrajectoryId;
 
 import 'call_settings_chosen.dart'
     show HowCallSettingsWereChosen, decodeCallSettings, encodeCallSettings;
+import 'refusal.dart';
 import 'translated_event.dart';
 import 'translated_event_case.dart';
 import 'whether_for_the_agent.dart';
@@ -144,7 +145,7 @@ AddressedEvent decodeTranslatedEvent(JsonObject json) {
   final name = json.string('case');
   final eventCase =
       TranslatedEventCase.parse(name) ??
-      (throw FormatException('`case` is not a translated event: $name'));
+      (throw refused('case', 'a translated event'));
   final (event, fields) = switch (eventCase) {
     TranslatedEventCase.messageSaid => (
       MessageSaid(
@@ -183,10 +184,10 @@ AddressedEvent decodeTranslatedEvent(JsonObject json) {
             joiners: [
               for (final joiner in json.strings('joiners'))
                 ActorId.parse(joiner) ??
-                    (throw JsonFieldException('joiners', 'actor ids')),
+                    (throw refused('joiners', 'actor ids')),
             ],
           ) ??
-          (throw JsonFieldException('joiners', 'a list of one or more')),
+          (throw refused('joiners', 'a list of one or more')),
       const {'from', 'joiners'},
     ),
     TranslatedEventCase.shownMessageJudged => (
@@ -244,7 +245,10 @@ AddressedEvent decodeTranslatedEvent(JsonObject json) {
       'key',
       ...fields,
     }.contains(field)) {
-      throw FormatException('`$field` is not a field of a translated event');
+      throw refused(
+        'translatedEvent',
+        'free of fields a translated event never has',
+      );
     }
   }
   return event;
@@ -258,7 +262,7 @@ T _parse<T extends Object>(
   T? Function(String) parse,
 ) =>
     parse(json.string(field)) ??
-    (throw JsonFieldException(field, 'a well-formed ${T.toString()}'));
+    (throw refused(field, 'a well-formed ${T.toString()}'));
 
 /// The `conversationKind` of something said. An entry written before the
 /// field existed has none, and reads as [ConversationKind.notKnown]: the
@@ -267,7 +271,7 @@ T _parse<T extends Object>(
 ConversationKind _conversationKind(JsonObject json) {
   if (!json.has('conversationKind')) return ConversationKind.notKnown;
   return ConversationKind.parse(json.string('conversationKind')) ??
-      (throw JsonFieldException('conversationKind', 'a conversation kind'));
+      (throw refused('conversationKind', 'a conversation kind'));
 }
 
 /// The `forTheAgent` of something said. An entry written before the field
@@ -276,5 +280,5 @@ ConversationKind _conversationKind(JsonObject json) {
 WhetherForTheAgent _forTheAgent(JsonObject json) {
   if (!json.has('forTheAgent')) return WhetherForTheAgent.notKnown;
   return WhetherForTheAgent.parse(json.string('forTheAgent')) ??
-      (throw JsonFieldException('forTheAgent', 'whether for the agent'));
+      (throw refused('forTheAgent', 'whether for the agent'));
 }
