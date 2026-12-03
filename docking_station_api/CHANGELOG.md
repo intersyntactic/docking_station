@@ -2,6 +2,12 @@ Each version is tagged `docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and tagged `admission_vocabulary-vX.Y.Z`.
 
+## 0.18.1
+
+On is_logbook_format ^0.2.0, which no longer re-exports is_content_id;
+`ObjectId` now comes from is_content_id, already a direct dependency. No
+change to any type, wire or behaviour.
+
 ## 0.18.0
 
 On is_shapes ^0.7.0, is_annotation_shapes ^0.7.0 and
