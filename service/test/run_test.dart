@@ -689,13 +689,16 @@ void main() {
     await logbook.close();
   });
 
-  test('the start entry\'s kind is no event\'s or decision\'s', () async {
+  test('the start entry\'s kind is no event\'s, decision\'s, rules '
+      'version\'s or settings choice\'s', () async {
     for (final kind in [
       'test-event',
       'teams-event',
       'event-admitted-to-mission',
       'event-not-admitted-to-mission',
       'mission-ended',
+      'rules-version',
+      'call-settings-chosen',
     ]) {
       final logbook = _Logbook();
       await expectLater(

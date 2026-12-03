@@ -14,15 +14,17 @@ import 'package:is_docking_station_api/is_docking_station_api.dart';
 
 /// Every decision so far, as the questions deciding the next event asks.
 ///
-/// How it is used: the docking station subscribes to the logbook's events and
-/// its own `event-admitted-to-mission` and `event-not-admitted-to-mission`
-/// entries from the logbook's start. It gives each event to its module's
-/// translator and [take]s each decision. At `caught-up` it decides, in order, each
+/// How it is used: the docking station subscribes to the logbook's events,
+/// its own decisions and its own `call-settings-chosen` entries from the
+/// logbook's start. It gives each event to its module's translator, [take]s
+/// each decision and [takeChoice]s each choice entry. At `caught-up` it
+/// writes each owed choice ([firstOwedChoice]) and decides, in order, each
 /// event that has no decision. Those are only ever the last few, because it
-/// records each decision before deciding the next. Then it decides each new
-/// event as it comes. Each decision is sent naming [tip] as previous. A
-/// `not-tip` refusal means another docking station decided first, and its
-/// decision comes on the logbook to be taken like any other.
+/// records each before deciding the next. Then it decides each new event as
+/// it comes. Each decision or choice is sent naming [tip] as previous, so
+/// [tip] may be a choice entry. A `not-tip` refusal means another docking
+/// station wrote first, and what it wrote comes on the logbook to be taken
+/// like any other.
 final class DecidedSoFar {
   ObjectId? _tip;
   final _taken = <ObjectId>{};

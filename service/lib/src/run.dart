@@ -58,8 +58,9 @@ final class LogbookNoRestartChanges implements Exception {
 /// admitted onto a trajectory owes a `call-settings-chosen` entry, which is
 /// sent next in the same chain, before any other event is decided, and its
 /// subscription takes those entries back in, so a choice whose entry never
-/// got in is sent when it starts again, and one already in is not. [subscribe] and
-/// [send] are a `LogbookReader`'s and a `LogbookWriter`'s, or stand-ins.
+/// got in is sent when it starts again, and one already in is not.
+/// [subscribe] and [send] are a `LogbookReader`'s and a `LogbookWriter`'s,
+/// or stand-ins.
 ///
 /// [note] is given one line for each rules version read, naming its entry
 /// id, and one when caught up with none, so a gate that stays shut is
@@ -115,13 +116,16 @@ Future<void> runDockingStation({
   // entry on, since none of them were subscribed to before.
   final eventKinds = {for (final source in bySource.keys) source.kind};
   final rulesVersionKind = DockingStationEntryKind.rulesVersion;
+  final choiceKind = DockingStationEntryKind.callSettingsChosen;
   if (RelayedEventSource.ofKind(startKind) != null ||
       DockingStationEntryKind.decisions.contains(startKind) ||
-      startKind == rulesVersionKind) {
+      startKind == rulesVersionKind ||
+      startKind == choiceKind) {
     throw ArgumentError.value(
       startKind,
       'startKind',
-      'is the kind of an event, a decision or a rules version',
+      'is the kind of an event, a decision, a rules version or a settings '
+          'choice',
     );
   }
   final decided = DecidedSoFar();
@@ -194,7 +198,6 @@ Future<void> runDockingStation({
   // with no rules to act under, so nothing is decided.
   var rulesWritten = false;
   var saidWaitingForRules = false;
-  final choiceKind = DockingStationEntryKind.callSettingsChosen;
   final kinds = {
     ...eventKinds,
     ...DockingStationEntryKind.decisions,
