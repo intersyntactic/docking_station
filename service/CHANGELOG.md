@@ -1,6 +1,16 @@
 Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
 deploy names the tag.
 
+## 0.15.1
+
+Only something said makes a message's trajectory. An admitted verdict or
+settings choice names the message it was made on, and that message used to
+be mapped to the trajectory the verdict or choice went on. For a message
+never admitted (an agent's card) or one whose trajectory had closed, a
+later change to it then landed on whatever trajectory was open. Now such a
+change is `ChangeToUnadmittedMessage`, as it is with no verdict or choice
+on it. The lock is 0.15.0's, byte for byte.
+
 ## 0.15.0
 
 On the checked_json 0.5 / is_shapes 0.7 line: is_docking_station_api

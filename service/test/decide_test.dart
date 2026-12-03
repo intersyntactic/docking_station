@@ -14,6 +14,8 @@ import 'package:docking_station_service/docking_station_service.dart';
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart' show ObjectId;
+import 'package:is_model_vocabulary/is_model_vocabulary.dart'
+    show Effort, ModelAndSignIn, ModelName, ModelSignInName;
 import 'package:is_shapes/is_shapes.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
 import 'package:test/test.dart';
@@ -484,6 +486,42 @@ void _joinsAndChanges() {
       ),
     );
     expect(step('c', edit('c', 'z')), isA<ChangeToUnadmittedMessage>());
+  });
+
+  test('a settings choice made on a message never admitted goes on the open '
+      'trajectory, but a change to that message is still not admitted', () {
+    final decided = DecidedSoFar();
+    AdmissionDecision step(String key, AddressedEvent translated) {
+      final decision = decide(
+        _hash(key),
+        translated,
+        decided,
+        missions: _All(),
+        turns: _All(),
+      );
+      decided.take(_hash('decision $key'), decision);
+      return decision;
+    }
+
+    step('a', said('a'));
+    final chose = PersonChoseCallSettings(
+      addressInExternalSystem: thread,
+      containingAddress: channel,
+      addressedTo: null,
+      replyEndpoint: null,
+      from: ActorId.parse('teams:t/p')!,
+      key: EventKey.parse('b')!,
+      // An agent's card, say: never admitted as something said.
+      on: SourceMessageId.parse('t1|card')!,
+      settings: ModelAndSignIn(
+        signIn: ModelSignInName.parse('cam-chatgpt')!,
+        model: ModelName.parse('gpt-6.2-sol')!,
+      ),
+      effort: Effort.high,
+      how: const ChosenInDialog(),
+    );
+    expect(step('b', chose), isA<EventAboutEarlierMessageOnTrajectory>());
+    expect(step('c', edit('c', 'card')), isA<ChangeToUnadmittedMessage>());
   });
 }
 
