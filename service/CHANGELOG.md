@@ -1,6 +1,14 @@
 Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
 deploy names the tag.
 
+## 0.14.1
+
+Re-locked only, with no code change: is_teams_module ^0.0.27 from pub.dev,
+where 0.14.0 took 0.0.26 by git ref. 0.0.27's code and lock are 0.0.26's;
+only its version and its publish_to differ. The airlock in the same window
+(is_airlock-v0.9.0) locks 0.0.27, and the window refuses two versions of
+one module.
+
 ## 0.14.0
 
 The rules-table set: is_docking_station_api ^0.15.0, is_flight_rules
