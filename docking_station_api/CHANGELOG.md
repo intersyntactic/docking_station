@@ -2,6 +2,46 @@ Each version is tagged `docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and tagged `admission_vocabulary-vX.Y.Z`.
 
+## 0.17.0
+
+On checked_json ^0.5.0 and is_annotation_shapes ^0.6.0. The same entries and
+translated events are read and refused as in 0.16; only what a refusal says,
+and its type, change.
+
+- No refusal repeats what an entry or a module holds. A refusal is a
+  `RefusalHoldingNoSentText`, a `FormatException` made from a `RefusedPart`:
+  an enum value naming a field and what it should have been. Enum values are
+  constants, so a refusal's words are fixed when the package is compiled, and
+  no value read at run time can become part of them. A format value, an
+  object's keys, a `case` name or a raw `how` no longer appears in a message,
+  since an exception's message ends up in logs.
+- Other packages' refusals no longer leave this one. Where
+  is_conversation_vocabulary, is_annotation_shapes, is_model_vocabulary or
+  checked_json refuses a part (`node`, `change`, `verdict`, `replyEndpoint`,
+  `settings`, `joiners`), `decodeTranslatedEvent` and
+  `CallSettingsChosen.fromJson` throw a refusal of that part instead. Some of
+  those packages' messages repeat the sender's text.
+- Breaking for a caller that catches `JsonFieldException`: a missing or
+  malformed field of a translated event (`addressInExternalSystem`, `key`,
+  `from`, `case`, `joiners`, `conversationKind`, `forTheAgent` and the rest)
+  was a `JsonFieldException` and is now a `RefusalHoldingNoSentText`. Both
+  are `FormatException`s, so a caller that catches `FormatException` is
+  unaffected. Its message names the part and what it should have been, as
+  before, with wording that changed for some parts.
+- `UnreadableForTrajectoryFollowers.why` passes on this package's refusals
+  and nothing else. Where a makeup parser, a rules table parser or
+  `JsonObject.decode` refuses, `why` says which part
+  (`` `trajectoryMakeup` is not a makeup ``, `not a rules table`) without
+  their words. A caller that matched a parser's reason in `why` gets only the
+  part now.
+- `RefusalHoldingNoSentText` and `RefusedPart` are exported, so a caller can
+  pass on a refusal's message only when it is one, or switch on its part.
+- Tests hold it: nothing in `lib/` builds a `FormatException` or
+  `JsonFieldException` or declares another `FormatException` subclass, and no
+  `catch` binds an exception other than a `RefusalHoldingNoSentText`. Another
+  test plants a marker in 21 places a sender writes, and finds it in no
+  refusal.
+
 ## 0.16.0
 
 Breaking for an exhaustive switch over `DecisionReadForTrajectoryFollowers`,
@@ -10,8 +50,9 @@ each of which has a new case. A follower on 0.15 reads an admission with
 the new translated event case as unreadable, and stops, so every follower
 is deployed on 0.16 before any module writes one. The new `why` needs no
 such order: a follower never reads `why`, and only the docking station
-decodes it. A follower on 0.15 never subscribes to `call-settings-chosen`,
-and would read one as `NotADecision` and skip it: no choice is applied, so
+decodes it. A follower on 0.15 that reads a `call-settings-chosen` entry
+(the loop launcher reads every entry) knows no such kind, so reads it as
+`NotADecision` and skips it: no choice is applied, so
 its trajectories' calls keep going out as they did, never as something no
 one chose.
 

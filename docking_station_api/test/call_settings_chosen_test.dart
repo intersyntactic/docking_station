@@ -107,8 +107,10 @@ void main() {
     final good = _choice.toJson();
     final settings = good.object('settings');
     final bad = <Object?, String>{
-      good.without(const {'choiceFormat'}): 'a format this does not read',
-      good.withFields({'choiceFormat': 2}): 'a format this does not read',
+      good.without(const {'choiceFormat'}):
+          '`choiceFormat` is not a format this reads',
+      good.withFields({'choiceFormat': 2}):
+          '`choiceFormat` is not a format this reads',
       good.withFields({'decisionFormat': 2}): 'not exactly',
       good.withFields({'extra': 1}): 'not exactly',
       good.without(const {'how'}): 'not exactly',
@@ -132,14 +134,15 @@ void main() {
       // The trajectory comes from the event's admission, never the choice.
       good.withFields({'trajectory': _b}): 'not exactly',
       good.withFields({'chooser': 'nick'}): '`chooser` is not an actor',
-      good.withFields({'how': 'chosen'}): '`how` is none of',
-      good.withFields({'how': 'ChosenFromMenuInMessage'}): '`how` is none of',
+      good.withFields({'how': 'chosen'}): '`how` is not "chosenInDialog"',
+      good.withFields({'how': 'ChosenFromMenuInMessage'}):
+          '`how` is not "chosenInDialog"',
       good.withFields({
         'how': {'accepted': 'x'},
       }): '`how.accepted` is not an entry hash',
       good.withFields({
         'how': {'accepted': _c, 'by': 'nick'},
-      }): '`how` is none of',
+      }): '`how` is not "chosenInDialog"',
       [1]: 'not a JSON object',
     };
     for (final MapEntry(key: json, value: why) in bad.entries) {

@@ -598,7 +598,8 @@ void main() {
       );
     });
 
-    test('is unreadable when the table parser refuses it, with its reason', () {
+    test('is unreadable when the table parser refuses it, and never repeats '
+        'the parser\'s words', () {
       final rulesEntry = _raw('rules-version', table);
       final read = readForTrajectoryFollowers<JsonObject, JsonObject>(
         rulesEntry,
@@ -611,7 +612,7 @@ void main() {
         isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
           (u) => u.why,
           'why',
-          contains('no `who`'),
+          allOf(equals('not a rules table'), isNot(contains('who'))),
         ),
       );
       expect(
@@ -653,8 +654,8 @@ void main() {
     );
   });
 
-  test('a start whose makeup the parser refuses is unreadable, with its '
-      'reason', () {
+  test('a start whose makeup the parser refuses is unreadable, and never '
+      'repeats the parser\'s words', () {
     final decision = SaidStartsTrajectory(
       event,
       by: DecidedBy.rules,
@@ -674,7 +675,10 @@ void main() {
       isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
         (u) => u.why,
         'why',
-        contains('givenTools'),
+        allOf(
+          equals('`trajectoryMakeup` is not a makeup'),
+          isNot(contains('givenTools')),
+        ),
       ),
     );
   });

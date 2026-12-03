@@ -52,6 +52,7 @@ const _allowedOwnFiles = {
   'translated_event_case.dart',
   'operator_name.dart',
   'decision_format.dart',
+  'refusal.dart',
 };
 
 /// A whole import, export or part directive, up to its semicolon, with its
