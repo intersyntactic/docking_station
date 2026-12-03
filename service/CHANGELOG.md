@@ -1,6 +1,15 @@
 Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
 deploy names the tag.
 
+## 0.14.2
+
+Re-locked only, with no code change: is_sign_in_vocabulary and
+is_web_address_vocabulary 0.1.2 to 0.1.3, so the rules-table batch window
+locks one version of each across its programs. sign_in 0.1.3 changes only
+its README. web_address 0.1.3 stops its refusals repeating a refused value,
+which can be a signed address holding a token. Every other locked version
+is 0.14.1's.
+
 ## 0.14.1
 
 Re-locked only, with no code change: is_teams_module ^0.0.27 from pub.dev,
