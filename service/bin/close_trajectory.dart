@@ -26,6 +26,8 @@ import 'package:docking_station_service/docking_station_service.dart';
 import 'package:is_docking_station_api/is_docking_station_api.dart'
     show OperatorName;
 import 'package:is_logbook_client/is_logbook_client.dart';
+import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 
 const _options = {
   'read-socket',

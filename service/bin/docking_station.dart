@@ -30,6 +30,7 @@ import 'dart:io';
 
 import 'package:docking_station_service/docking_station_service.dart';
 import 'package:is_logbook_client/is_logbook_client.dart';
+import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_teams_module/is_teams_module.dart' show TeamsEventTranslator;
 import 'package:is_whatsapp_module/is_whatsapp_module.dart'
     show WhatsAppEventTranslator;

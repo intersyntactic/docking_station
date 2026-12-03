@@ -6,6 +6,7 @@ import 'dart:convert' show jsonEncode, utf8;
 import 'dart:io' show stderr;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
 import 'package:is_logbook_client/is_logbook_client.dart'
@@ -13,8 +14,6 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         AlreadyRecorded,
         CaughtUp,
         Entry,
-        Kind,
-        ObjectId,
         NotTip,
         Subscribed,
         Unanswered,
@@ -22,6 +21,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         WriteRefused,
         WriteResult,
         Written;
+import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 
 import 'decide.dart';
 import 'decided.dart';

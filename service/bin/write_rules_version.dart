@@ -29,6 +29,7 @@ import 'dart:io';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:docking_station_service/docking_station_service.dart';
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_flight_rules/is_flight_rules.dart' show RulesTable;
 import 'package:is_logbook_client/is_logbook_client.dart';
 

@@ -1,6 +1,16 @@
 Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
 deploy names the tag.
 
+## 0.15.2
+
+On is_logbook_client ^0.6.0, is_relay 0.14.0 and is_teams_module ^0.0.31,
+the window's logbook_client line. is_logbook_client 0.6 no longer
+re-exports `Kind`, `ObjectId`, `EntryId` or `TrajectoryId`, so the service
+imports `ObjectId` from is_content_id ^0.2.0 and `Kind` from
+is_logbook_format ^0.1.0, both now direct dependencies, and `TrajectoryId`
+from is_shapes. No behaviour changes. is_logbook_format stays 0.1.0,
+which is what is_logbook_client 0.6 takes.
+
 ## 0.15.1
 
 Only something said makes a message's trajectory. An admitted verdict or
