@@ -1,6 +1,44 @@
 Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
 deploy names the tag.
 
+## 0.15.0
+
+On the checked_json 0.5 / is_shapes 0.7 line: is_docking_station_api
+^0.18.0, is_logbook_client ^0.5.0, is_flight_rules ^0.17.0,
+is_conversation_vocabulary ^0.3.3, is_teams_module ^0.0.30 and
+is_whatsapp_module at its is_whatsapp_module-v0.0.6 tag. The lock holds the
+call-settings window's set: is_shapes 0.7.0 (not 0.7.1) and
+is_web_request_vocabulary 0.1.1.
+
+WhatsApp's Cloud translator (0.0.6) now reads a message with a malformed
+`group_id` as nothing to admit, where it became a one-to-one chat with the
+sender, and an out-of-range timestamp as no time, where it threw out of
+`step`.
+
+- A person's settings choice, `PersonChoseCallSettings`, is admitted onto
+  the trajectory open at its address, as a verdict is, or is
+  `SettingsChoiceHasNoTrajectory` where none is open.
+- An admitted choice owes a `call-settings-chosen` entry, built from the
+  admission alone, which the service writes next, after the admission in
+  the decisions' chain, before deciding any other event. It subscribes to
+  those entries and takes them back in, so a choice whose entry never got
+  in (the service stopped between the two writes) is written when it
+  starts again, one already in is never written again, and two services
+  racing write the same bytes.
+- An unreadable `call-settings-chosen` entry stops it, as an unreadable
+  decision does.
+- An ended mission is over: after a `MissionEnded`, its addresses go back
+  to the mission rule, which may start a new mission there with its own
+  makeup. Before, the next message continued inside the ended mission with
+  its old makeup. Nothing decides a `MissionEnded` yet, so no running
+  logbook changes.
+- `call-settings-chosen` is refused as the start entry's kind, as event,
+  decision and rules-version kinds are.
+
+Readers first: the airlock and the loop launcher must be deployed on
+ds-api 0.16 or later before this service runs, since it writes
+`call-settings-chosen` entries and new translated-event cases.
+
 ## 0.14.3
 
 is_flight_rules ^0.16.0, with no code change. Its only break renames

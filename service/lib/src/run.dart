@@ -2,8 +2,10 @@
 /// and sending each decision to it.
 library;
 
+import 'dart:convert' show jsonEncode, utf8;
 import 'dart:io' show stderr;
 
+import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
 import 'package:is_logbook_client/is_logbook_client.dart'
@@ -52,8 +54,13 @@ final class LogbookNoRestartChanges implements Exception {
 /// version is in, each event after the start entry with no
 /// decision is decided under [missions] and [turns], in order, and sent with
 /// [send], naming the decision before it as previous, or the start entry for
-/// the first; so is each event after that, as it comes. [subscribe] and
-/// [send] are a `LogbookReader`'s and a `LogbookWriter`'s, or stand-ins.
+/// the first; so is each event after that, as it comes. A settings choice
+/// admitted onto a trajectory owes a `call-settings-chosen` entry, which is
+/// sent next in the same chain, before any other event is decided, and its
+/// subscription takes those entries back in, so a choice whose entry never
+/// got in is sent when it starts again, and one already in is not.
+/// [subscribe] and [send] are a `LogbookReader`'s and a `LogbookWriter`'s,
+/// or stand-ins.
 ///
 /// [note] is given one line for each rules version read, naming its entry
 /// id, and one when caught up with none, so a gate that stays shut is
@@ -109,13 +116,16 @@ Future<void> runDockingStation({
   // entry on, since none of them were subscribed to before.
   final eventKinds = {for (final source in bySource.keys) source.kind};
   final rulesVersionKind = DockingStationEntryKind.rulesVersion;
+  final choiceKind = DockingStationEntryKind.callSettingsChosen;
   if (RelayedEventSource.ofKind(startKind) != null ||
       DockingStationEntryKind.decisions.contains(startKind) ||
-      startKind == rulesVersionKind) {
+      startKind == rulesVersionKind ||
+      startKind == choiceKind) {
     throw ArgumentError.value(
       startKind,
       'startKind',
-      'is the kind of an event, a decision or a rules version',
+      'is the kind of an event, a decision, a rules version or a settings '
+          'choice',
     );
   }
   final decided = DecidedSoFar();
@@ -125,10 +135,42 @@ Future<void> runDockingStation({
   // translation, in the logbook's order.
   final waiting = <ObjectId, TranslatedEvent?>{};
 
-  // Decides each waiting event in order. Returns early when another
-  // docking station has decided first: its decisions come on the logbook.
+  // Sends [body] after the decisions' tip, [what] naming it in a stop.
+  // Null when another docking station has written first: what it wrote
+  // comes on the logbook.
+  Future<ObjectId?> sendAfterTip(
+    Kind kind,
+    List<int> body,
+    ObjectId start,
+    String what,
+  ) async => switch (await send(kind, body, previous: decided.tip ?? start)) {
+    Written(:final entry) || AlreadyRecorded(:final entry) => entry,
+    NotTip() => null,
+    WriteRefused(:final why) => throw LogbookNoRestartChanges(
+      '$what was refused: $why',
+    ),
+    WriteFailed(:final why) || Unanswered(:final why) => throw StateError(
+      '$what may or may not be in: $why',
+    ),
+  };
+
+  // Writes each owed settings choice, then decides each waiting event, in
+  // order, writing the choice an admission owes before the next event.
+  // Returns early when another docking station has written first.
   Future<void> decideWaiting(ObjectId start) async {
-    while (waiting.isNotEmpty) {
+    while (true) {
+      if (decided.firstOwedChoice case final choice?) {
+        final entry = await sendAfterTip(
+          DockingStationEntryKind.callSettingsChosen,
+          utf8.encode(jsonEncode(choice.toJson())),
+          start,
+          'the settings choice at ${choice.event.hex}',
+        );
+        if (entry == null) return;
+        decided.takeChoice(entry, choice);
+        continue;
+      }
+      if (waiting.isEmpty) return;
       final MapEntry(key: event, value: translated) = waiting.entries.first;
       final decision = decide(
         event,
@@ -138,17 +180,12 @@ Future<void> runDockingStation({
         turns: turns,
       );
       final (kind, body) = encodeDecision(decision);
-      final previous = decided.tip ?? start;
-      final entry = switch (await send(kind, body, previous: previous)) {
-        Written(:final entry) || AlreadyRecorded(:final entry) => entry,
-        NotTip() => null,
-        WriteRefused(:final why) => throw LogbookNoRestartChanges(
-          'the decision on ${event.hex} was refused: $why',
-        ),
-        WriteFailed(:final why) || Unanswered(:final why) => throw StateError(
-          'the decision on ${event.hex} may or may not be in: $why',
-        ),
-      };
+      final entry = await sendAfterTip(
+        kind,
+        body,
+        start,
+        'the decision on ${event.hex}',
+      );
       if (entry == null) return;
       decided.take(entry, decision);
       waiting.remove(event);
@@ -164,6 +201,7 @@ Future<void> runDockingStation({
   final kinds = {
     ...eventKinds,
     ...DockingStationEntryKind.decisions,
+    choiceKind,
     rulesVersionKind,
     startKind,
   };
@@ -172,6 +210,23 @@ Future<void> runDockingStation({
       case Entry(:final id, :final kind) when kind == rulesVersionKind:
         rulesWritten = true;
         note('rules version ${id.hex} read');
+      case Entry(:final id, :final kind) when kind == choiceKind:
+        if (start == null) {
+          throw LogbookNoRestartChanges(
+            'the settings choice ${id.hex} is before any start',
+          );
+        }
+        final CallSettingsChosen choice;
+        try {
+          choice = CallSettingsChosen.fromJson(
+            JsonObject.decode(utf8.decode(item.body)),
+          );
+        } on FormatException {
+          throw LogbookNoRestartChanges(
+            'cannot read the settings choice ${id.hex}',
+          );
+        }
+        decided.takeChoice(id, choice);
       case Entry(:final id, :final kind) when eventKinds.contains(kind):
         // Translated whether or not it is decided, so a translator learns
         // from the events before the start entry too.

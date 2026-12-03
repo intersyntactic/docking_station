@@ -14,15 +14,17 @@ import 'package:is_docking_station_api/is_docking_station_api.dart';
 
 /// Every decision so far, as the questions deciding the next event asks.
 ///
-/// How it is used: the docking station subscribes to the logbook's events and
-/// its own `event-admitted-to-mission` and `event-not-admitted-to-mission`
-/// entries from the logbook's start. It gives each event to its module's
-/// translator and [take]s each decision. At `caught-up` it decides, in order, each
+/// How it is used: the docking station subscribes to the logbook's events,
+/// its own decisions and its own `call-settings-chosen` entries from the
+/// logbook's start. It gives each event to its module's translator, [take]s
+/// each decision and [takeChoice]s each choice entry. At `caught-up` it
+/// writes each owed choice ([firstOwedChoice]) and decides, in order, each
 /// event that has no decision. Those are only ever the last few, because it
-/// records each decision before deciding the next. Then it decides each new
-/// event as it comes. Each decision is sent naming [tip] as previous. A
-/// `not-tip` refusal means another docking station decided first, and its
-/// decision comes on the logbook to be taken like any other.
+/// records each before deciding the next. Then it decides each new event as
+/// it comes. Each decision or choice is sent naming [tip] as previous, so
+/// [tip] may be a choice entry. A `not-tip` refusal means another docking
+/// station wrote first, and what it wrote comes on the logbook to be taken
+/// like any other.
 final class DecidedSoFar {
   ObjectId? _tip;
   final _taken = <ObjectId>{};
@@ -34,10 +36,22 @@ final class DecidedSoFar {
   final _makeups = <MissionId, JsonObject>{};
   final _messages =
       <(AddressInExternalSystem, SourceMessageId), TrajectoryId>{};
+  // Choices admitted with no `call-settings-chosen` entry yet, by event, in
+  // the order they were admitted.
+  final _owedChoices = <ObjectId, CallSettingsChosen>{};
 
-  /// The last decision: what the next one names as previous. Null before the
-  /// first.
+  /// The last decision or settings choice: what the next one names as
+  /// previous. Null before the first.
   ObjectId? get tip => _tip;
+
+  /// The first settings choice admitted onto a trajectory with no
+  /// `call-settings-chosen` entry yet: what is written before the next event
+  /// is decided. Null when none is owed.
+  ///
+  /// It is built from the admission alone, so a docking station that stops
+  /// between the two writes owes the same entry when started again, and two
+  /// that race write the same bytes.
+  CallSettingsChosen? get firstOwedChoice => _owedChoices.values.firstOrNull;
 
   /// Whether [event] has been decided.
   bool has(ObjectId event) => _decidedEvents.contains(event);
@@ -104,12 +118,16 @@ final class DecidedSoFar {
         :final event,
       ):
         _events.putIfAbsent((addressInExternalSystem, key), () => event);
+      // An ended mission is over: its addresses go back to the mission
+      // rule, which may start a new one there.
       case MissionEnded(:final mission):
         _forget({
           for (final MapEntry(key: trajectory, value: of)
               in _trajectoryMissions.entries)
             if (of == mission) trajectory,
         });
+        _missions.removeWhere((_, of) => of == mission);
+        _makeups.remove(mission);
       case TrajectoryClosedBecausePersonAsked(
         :final translatedEvent,
         :final trajectory,
@@ -126,6 +144,18 @@ final class DecidedSoFar {
       case NoTranslatorForSource() || TranslatorFoundNothing():
         break;
     }
+  }
+
+  /// Takes in [choice], a `call-settings-chosen` entry recorded at [entry],
+  /// after the decision or choice before it, so it is the [tip]. The choice
+  /// it records is no longer owed, even when [entry] was taken already, so
+  /// an entry that comes back twice can never leave its choice owed and
+  /// written again and again. Otherwise an entry already taken is ignored,
+  /// as in [take].
+  void takeChoice(ObjectId entry, CallSettingsChosen choice) {
+    _owedChoices.remove(choice.event);
+    if (!_taken.add(entry)) return;
+    _tip = entry;
   }
 
   /// Forgets [closed], trajectories whose chains the logbook now closes, and
@@ -151,6 +181,18 @@ final class DecidedSoFar {
 
     final TrajectoryId? on;
     switch (admitted) {
+      case EventAboutEarlierMessageOnTrajectory(
+        :final trajectory,
+        translatedEvent: final PersonChoseCallSettings chose,
+      ):
+        on = trajectory;
+        _owedChoices[admitted.event] = CallSettingsChosen(
+          event: admitted.event,
+          chooser: chose.from,
+          settings: chose.settings,
+          effort: chose.effort,
+          how: chose.how,
+        );
       case SaidOnTrajectory(:final trajectory) ||
           EventAboutEarlierMessageOnTrajectory(:final trajectory):
         on = trajectory;
