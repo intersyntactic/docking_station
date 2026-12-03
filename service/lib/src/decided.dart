@@ -209,7 +209,15 @@ final class DecidedSoFar {
       case JoinIntoMission():
         on = null;
     }
-    if ((on, message) case (final trajectory?, final message?)) {
+    // Only something said makes a message's trajectory. An event about an
+    // earlier message names that message; a change was routed by the
+    // mapping already, and a verdict or a settings choice may name one never
+    // admitted, or one whose trajectory has closed.
+    if ((admitted, on, message) case (
+      MessageSaidAdmitted(),
+      final trajectory?,
+      final message?,
+    )) {
       _messages[(addressInExternalSystem, message)] = trajectory;
     }
   }
