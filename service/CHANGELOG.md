@@ -1,11 +1,18 @@
 Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
 deploy names the tag.
 
-## 0.14.2
+## 0.14.3
 
 is_flight_rules ^0.16.0, with no code change. Its only break renames
 `choiceRowFor` to `choiceUnderRules`, which the service does not call; the
 rules-table and makeup parsing it does use is unchanged.
+
+is_web_address_vocabulary re-locked from 0.1.3 to 0.1.4: `Origin.parse`
+refuses a port outside 1 to 65535, and one too big for an int no longer
+throws past `decodeOrigin` with the port's digits as its source.
+
+## 0.14.2
+
 Re-locked only, with no code change: is_sign_in_vocabulary and
 is_web_address_vocabulary 0.1.2 to 0.1.3, so the rules-table batch window
 locks one version of each across its programs. sign_in 0.1.3 changes only
