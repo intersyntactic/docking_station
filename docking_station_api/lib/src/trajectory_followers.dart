@@ -533,34 +533,29 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
 /// [json]'s `trajectoryMakeup`, read by [parse]. Throws a
 /// [RefusalHoldingNoSentText] when it is missing or isn't a makeup, and
 /// nothing else.
-M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) {
-  final object =
-      JsonObject.parse(json.raw('trajectoryMakeup')) ??
-      (throw refused(RefusedPart.trajectoryMakeup));
-  return replacingForeignRefusal(
-    RefusedPart.trajectoryMakeupParsed,
-    () => parse(object),
-  );
-}
+M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) =>
+    replacingForeignRefusal(RefusedPart.trajectoryMakeupParsed, () {
+      final object =
+          JsonObject.parse(json.raw('trajectoryMakeup')) ??
+          (throw refused(RefusedPart.trajectoryMakeup));
+      return parse(object);
+    });
 
 /// The reply endpoint [json]'s `translatedEvent` holds, decoded alone; null
 /// when the module named none. Throws a [RefusalHoldingNoSentText] for one
 /// that isn't an endpoint, or a translated event that isn't an object, and
 /// nothing else.
-ReplyEndpoint? _replyEndpoint(JsonObject json) {
-  final event = JsonObject.parse(json.raw('translatedEvent'));
-  if (event == null) {
-    throw refused(RefusedPart.translatedEvent);
-  }
-  if (!event.has('replyEndpoint')) return null;
-  return replacingForeignRefusal(
-    RefusedPart.translatedEventReplyEndpoint,
-    () => decodeReplyEndpoint(
-      event.raw('replyEndpoint'),
-      'translatedEvent.replyEndpoint',
-    ),
-  );
-}
+ReplyEndpoint? _replyEndpoint(JsonObject json) =>
+    replacingForeignRefusal(RefusedPart.translatedEventReplyEndpoint, () {
+      final event =
+          JsonObject.parse(json.raw('translatedEvent')) ??
+          (throw refused(RefusedPart.translatedEvent));
+      if (!event.has('replyEndpoint')) return null;
+      return decodeReplyEndpoint(
+        event.raw('replyEndpoint'),
+        'translatedEvent.replyEndpoint',
+      );
+    });
 
 /// The two addresses [json]'s `translatedEvent` holds as plain strings,
 /// read without decoding anything else in it; null when either is there but

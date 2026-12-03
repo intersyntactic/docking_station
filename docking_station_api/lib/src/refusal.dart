@@ -93,6 +93,8 @@ T replacingForeignRefusal<T>(RefusedPart part, T Function() decode) {
 
 /// [json]'s field for [part], read by [parse] when it is a string; a refusal
 /// of [part] when it is absent, isn't a string, or [parse] refuses it.
+/// [part]'s field is looked up as a key of [json] itself, so it must be one
+/// of [json]'s own keys, never a dotted label such as `settings.effort`.
 T parsedOrRefused<T extends Object>(
   JsonObject json,
   RefusedPart part,

@@ -53,7 +53,9 @@ final class _RefusalBreakFinder extends RecursiveAstVisitor<void> {
   }
 
   // Without `new` or `const`, the unresolved tree reads a construction as a
-  // call: `FormatException(...)`, or `RefusalHoldingNoSentText._(...)`.
+  // call: `FormatException(...)`, `RefusalHoldingNoSentText._(...)`, or
+  // through an import prefix `core.FormatException(...)`, where the class
+  // is the method's name. So both names are checked.
   @override
   void visitMethodInvocation(MethodInvocation node) {
     switch (node.target) {
@@ -61,6 +63,7 @@ final class _RefusalBreakFinder extends RecursiveAstVisitor<void> {
         _built(node.methodName.name, node);
       case SimpleIdentifier(:final name):
         _built(name, node);
+        _built(node.methodName.name, node);
     }
     super.visitMethodInvocation(node);
   }
@@ -154,6 +157,8 @@ void main() {
         f() => FormatException('a');
         g() => new FormatException('b');
         h() => const JsonFieldException('c', 'd');
+        p() => core.FormatException('p');
+        q() => new core.FormatException('q');
         i() => RefusalHoldingNoSentText._('e', 'f');
         refused(a, b) => RefusalHoldingNoSentText._(a, b);
         j() { try {} on FormatException catch (e) {} }
@@ -167,6 +172,8 @@ void main() {
         'FormatException built in f',
         'FormatException built in g',
         'JsonFieldException built in h',
+        'FormatException built in p',
+        'FormatException built in q',
         'RefusalHoldingNoSentText built in i',
         'catch binds a FormatException in j',
         'catch binds a anything in k',
