@@ -448,13 +448,9 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
       final ReplyEndpoint? replyEndpoint;
       try {
         makeup = _makeup(json, trajectoryMakeup);
-      } on FormatException {
-        return unreadable(_noMakeup);
-      }
-      try {
         replyEndpoint = _replyEndpoint(json);
-      } on FormatException {
-        return unreadable(_noReplyEndpoint);
+      } on RefusalHoldingNoSentText catch (e) {
+        return unreadable(e.message);
       }
       final (address, containingAddress) = _addresses(json) ?? (null, null);
       if (address == null) {
@@ -516,13 +512,9 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
       // reads. The joiners are never read, as the library doc says.
       try {
         _makeup(json, trajectoryMakeup);
-      } on FormatException {
-        return unreadable(_noMakeup);
-      }
-      try {
         _replyEndpoint(json);
-      } on FormatException {
-        return unreadable(_noReplyEndpoint);
+      } on RefusalHoldingNoSentText catch (e) {
+        return unreadable(e.message);
       }
       return EventJoinsMission(
         event: event,
@@ -538,29 +530,35 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
   }
 }
 
-const _noMakeup = '`trajectoryMakeup` is not a makeup';
-const _noReplyEndpoint =
-    '`translatedEvent.replyEndpoint` is not a reply endpoint';
-
-/// [json]'s `trajectoryMakeup`, read by [parse]. Throws a [FormatException]
-/// when it is missing, or isn't a makeup.
-M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) => parse(
-  JsonObject.parse(json.raw('trajectoryMakeup')) ??
-      (throw refused('trajectoryMakeup', 'a JSON object')),
-);
+/// [json]'s `trajectoryMakeup`, read by [parse]. Throws a
+/// [RefusalHoldingNoSentText] when it is missing or isn't a makeup, and
+/// nothing else.
+M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) {
+  final object =
+      JsonObject.parse(json.raw('trajectoryMakeup')) ??
+      (throw refused(RefusedPart.trajectoryMakeup));
+  return replacingForeignRefusal(
+    RefusedPart.trajectoryMakeupParsed,
+    () => parse(object),
+  );
+}
 
 /// The reply endpoint [json]'s `translatedEvent` holds, decoded alone; null
-/// when the module named none. Throws a [FormatException] for one that isn't
-/// an endpoint, or a translated event that isn't an object.
+/// when the module named none. Throws a [RefusalHoldingNoSentText] for one
+/// that isn't an endpoint, or a translated event that isn't an object, and
+/// nothing else.
 ReplyEndpoint? _replyEndpoint(JsonObject json) {
   final event = JsonObject.parse(json.raw('translatedEvent'));
   if (event == null) {
-    throw refused('translatedEvent', 'a JSON object');
+    throw refused(RefusedPart.translatedEvent);
   }
   if (!event.has('replyEndpoint')) return null;
-  return decodeReplyEndpoint(
-    event.raw('replyEndpoint'),
-    'translatedEvent.replyEndpoint',
+  return replacingForeignRefusal(
+    RefusedPart.translatedEventReplyEndpoint,
+    () => decodeReplyEndpoint(
+      event.raw('replyEndpoint'),
+      'translatedEvent.replyEndpoint',
+    ),
   );
 }
 

@@ -4,28 +4,43 @@ published from. Versions up to 0.3.0 were published as
 
 ## 0.17.0
 
-On checked_json ^0.5.0 and is_annotation_shapes ^0.6.0. Nothing written or
-read changes: every entry and translated event 0.16 accepts, 0.17 accepts,
-and the same ones are refused.
+On checked_json ^0.5.0 and is_annotation_shapes ^0.6.0. The same entries and
+translated events are read and refused as in 0.16; only what a refusal says,
+and its type, change.
 
 - No refusal repeats what an entry or a module holds. A refusal is a
-  `RefusalHoldingNoSentText`, a `FormatException` whose message names the
-  field and what it should have been (`` `how` is not … ``), and only
-  `refused` makes one. A format value, an unexpected key, a `case` name or a
-  raw `how` no longer appears in a message, since an exception's message
-  ends up in logs.
-- `UnreadableForTrajectoryFollowers.why` passes on this package's own
-  refusals and nothing else. Where a makeup parser, a rules table parser,
-  a reply endpoint decoder, model_vocabulary or checked_json refuses, `why`
-  says which part (`` `trajectoryMakeup` is not a makeup ``, `not a rules
-  table`) without their words. A caller that matched a parser's reason in
-  `why` gets only the part now.
-- `RefusalHoldingNoSentText` is exported, so a caller can pass on a
-  refusal's message only when it is one.
-- A test holds both: nothing in `lib/` builds a `FormatException` or
-  `JsonFieldException`, and no `catch` names an exception except a
-  `RefusalHoldingNoSentText`. A second test plants a marker in each place
-  a sender writes and finds it in no refusal.
+  `RefusalHoldingNoSentText`, a `FormatException` made from a `RefusedPart`:
+  an enum value naming a field and what it should have been. Enum values are
+  constants, so a refusal's words are fixed when the package is compiled, and
+  no value read at run time can become part of them. A format value, an
+  object's keys, a `case` name or a raw `how` no longer appears in a message,
+  since an exception's message ends up in logs.
+- Other packages' refusals no longer leave this one. Where
+  is_conversation_vocabulary, is_annotation_shapes, is_model_vocabulary or
+  checked_json refuses a part (`node`, `change`, `verdict`, `replyEndpoint`,
+  `settings`, `joiners`), `decodeTranslatedEvent` and
+  `CallSettingsChosen.fromJson` throw a refusal of that part instead. Some of
+  those packages' messages repeat the sender's text.
+- Breaking for a caller that catches `JsonFieldException`: a missing or
+  malformed field of a translated event (`addressInExternalSystem`, `key`,
+  `from`, `case`, `joiners`, `conversationKind`, `forTheAgent` and the rest)
+  was a `JsonFieldException` and is now a `RefusalHoldingNoSentText`. Both
+  are `FormatException`s, so a caller that catches `FormatException` is
+  unaffected. Its message names the part and what it should have been, as
+  before, with wording that changed for some parts.
+- `UnreadableForTrajectoryFollowers.why` passes on this package's refusals
+  and nothing else. Where a makeup parser, a rules table parser or
+  `JsonObject.decode` refuses, `why` says which part
+  (`` `trajectoryMakeup` is not a makeup ``, `not a rules table`) without
+  their words. A caller that matched a parser's reason in `why` gets only the
+  part now.
+- `RefusalHoldingNoSentText` and `RefusedPart` are exported, so a caller can
+  pass on a refusal's message only when it is one, or switch on its part.
+- Tests hold it: nothing in `lib/` builds a `FormatException` or
+  `JsonFieldException` or declares another `FormatException` subclass, and no
+  `catch` binds an exception other than a `RefusalHoldingNoSentText`. Another
+  test plants a marker in 21 places a sender writes, and finds it in no
+  refusal.
 
 ## 0.16.0
 

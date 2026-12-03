@@ -18,12 +18,13 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
 import 'package:is_shapes/is_shapes.dart' show ActorId, DecidedBy;
 import 'package:test/test.dart';
 
-import 'decision_wire_test.dart' show event, makeup, said;
+import 'decision_wire_test.dart' show event, makeup, said, translatedEvents;
 
 /// Where [source] breaks the rules on refusals, one line per break: a
 /// `FormatException` or `JsonFieldException` built anywhere, a
-/// `RefusalHoldingNoSentText` built outside `refused`, and a catch that names
-/// an exception of any other type, so could pass its message on.
+/// `RefusalHoldingNoSentText` built outside `refused`, a `FormatException`
+/// subclass other than it, and a catch that binds an exception of any other
+/// type, so could pass its message on.
 List<String> refusalBreaks(String source) {
   final unit = parseString(content: source, throwIfDiagnostics: false).unit;
   final found = <String>[];
@@ -75,9 +76,20 @@ final class _RefusalBreakFinder extends RecursiveAstVisitor<void> {
     final caught = node.exceptionType?.toSource();
     if (node.exceptionParameter != null &&
         caught != 'RefusalHoldingNoSentText') {
-      found.add('catch names a ${caught ?? 'anything'} in ${_within(node)}');
+      found.add('catch binds a ${caught ?? 'anything'} in ${_within(node)}');
     }
     super.visitCatchClause(node);
+  }
+
+  @override
+  void visitClassDeclaration(ClassDeclaration node) {
+    final superclass = node.extendsClause?.superclass.name.lexeme;
+    if ((superclass == 'FormatException' ||
+            superclass == 'JsonFieldException') &&
+        node.namePart.typeName.lexeme != 'RefusalHoldingNoSentText') {
+      found.add('${node.namePart.typeName.lexeme} extends $superclass');
+    }
+    super.visitClassDeclaration(node);
   }
 }
 
@@ -148,15 +160,28 @@ void main() {
         k() { try {} catch (e) {} }
         l() { try {} on RefusalHoldingNoSentText catch (e) {} }
         m() { try {} on FormatException {} }
+        class Leaky extends FormatException {}
+        final class RefusalHoldingNoSentText extends FormatException {}
       '''),
       [
         'FormatException built in f',
         'FormatException built in g',
         'JsonFieldException built in h',
         'RefusalHoldingNoSentText built in i',
-        'catch names a FormatException in j',
-        'catch names a anything in k',
+        'catch binds a FormatException in j',
+        'catch binds a anything in k',
+        'Leaky extends FormatException',
       ],
+    );
+  });
+
+  test('the choice key list a refusal names is the keys a choice writes', () {
+    expect(
+      RegExp(r'`(\w+)`')
+          .allMatches(RefusedPart.choiceFields.wanted)
+          .map((m) => m[1])
+          .toSet(),
+      _choice.toJson().keys.toSet(),
     );
   });
 
@@ -224,6 +249,45 @@ void main() {
       ),
       'event key': _refusal(
         () => decodeTranslatedEvent(translated.withFields({_sent: 1})),
+      ),
+      'said node shape': _refusal(
+        () => decodeTranslatedEvent(
+          translated.withFields({
+            'node': {'shape': _sent},
+          }),
+        ),
+      ),
+      'said node key': _refusal(
+        () => decodeTranslatedEvent(
+          translated.withFields({
+            'node': translated.object('node').withFields({_sent: 1}),
+          }),
+        ),
+      ),
+      'change shape': _refusal(
+        () => decodeTranslatedEvent(
+          encodeTranslatedEvent(
+            translatedEvents.whereType<MessageChanged>().first,
+          ).withFields({
+            'change': {'shape': _sent},
+          }),
+        ),
+      ),
+      'verdict shape': _refusal(
+        () => decodeTranslatedEvent(
+          encodeTranslatedEvent(
+            translatedEvents.whereType<ShownMessageJudged>().first,
+          ).withFields({
+            'verdict': {'shape': _sent},
+          }),
+        ),
+      ),
+      'event reply endpoint': _refusal(
+        () => decodeTranslatedEvent(
+          translated.withFields({
+            'replyEndpoint': {_sent: 1},
+          }),
+        ),
       ),
       'not JSON': _refusal(
         () => _follow('event-admitted-to-mission', '{"$_sent"'),

@@ -124,28 +124,37 @@ String _case(AddressedEvent event) => switch (event) {
 /// [FormatException] for anything it doesn't write: an unknown case, a
 /// field missing, extra or malformed, a node its package won't read.
 AddressedEvent decodeTranslatedEvent(JsonObject json) {
-  final addressInExternalSystem = _parse(
+  final addressInExternalSystem = parsedOrRefused(
     json,
-    'addressInExternalSystem',
+    RefusedPart.addressInExternalSystem,
     AddressInExternalSystem.parse,
   );
   final containingAddress = json.has('containingAddress')
-      ? _parse(json, 'containingAddress', AddressInExternalSystem.parse)
+      ? parsedOrRefused(
+          json,
+          RefusedPart.containingAddress,
+          AddressInExternalSystem.parse,
+        )
       : null;
   final addressedTo = json.has('addressedTo')
-      ? _parse(json, 'addressedTo', ActorId.parse)
+      ? parsedOrRefused(json, RefusedPart.addressedTo, ActorId.parse)
       : null;
   final replyEndpoint = json.has('replyEndpoint')
-      ? decodeReplyEndpoint(json.raw('replyEndpoint'), 'replyEndpoint')
+      ? replacingForeignRefusal(
+          RefusedPart.replyEndpoint,
+          () => decodeReplyEndpoint(json.raw('replyEndpoint'), 'replyEndpoint'),
+        )
       : null;
-  final key = _parse(json, 'key', EventKey.parse);
-  ActorId? from() =>
-      json.has('from') ? _parse(json, 'from', ActorId.parse) : null;
+  final key = parsedOrRefused(json, RefusedPart.key, EventKey.parse);
+  ActorId? from() => json.has('from')
+      ? parsedOrRefused(json, RefusedPart.from, ActorId.parse)
+      : null;
 
-  final name = json.string('case');
-  final eventCase =
-      TranslatedEventCase.parse(name) ??
-      (throw refused('case', 'a translated event'));
+  final eventCase = parsedOrRefused(
+    json,
+    RefusedPart.eventCase,
+    TranslatedEventCase.parse,
+  );
   final (event, fields) = switch (eventCase) {
     TranslatedEventCase.messageSaid => (
       MessageSaid(
@@ -154,7 +163,10 @@ AddressedEvent decodeTranslatedEvent(JsonObject json) {
         addressedTo: addressedTo,
         replyEndpoint: replyEndpoint,
         key: key,
-        node: UserSaid.fromJson(json.object('node')),
+        node: replacingForeignRefusal(
+          RefusedPart.node,
+          () => UserSaid.fromJson(json.object('node')),
+        ),
         conversationKind: _conversationKind(json),
         forTheAgent: _forTheAgent(json),
       ),
@@ -168,8 +180,15 @@ AddressedEvent decodeTranslatedEvent(JsonObject json) {
         replyEndpoint: replyEndpoint,
         from: from(),
         key: key,
-        message: _parse(json, 'message', SourceMessageId.parse),
-        change: WhatChanged.fromJson(json.object('change')),
+        message: parsedOrRefused(
+          json,
+          RefusedPart.message,
+          SourceMessageId.parse,
+        ),
+        change: replacingForeignRefusal(
+          RefusedPart.change,
+          () => WhatChanged.fromJson(json.object('change')),
+        ),
       ),
       const {'from', 'message', 'change'},
     ),
@@ -182,12 +201,14 @@ AddressedEvent decodeTranslatedEvent(JsonObject json) {
             from: from(),
             key: key,
             joiners: [
-              for (final joiner in json.strings('joiners'))
-                ActorId.parse(joiner) ??
-                    (throw refused('joiners', 'actor ids')),
+              for (final joiner in replacingForeignRefusal(
+                RefusedPart.joiners,
+                () => json.strings('joiners'),
+              ))
+                ActorId.parse(joiner) ?? (throw refused(RefusedPart.joiners)),
             ],
           ) ??
-          (throw refused('joiners', 'a list of one or more')),
+          (throw refused(RefusedPart.joinersNonEmpty)),
       const {'from', 'joiners'},
     ),
     TranslatedEventCase.shownMessageJudged => (
@@ -196,10 +217,13 @@ AddressedEvent decodeTranslatedEvent(JsonObject json) {
         containingAddress: containingAddress,
         addressedTo: addressedTo,
         replyEndpoint: replyEndpoint,
-        from: _parse(json, 'from', ActorId.parse),
+        from: parsedOrRefused(json, RefusedPart.from, ActorId.parse),
         key: key,
-        to: _parse(json, 'to', SourceMessageId.parse),
-        verdict: VerdictOnShownMessage.fromJson(json.object('verdict')),
+        to: parsedOrRefused(json, RefusedPart.to, SourceMessageId.parse),
+        verdict: replacingForeignRefusal(
+          RefusedPart.verdict,
+          () => VerdictOnShownMessage.fromJson(json.object('verdict')),
+        ),
       ),
       const {'from', 'to', 'verdict'},
     ),
@@ -211,9 +235,9 @@ AddressedEvent decodeTranslatedEvent(JsonObject json) {
           containingAddress: containingAddress,
           addressedTo: addressedTo,
           replyEndpoint: replyEndpoint,
-          from: _parse(json, 'from', ActorId.parse),
+          from: parsedOrRefused(json, RefusedPart.from, ActorId.parse),
           key: key,
-          on: _parse(json, 'on', SourceMessageId.parse),
+          on: parsedOrRefused(json, RefusedPart.on, SourceMessageId.parse),
           settings: settings,
           effort: effort,
           how: HowCallSettingsWereChosen.fromJson(json.raw('how')),
@@ -227,10 +251,18 @@ AddressedEvent decodeTranslatedEvent(JsonObject json) {
         containingAddress: containingAddress,
         addressedTo: addressedTo,
         replyEndpoint: replyEndpoint,
-        from: _parse(json, 'from', ActorId.parse),
+        from: parsedOrRefused(json, RefusedPart.from, ActorId.parse),
         key: key,
-        message: _parse(json, 'message', SourceMessageId.parse),
-        trajectory: _parse(json, 'trajectory', TrajectoryId.parse),
+        message: parsedOrRefused(
+          json,
+          RefusedPart.message,
+          SourceMessageId.parse,
+        ),
+        trajectory: parsedOrRefused(
+          json,
+          RefusedPart.trajectory,
+          TrajectoryId.parse,
+        ),
       ),
       const {'from', 'message', 'trajectory'},
     ),
@@ -245,24 +277,11 @@ AddressedEvent decodeTranslatedEvent(JsonObject json) {
       'key',
       ...fields,
     }.contains(field)) {
-      throw refused(
-        'translatedEvent',
-        'free of fields a translated event never has',
-      );
+      throw refused(RefusedPart.translatedEventFields);
     }
   }
   return event;
 }
-
-/// [json]'s [field], a string, parsed by [parse]; a [JsonFieldException]
-/// when it is absent, not a string, or [parse] refuses it.
-T _parse<T extends Object>(
-  JsonObject json,
-  String field,
-  T? Function(String) parse,
-) =>
-    parse(json.string(field)) ??
-    (throw refused(field, 'a well-formed ${T.toString()}'));
 
 /// The `conversationKind` of something said. An entry written before the
 /// field existed has none, and reads as [ConversationKind.notKnown]: the
@@ -270,8 +289,11 @@ T _parse<T extends Object>(
 /// again. Every entry written now carries it.
 ConversationKind _conversationKind(JsonObject json) {
   if (!json.has('conversationKind')) return ConversationKind.notKnown;
-  return ConversationKind.parse(json.string('conversationKind')) ??
-      (throw refused('conversationKind', 'a conversation kind'));
+  return parsedOrRefused(
+    json,
+    RefusedPart.conversationKind,
+    ConversationKind.parse,
+  );
 }
 
 /// The `forTheAgent` of something said. An entry written before the field
@@ -279,6 +301,9 @@ ConversationKind _conversationKind(JsonObject json) {
 /// [_conversationKind] reads a missing kind.
 WhetherForTheAgent _forTheAgent(JsonObject json) {
   if (!json.has('forTheAgent')) return WhetherForTheAgent.notKnown;
-  return WhetherForTheAgent.parse(json.string('forTheAgent')) ??
-      (throw refused('forTheAgent', 'whether for the agent'));
+  return parsedOrRefused(
+    json,
+    RefusedPart.forTheAgent,
+    WhetherForTheAgent.parse,
+  );
 }

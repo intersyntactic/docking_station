@@ -243,7 +243,7 @@ AddressedEvent? _translatedEvent(JsonObject json) {
   try {
     return decodeTranslatedEvent(
       JsonObject.parse(json.raw('translatedEvent')) ??
-          (throw refused('translatedEvent', 'a JSON object')),
+          (throw refused(RefusedPart.translatedEvent)),
     );
   } on FormatException {
     return null;
