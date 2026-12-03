@@ -19,6 +19,8 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         WhatChanged,
         decodeReplyEndpoint,
         encodeReplyEndpoint;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show EventKey;
 import 'package:is_shapes/is_shapes.dart' show ActorId, TrajectoryId;
 
 import 'call_settings_chosen.dart'

@@ -2,6 +2,23 @@ Each version is tagged `docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and tagged `admission_vocabulary-vX.Y.Z`.
 
+## 0.19.0
+
+The relay wire moves out: `RelayedEventSource`, `RelayedEvent`,
+`encodeRelayedEvent` and `EventKey` now live in is_relayed_event_vocabulary
+^0.1.0 (https://pub.dev/packages/is_relayed_event_vocabulary), which this
+package depends on and uses in its own signatures (`TranslatesRelayedEvents`,
+every event's and decision's `key`), but does not export.
+
+- Breaking: a package that names any of the four adds a direct dependency
+  on is_relayed_event_vocabulary and imports them from there. Because both
+  packages now name the same types, one `RelayedEventSource` value serves
+  is_relay's delivery checks and a module's translator alike.
+- `RelayedEvent.bytes` is now a view no one can write through, so what a
+  relay recorded can't be changed under the entry that names it.
+- No change to any wire: events, decisions and choices read and write the
+  same bytes.
+
 ## 0.18.1
 
 On is_logbook_format ^0.2.0, which no longer re-exports is_content_id;

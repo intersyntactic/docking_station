@@ -9,14 +9,8 @@
 /// trajectory anything went to.
 library;
 
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:is_annotation_shapes/is_annotation_shapes.dart'
     show VerdictOnShownMessage;
-import 'package:checked_json/checked_json.dart'
-    show decodeJsonRefusingDuplicateKeysAndUnsafeIntegers;
-import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
@@ -25,135 +19,14 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         SourceMessageId,
         UserSaid,
         WhatChanged;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show EventKey, RelayedEvent, RelayedEventSource;
 import 'package:is_shapes/is_shapes.dart' show ActorId, TrajectoryId;
 
 import 'call_settings_chosen.dart' show HowCallSettingsWereChosen;
 import 'whether_for_the_agent.dart';
-
-/// Where relayed events come from, such as `teams`: a lowercase letter, then
-/// lowercase letters, digits and `-`, as an address in an external system
-/// starts.
-///
-/// Its relay records each event as an entry of [kind], `<source>-event`. The
-/// logbook's sender table lets one user write each kind, so an event's
-/// source is vouched for by who may write its kind, never by its body.
-final class RelayedEventSource {
-  const RelayedEventSource._(this.value);
-
-  /// The source, as text.
-  final String value;
-
-  /// [s] as a source; null unless it is one.
-  static RelayedEventSource? parse(String s) =>
-      _name.hasMatch(s) ? RelayedEventSource._(s) : null;
-
-  /// The source whose relay records entries of [kind]; null when [kind] is
-  /// not a relayed event's.
-  static RelayedEventSource? ofKind(Kind kind) {
-    final name = kind.name;
-    if (!name.endsWith(_suffix)) return null;
-    return parse(name.substring(0, name.length - _suffix.length));
-  }
-
-  /// The kind its relay records each event as.
-  Kind get kind => Kind.parse('$value$_suffix')!;
-
-  static final _name = RegExp(r'^[a-z][a-z0-9-]*$');
-  static const _suffix = '-event';
-
-  @override
-  bool operator ==(Object other) =>
-      other is RelayedEventSource && other.value == value;
-
-  @override
-  int get hashCode => value.hashCode;
-
-  @override
-  String toString() => value;
-}
-
-/// One event, as the docking station gives it to a translator: its entry's
-/// hash, its source, read from the entry's kind, and what its relay
-/// recorded, `{"at", "bytes"}`.
-///
-/// Only [RelayedEvent.read] makes one, from the entry's kind and body as
-/// recorded. A relay writes one with [encodeRelayedEvent].
-final class RelayedEvent {
-  const RelayedEvent._({
-    required this.entry,
-    required this.at,
-    required this.source,
-    required this.bytes,
-  });
-
-  /// The entry's hash: what an admission and the turn made from it name
-  /// the event by.
-  final ObjectId entry;
-
-  /// The time its relay recorded with the event: the relay's own clock when
-  /// it took the event in, or a time the source gave. Nothing here orders or
-  /// deduplicates by it. A redelivery may be a new entry, and the docking
-  /// station decides each [EventKey] once.
-  final DateTime at;
-
-  /// Where it came from, as its entry's kind says.
-  final RelayedEventSource source;
-
-  /// What the source's relay recorded of the event: the bytes as they came,
-  /// or the fields its translator reads, where the rest can carry
-  /// credentials. Only that source's translator knows which, and reads them.
-  final Uint8List bytes;
-
-  /// The event recorded at [entry], from its [kind] and [body] as the relay
-  /// recorded them. Null for anything else: a kind that is no relayed
-  /// event's, or a body that isn't exactly `{"at", "bytes"}`. It is our own
-  /// wire, read strictly.
-  static RelayedEvent? read(ObjectId entry, Kind kind, Uint8List body) {
-    final source = RelayedEventSource.ofKind(kind);
-    if (source == null) return null;
-    final Object? json;
-    try {
-      json = decodeJsonRefusingDuplicateKeysAndUnsafeIntegers(
-        utf8.decode(body),
-      );
-    } on FormatException {
-      return null;
-    }
-    if (json case {'at': final String at, 'bytes': final String bytes}
-        when json.length == 2) {
-      final when = DateTime.tryParse(at);
-      final Uint8List raw;
-      try {
-        raw = base64Decode(bytes);
-      } on FormatException {
-        return null;
-      }
-      if (when == null) return null;
-      return RelayedEvent._(entry: entry, at: when, source: source, bytes: raw);
-    }
-    return null;
-  }
-}
-
-/// The entry a relay records for [bytes] from [source], taken in [at]: its
-/// kind, `<source>-event`, and its body, `{"at", "bytes"}`, as
-/// [RelayedEvent.read] reads them back.
-(Kind, Uint8List) encodeRelayedEvent(
-  RelayedEventSource source, {
-  required DateTime at,
-  required Uint8List bytes,
-}) => (
-  source.kind,
-  utf8.encode(
-    jsonEncode({
-      'at': at.toUtc().toIso8601String(),
-      'bytes': base64Encode(bytes),
-    }),
-  ),
-);
 
 /// A module's translator of its relay's events into the docking station's
 /// terms: one [TranslatedEvent] per event, carrying state from one event to
@@ -494,26 +367,4 @@ final class PersonAskedToCloseTrajectory extends AddressedEvent {
 
   /// The trajectory [message] was sent in, as the reply carries it.
   final TrajectoryId trajectory;
-}
-
-/// One event's key within its address, in the module's own terms. Not
-/// a message's id: an edit is a second event about the same message.
-final class EventKey {
-  const EventKey._(this.value);
-
-  /// The key, as text.
-  final String value;
-
-  /// [s] as an event key; null when empty or with whitespace.
-  static EventKey? parse(String s) =>
-      s.isNotEmpty && !s.contains(RegExp(r'\s')) ? EventKey._(s) : null;
-
-  @override
-  bool operator ==(Object other) => other is EventKey && other.value == value;
-
-  @override
-  int get hashCode => value.hashCode;
-
-  @override
-  String toString() => value;
 }
