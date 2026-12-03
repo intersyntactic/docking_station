@@ -2,7 +2,10 @@
 /// to speak with the docking station, and nothing of how it decides.
 ///
 /// Events in: [TranslatesRelayedEvents], which a module implements, and the
-/// [TranslatedEvent] it gives for each [RelayedEvent]. Decisions out:
+/// [TranslatedEvent] it gives for each relayed event (`RelayedEvent`,
+/// `RelayedEventSource` and `EventKey` come from
+/// is_relayed_event_vocabulary, which a module depends on itself; they are
+/// not exported here). Decisions out:
 /// [AdmissionDecision] and its cases, which the docking station records one
 /// entry each. And the logbook encoding of both: [encodeTranslatedEvent] and
 /// [decodeTranslatedEvent], [encodeDecision] and [decodeDecision], with the

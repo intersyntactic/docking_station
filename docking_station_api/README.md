@@ -15,6 +15,9 @@ need its words without needing its engine:
 - **A module**, such as the Teams module, describes each event its relay
   recorded. It implements `TranslatesRelayedEvents`, which turns each
   `RelayedEvent` into a `TranslatedEvent` in the docking station's terms.
+  `RelayedEvent`, `RelayedEventSource` and `EventKey` come from
+  is_relayed_event_vocabulary, which a module depends on directly; this
+  package uses them but does not export them.
 - **A reader of the logbook**, such as loop_launcher, agent_loop or the
   airlock, reads the decisions the docking station recorded.
 
