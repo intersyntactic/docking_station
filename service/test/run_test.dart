@@ -12,7 +12,8 @@ import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart';
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_format/is_logbook_format.dart'
+    show Kind, RefusedKindForUser;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
 import 'package:is_shapes/is_shapes.dart' show ActorId, DecidedBy, TrajectoryId;
@@ -529,7 +530,12 @@ void main() {
   for (final (what, answer, stops) in [
     (
       'a refusal',
-      const WriteRefused('kind-not-allowed event-admitted-to-mission'),
+      WriteResult.refused(
+        RefusedKindForUser.forUid(
+          DockingStationEntryKind.eventAdmittedToMission,
+          1001,
+        )!,
+      ),
       isA<LogbookNoRestartChanges>(),
     ),
     // The decision may be in: started again, it reads back whatever got in.
