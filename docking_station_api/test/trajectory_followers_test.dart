@@ -10,6 +10,7 @@ import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
+        BodyFieldName,
         PinnedBodyFields,
         ReplyEndpoint,
         RepliesThroughDriverToAddress,
@@ -219,12 +220,24 @@ void main() {
     String origin,
     String path,
     Map<String, String> fields, {
-    Set<String> mustBeAbsent = const {},
-  }) => RepliesWithPinnedBodyFields.at(
-    origin: Origin.parse(origin)!,
-    path: WebPath.parse(path)!,
-    pinned: PinnedBodyFields.of(fields, mustBeAbsent: mustBeAbsent)!,
-  )!;
+    String? textField,
+  }) {
+    final mustEqual = {
+      for (final MapEntry(:key, :value) in fields.entries)
+        BodyFieldName.parse(key)!: value,
+    };
+    return RepliesWithPinnedBodyFields.at(
+      origin: Origin.parse(origin)!,
+      path: WebPath.parse(path)!,
+      pinned: switch (textField) {
+        final text? => PinnedBodyFields.pinning(
+          mustEqual,
+          textField: BodyFieldName.parse(text)!,
+        ),
+        null => PinnedBodyFields.pinningOnly(mustEqual),
+      }!,
+    )!;
+  }
 
   test('reads an endpoint with pinned body fields, or through a driver, as '
       'decodeDecision does', () {
@@ -232,6 +245,9 @@ void main() {
       RepliesThroughDriverToAddress(
         AddressInExternalSystem.parse('whatsapp-group:120363@g.us')!,
       ),
+      // No text field: WhatsApp's text goes in the nested `text.body`, which
+      // pinned fields can't name, so is_conversation_vocabulary 0.5.0 records
+      // this conversation but can't send a reply to it.
       pinned('https://graph.facebook.com', '/v27.0/106540352242922/messages', {
         'messaging_product': 'whatsapp',
         'recipient_type': 'individual',
@@ -240,7 +256,7 @@ void main() {
       pinned('https://slack.com', '/api/chat.postMessage', {
         'channel': 'C0123ABCD',
         'thread_ts': '1700000000.000100',
-      }),
+      }, textField: 'text'),
     ]) {
       final decision = startsWith(endpoint);
       final full =
@@ -255,61 +271,79 @@ void main() {
     }
   });
 
-  test('a decision recorded with a Slack endpoint as 0.9 wrote it still '
-      'reads, in both readers, as its pinned fields', () {
-    // The endpoint exactly as is_conversation_vocabulary 0.1 wrote it, in
-    // both places an admission carries it, threaded and not. The service
-    // replays its own decisions at start and stops on one it can't read.
-    final cases = <Map<String, Object?>, RepliesWithPinnedBodyFields>{
+  test('a decision whose endpoint is in a form written before 0.20 is '
+      'refused by both readers', () {
+    // A reader here never guesses at an old endpoint: the service stops on a
+    // decision it can't read, and the upgrade starts a new logbook.
+    final earlierForms = <Map<String, Object?>>[
       {
         'case': 'in-slack-conversation',
         'origin': 'https://slack.com',
         'channel': 'C0123ABCD',
         'thread': '1700000000.000100',
-      }: pinned('https://slack.com', '/api/chat.postMessage', {
-        'channel': 'C0123ABCD',
-        'thread_ts': '1700000000.000100',
-      }),
-      // Sent at the conversation's top level, so a reply may not pick a
-      // thread.
+      },
       {
-        'case': 'in-slack-conversation',
+        'case': 'with-pinned-body-fields',
         'origin': 'https://slack.com',
-        'channel': 'D0123ABCD',
-      }: pinned(
-        'https://slack.com',
-        '/api/chat.postMessage',
-        {'channel': 'D0123ABCD'},
-        mustBeAbsent: {'thread_ts'},
-      ),
-    };
+        'path': '/api/chat.postMessage',
+        'pinned': {
+          'mustEqual': {'channel': 'D0123ABCD'},
+          'mustBeAbsent': ['thread_ts'],
+        },
+      },
+      // The 0.20 form but for its missing textField key.
+      {
+        'case': 'with-pinned-body-fields',
+        'origin': 'https://slack.com',
+        'path': '/api/chat.postMessage',
+        'pinned': {
+          'mustEqual': {'channel': 'D0123ABCD'},
+        },
+      },
+    ];
     final written = startsWith(
-      pinned('https://slack.com', '/api/chat.postMessage', {'channel': 'x'}),
+      pinned('https://slack.com', '/api/chat.postMessage', {
+        'channel': 'D0123ABCD',
+      }, textField: 'text'),
     );
-    for (final MapEntry(key: asFirstWritten, value: meant) in cases.entries) {
+    Uint8List withEndpoint(Object? endpoint) {
       final json = jsonDecode(utf8.decode(encodeDecision(written).$2));
       if (json case {
         'translatedEvent': final Map<String, Object?> translatedEvent,
       }) {
-        translatedEvent['replyEndpoint'] = asFirstWritten;
+        translatedEvent['replyEndpoint'] = endpoint;
       }
-      final body = Uint8List.fromList(utf8.encode(jsonEncode(json)));
-      final full = decodeDecision(
-        DockingStationEntryKind.eventAdmittedToMission,
-        body,
-      ) as EventAdmittedToMission?;
-      expect(full?.replyEndpoint, meant);
-      final entry = Uint8List.fromList([
-        ...utf8.encode(
-          '${DockingStationEntryKind.eventAdmittedToMission}\n-\n',
-        ),
-        ...body,
-      ]);
-      expect((_read(entry) as TrajectoryStarts).replyEndpoint, meant);
-      // Written back, it takes the new form.
+      return Uint8List.fromList(utf8.encode(jsonEncode(json)));
+    }
+
+    Uint8List entry(Uint8List body) => Uint8List.fromList([
+      ...utf8.encode('${DockingStationEntryKind.eventAdmittedToMission}\n-\n'),
+      ...body,
+    ]);
+
+    // The decision as written reads, so a refusal below is the endpoint's.
+    final asWritten = withEndpoint(
+      encodeReplyEndpoint(written.replyEndpoint!).asUncheckedMap(),
+    );
+    expect(
+      decodeDecision(DockingStationEntryKind.eventAdmittedToMission, asWritten),
+      isNotNull,
+    );
+    expect(
+      _read(entry(asWritten)),
+      isA<TrajectoryStarts<JsonObject, JsonObject>>(),
+    );
+    for (final form in earlierForms) {
+      final body = withEndpoint(form);
       expect(
-        encodeReplyEndpoint(full!.replyEndpoint!).raw('case'),
-        'with-pinned-body-fields',
+        decodeDecision(DockingStationEntryKind.eventAdmittedToMission, body),
+        isNull,
+        reason: '$form',
+      );
+      expect(
+        _read(entry(body)),
+        isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>(),
+        reason: '$form',
       );
     }
   });

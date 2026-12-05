@@ -2,6 +2,30 @@ Each version is tagged `docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and tagged `admission_vocabulary-vX.Y.Z`.
 
+## 0.20.0
+
+On is_conversation_vocabulary ^0.5.0 (from ^0.3.3), taking 0.4.0's move to
+is_web_address_vocabulary ^0.2.0 and 0.5.0's reply-body change in one
+release, and on is_model_vocabulary ^0.6.0 (from ^0.5.0), which moves to
+is_outcome_vocabulary ^0.2.0 and changes no code. Together these match
+is_flight_rules 0.19.0's vocabulary set, so a package can depend on both.
+
+- Breaking: a decision's reply endpoint, written once inside its
+  translated event and read through the decision's `replyEndpoint`, is
+  0.5.0's type. A package that names these types moves to
+  is_conversation_vocabulary ^0.5.0 with this one.
+- Breaking, on the wire: a decision is read only with its endpoint in the
+  form 0.5.0 writes, pinned fields always carrying `textField`. A decision
+  with an earlier form (`in-slack-conversation`, `mustBeAbsent`, or pinned
+  fields with no `textField` key) is refused by `decodeDecision`, and by
+  the trajectory followers wherever they read the endpoint (where something
+  starts). A logbook written before this
+  version can't be read by it; the upgrade starts a new logbook.
+- An endpoint's `Origin` comes from is_web_address_vocabulary 0.2.0 through
+  is_conversation_vocabulary, and compares as a site, so two spellings of
+  one origin are equal. A package that names `Origin` itself depends on
+  is_web_address_vocabulary ^0.2.0.
+
 ## 0.19.0
 
 The relay wire moves out: `RelayedEventSource`, `RelayedEvent`,
