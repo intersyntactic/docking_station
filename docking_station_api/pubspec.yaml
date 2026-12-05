@@ -3,7 +3,7 @@ description: >-
   The docking station's contract: what other parts of intersyntactic import
   to speak with it. The events a module translates for it, the decisions
   it records, and how both are encoded in the logbook.
-version: 0.19.0
+version: 0.20.0
 repository: https://github.com/intersyntactic/docking_station/tree/main/docking_station_api
 
 environment:
@@ -17,7 +17,7 @@ dependencies:
   is_content_id: ^0.2.0
   # What people said and where replies go, declared there alone, so every
   # package shares one type.
-  is_conversation_vocabulary: ^0.3.3
+  is_conversation_vocabulary: ^0.5.0
   is_logbook_format: ^0.2.0
   # A settings choice's model, sign-in and effort, spelled as the airlock
   # and flight_rules spell them.
@@ -30,6 +30,6 @@ dependencies:
 
 dev_dependencies:
   analyzer: ^14.7.0
-  is_web_address_vocabulary: ^0.1.2
+  is_web_address_vocabulary: ^0.2.0
   lints: ^6.1.0
   test: ^1.33.0
