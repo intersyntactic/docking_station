@@ -6,7 +6,9 @@ published from. Versions up to 0.3.0 were published as
 
 On is_conversation_vocabulary ^0.5.0 (from ^0.3.3), taking 0.4.0's move to
 is_web_address_vocabulary ^0.2.0 and 0.5.0's reply-body change in one
-release.
+release, and on is_model_vocabulary ^0.6.0 (from ^0.5.0), which moves to
+is_outcome_vocabulary ^0.2.0 and changes no code. Together these match
+is_flight_rules 0.19.0's vocabulary set, so a package can depend on both.
 
 - Breaking: every reply endpoint in a decision (`replyEndpoint` on an
   admission, and the one inside its translated event) is 0.5.0's type. A
