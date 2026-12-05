@@ -17,8 +17,9 @@ is_flight_rules 0.19.0's vocabulary set, so a package can depend on both.
 - Breaking, on the wire: a decision is read only with its endpoint in the
   form 0.5.0 writes, pinned fields always carrying `textField`. A decision
   with an earlier form (`in-slack-conversation`, `mustBeAbsent`, or pinned
-  fields with no `textField` key) is refused by `decodeDecision` and is
-  unreadable to the trajectory followers. A logbook written before this
+  fields with no `textField` key) is refused by `decodeDecision`, and by
+  the trajectory followers wherever they read the endpoint (where something
+  starts). A logbook written before this
   version can't be read by it; the upgrade starts a new logbook.
 - An endpoint's `Origin` comes from is_web_address_vocabulary 0.2.0 through
   is_conversation_vocabulary, and compares as a site, so two spellings of
