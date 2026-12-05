@@ -1,6 +1,6 @@
-Each version is tagged `docking_station_api-vX.Y.Z` on the commit it is
+Each version is tagged `is_docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
-`is_admission_vocabulary` and tagged `admission_vocabulary-vX.Y.Z`.
+`is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
 
 ## 0.20.0
 

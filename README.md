@@ -17,12 +17,16 @@ effect, so the airlock decides that.
 
 | Folder | Package | What it is | Tags |
 |---|---|---|---|
-| `docking_station_api/` | `is_docking_station_api`, on pub.dev (formerly `is_admission_vocabulary`) | The docking station's contract, what other repos import: the events a module translates, the decisions recorded, and their logbook encoding | `docking_station_api-vX.Y.Z` |
-| `service/` | `docking_station_service`, never published | The docking station itself: how it decides, the rules it runs under, and the program | `service-vX.Y.Z` |
+| `docking_station_api/` | `is_docking_station_api`, on pub.dev (formerly `is_admission_vocabulary`) | The docking station's contract, what other repos import: the events a module translates, the decisions recorded, and their logbook encoding | `is_docking_station_api-vX.Y.Z` |
+| `service/` | `docking_station_service`, never published | The docking station itself: how it decides, the rules it runs under, and the program | `docking_station_service-vX.Y.Z` |
 
 A package other repos import never contains a service. So the service
 takes the contract from pub.dev like every other reader, and nothing
-imports the service. A deploy names a `service-vX.Y.Z` tag.
+imports the service. A deploy names a `docking_station_service-vX.Y.Z`
+tag. Every tag is `<package>-v<version>`, named for the package's pubspec
+name: `is_docking_station-v0.1.0` to `v0.3.0` for the package this repo
+published before the split, and `is_admission_vocabulary-vX.Y.Z` for the
+api's versions up to 0.3.0.
 
 The service still takes it as `is_admission_vocabulary`, because the Teams
 module it builds with does: a class from one package is a different type

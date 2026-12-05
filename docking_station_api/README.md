@@ -100,5 +100,5 @@ version is one to stop on too.
 
 ## Versions
 
-Each release is tagged `docking_station_api-vX.Y.Z` on the commit it is
+Each release is tagged `is_docking_station_api-vX.Y.Z` on the commit it is
 published from; see `CHANGELOG.md`.

@@ -1,5 +1,5 @@
-Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
-deploy names the tag.
+Each version is tagged `docking_station_service-vX.Y.Z` on the commit it is
+built from, and a deploy names the tag.
 
 ## 0.15.3
 
