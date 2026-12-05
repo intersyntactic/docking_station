@@ -26,6 +26,7 @@ import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'src/rules.dart';
 
 export 'src/close_by_operator.dart';
+export 'src/compiled_in_translators.dart';
 export 'src/decide.dart';
 export 'src/decided.dart';
 export 'src/rules.dart';

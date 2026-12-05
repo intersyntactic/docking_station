@@ -13,11 +13,14 @@ is_whatsapp_module-v0.0.6 git pin to ^0.0.7 on pub.dev, which changes
 nothing for the service. The service never calls `tip` or switches over a
 read failure, so no code changes.
 
-Under client 0.7+ the logbook grants reads by kind: a subscription naming
-any kind not granted is refused whole. The docking station subscribes to
-its event sources' kinds, `event-admitted-to-mission`,
-`event-not-admitted-to-mission`, `mission-ended`, `trajectory-closed`,
-`call-settings-chosen`, `rules-version` and its start kind.
+Under client 0.7+ the logbook grants reads by kind, and a subscription
+naming any kind not granted is refused whole. `dart run
+bin/subscribed_kinds.dart --start-kind=KIND` prints the kinds each command
+subscribes to, one line per command, from the same functions the commands
+subscribe with (`kindsTheDockingStationReads`, `kindsAnOperatorCloseReads`,
+`kindsARulesVersionWriteReads`), so a grant can be checked against the
+release rather than a copied list. The compiled-in translators are now one
+list, `compiledInTranslators`, which both read.
 
 ## 0.15.2
 
