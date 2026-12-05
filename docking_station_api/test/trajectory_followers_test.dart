@@ -273,8 +273,8 @@ void main() {
 
   test('a decision whose endpoint is in a form written before 0.20 is '
       'refused by both readers', () {
-    // An earlier logbook is replayed under the version that wrote it, so a
-    // reader here never guesses at an old endpoint.
+    // A reader here never guesses at an old endpoint: the service stops on a
+    // decision it can't read, and the upgrade starts a new logbook.
     final earlierForms = <Map<String, Object?>>[
       {
         'case': 'in-slack-conversation',
