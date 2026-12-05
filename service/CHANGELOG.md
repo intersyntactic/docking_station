@@ -1,6 +1,18 @@
 Each version is tagged `docking_station_service-vX.Y.Z` on the commit it is
 built from, and a deploy names the tag.
 
+## 0.15.4
+
+On is_logbook_client ^0.9.0 and is_logbook_format ^0.2.3, for the logbook
+0.8.0 window, with is_relay 0.14.2 carrying client ^0.9.0 to
+is_teams_module 0.0.31. Client 0.9.0 reads the write socket's answer with
+the format's `WriteAnswer`; the bytes on the wire don't change, and
+`WriteRefused.why` stays, so the service's code doesn't change. A test
+that built a `WriteRefused` from free text now builds the refusal the
+logbook sends for a kind its sender table doesn't give the user. Every
+other dependency is held at 0.15.3's versions, and
+bin/subscribed_kinds.dart prints the same lines.
+
 ## 0.15.3
 
 On is_logbook_client ^0.8.0 and is_logbook_format ^0.2.0, for the logbook
