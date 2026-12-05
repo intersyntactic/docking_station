@@ -245,6 +245,9 @@ void main() {
       RepliesThroughDriverToAddress(
         AddressInExternalSystem.parse('whatsapp-group:120363@g.us')!,
       ),
+      // No text field: WhatsApp's text goes in the nested `text.body`, which
+      // pinned fields can't name, so is_conversation_vocabulary 0.5.0 records
+      // this conversation but can't send a reply to it.
       pinned('https://graph.facebook.com', '/v27.0/106540352242922/messages', {
         'messaging_product': 'whatsapp',
         'recipient_type': 'individual',
