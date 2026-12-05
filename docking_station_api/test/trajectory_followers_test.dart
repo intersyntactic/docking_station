@@ -1,5 +1,5 @@
 // readForTrajectoryFollowers reads the decision wire on its own, apart from
-// decodeDecision, so the airlock and the loop launcher never decode a
+// decodeDecision, so the airlock and the trajectory runner never decode a
 // translated event. Two readers of one wire can drift apart: this holds them
 // together over every case the docking station writes, and holds the narrow
 // reader as strict as the full one everywhere outside `translatedEvent`.

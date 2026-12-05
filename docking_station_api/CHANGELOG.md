@@ -2,6 +2,22 @@ Each version is tagged `is_docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
 
+## 0.21.0
+
+On is_logbook_format ^0.3.0 (from ^0.2.0) and is_relayed_event_vocabulary
+^0.2.0 (from ^0.1.0), so a package can depend on this one and on
+is_airlock_api 0.31 together.
+
+- Breaking: `RelayedEventSource`, `RelayedEvent` and `EventKey`, which this
+  package uses in its own signatures, now come from
+  is_relayed_event_vocabulary 0.2.0. A package that names them moves to
+  ^0.2.0 with this one. Nothing those types do changed.
+- is_logbook_format 0.3.0 adds two `RefusalWithoutDetail` cases. Nothing
+  here switches over them.
+- No change to any wire: events, decisions and choices read and write the
+  same bytes.
+- Docs name trajectory_runner, the loop launcher's new name.
+
 ## 0.20.0
 
 On is_conversation_vocabulary ^0.5.0 (from ^0.3.3), taking 0.4.0's move to

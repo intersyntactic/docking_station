@@ -152,7 +152,7 @@ sealed class DecidedAtEvent implements AdmissionDecision {
 /// The two cases that start a mission or a trajectory carry its
 /// `trajectoryMakeup`: the programs and tools a trajectory is made up of,
 /// fixed at its start (flight_rules' `TrajectoryMakeup`), copied into each
-/// trajectory it starts. loop_launcher reads a trajectory's makeup from the
+/// trajectory it starts. trajectory_runner reads a trajectory's makeup from the
 /// entry that started it, and the airlock enforces it; the docking station
 /// passes it through unread. What may leave the machine is not here: it is
 /// the newest `rules-version` entry's, which changes while trajectories run.
@@ -326,8 +326,8 @@ final class JoinStartsMission extends JoinAdmitted {
 }
 
 /// [mission] ended, at [event]: its loops stop, its programs close and its
-/// users are freed (loop_launcher), and the logbook takes nothing more on its
-/// trajectories' chains (is_logbook). The person's next message in it opens it
+/// users are freed (trajectory_runner), and the logbook takes nothing more on
+/// its trajectories' chains (is_logbook). The person's next message in it opens it
 /// again, on a new trajectory (RULINGS).
 ///
 /// The docking station ends missions; the agent has no tool that does. What
@@ -346,7 +346,7 @@ final class MissionEnded extends AdmissionDecision implements DecidedAtEvent {
 }
 
 /// [trajectory], in [mission], closed: its loop stops and its users are freed
-/// (loop_launcher), and the logbook takes nothing more on its chains
+/// (trajectory_runner), and the logbook takes nothing more on its chains
 /// (is_logbook). The next message at its address starts a new trajectory, in
 /// the same mission. The case says who closed it.
 ///
