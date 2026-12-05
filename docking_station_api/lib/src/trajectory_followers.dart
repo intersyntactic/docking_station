@@ -3,7 +3,7 @@
 /// and its makeup, an event going on one, a mission ending, a trajectory
 /// closing, a person choosing a trajectory's call settings. For the airlock,
 /// which enforces the rules and each trajectory's makeup and learns both
-/// from the logbook, and the loop launcher, which hands each trajectory's
+/// from the logbook, and the trajectory runner, which hands each trajectory's
 /// events to its loop.
 ///
 /// The operator writes rules version 1 before the docking station admits

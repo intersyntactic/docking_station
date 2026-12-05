@@ -18,7 +18,7 @@ need its words without needing its engine:
   `RelayedEvent`, `RelayedEventSource` and `EventKey` come from
   is_relayed_event_vocabulary, which a module depends on directly; this
   package uses them but does not export them.
-- **A reader of the logbook**, such as loop_launcher, agent_loop or the
+- **A reader of the logbook**, such as trajectory_runner, agent_loop or the
   airlock, reads the decisions the docking station recorded.
 
 So this package holds exactly those words and their encoding in the logbook.
@@ -91,7 +91,7 @@ entry for what a follower of trajectories acts on, as one case of
 | `NotADecision` | is of a kind the docking station never writes |
 | `UnreadableForTrajectoryFollowers` | is of a decision kind, but not as the docking station writes it |
 
-The airlock and the loop launcher read with it. It never decodes the
+The airlock and the trajectory runner read with it. It never decodes the
 translated event, which is what strangers sent, and a test walks its import
 graph to hold that. A reader that enforces rules stops on
 `UnreadableForTrajectoryFollowers`. The operator writes rules version 1
