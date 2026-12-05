@@ -2,7 +2,7 @@ name: docking_station_service
 description: >-
   The docking station run as a service: it reads the logbook through its
   read socket and sends each decision through its write socket.
-version: 0.15.2
+version: 0.15.3
 repository: https://github.com/intersyntactic/docking_station
 publish_to: none
 
@@ -13,19 +13,15 @@ dependencies:
   checked_json: ^0.5.0
   # An entry's hash, which is_logbook_client 0.6 no longer re-exports.
   is_content_id: ^0.2.0
-  is_docking_station_api: ^0.18.0
+  is_docking_station_api: ^0.18.1
   is_conversation_vocabulary: ^0.3.3
   is_flight_rules: ^0.17.0
-  is_logbook_client: ^0.6.0
-  # An entry's kind, which is_logbook_client 0.6 no longer re-exports.
-  is_logbook_format: ^0.1.0
+  is_logbook_client: ^0.8.0
+  # An entry's kind, which is_logbook_client no longer re-exports.
+  is_logbook_format: ^0.2.0
   is_shapes: ^0.7.0
   is_teams_module: ^0.0.31
-  # is_whatsapp_module-v0.0.6
-  is_whatsapp_module:
-    git:
-      url: https://github.com/intersyntactic/whatsapp_module.git
-      ref: 2ef7d7aa1a7e047cd307bbbb46744fefbb079ff7
+  is_whatsapp_module: ^0.0.7
 
 dev_dependencies:
   # Tests build a settings choice's model, sign-in and effort.

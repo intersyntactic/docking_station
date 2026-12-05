@@ -1,6 +1,24 @@
 Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
 deploy names the tag.
 
+## 0.15.3
+
+On is_logbook_client ^0.8.0 and is_logbook_format ^0.2.0, for the logbook
+0.8.0 window: every logbook reader must be on client 0.8.0 before the
+logbook can answer `tip` with an entry in no chain. is_relay 0.14.1 carries
+client ^0.8.0 on the 0.14 line, so is_teams_module 0.0.31 stays as it is.
+is_docking_station_api moves to ^0.18.1, the first 0.18 on
+is_logbook_format ^0.2.0, and is_whatsapp_module moves from the
+is_whatsapp_module-v0.0.6 git pin to ^0.0.7 on pub.dev, which changes
+nothing for the service. The service never calls `tip` or switches over a
+read failure, so no code changes.
+
+Under client 0.7+ the logbook grants reads by kind: a subscription naming
+any kind not granted is refused whole. The docking station subscribes to
+its event sources' kinds, `event-admitted-to-mission`,
+`event-not-admitted-to-mission`, `mission-ended`, `trajectory-closed`,
+`call-settings-chosen`, `rules-version` and its start kind.
+
 ## 0.15.2
 
 On is_logbook_client ^0.6.0, is_relay 0.14.0 and is_teams_module ^0.0.31,
