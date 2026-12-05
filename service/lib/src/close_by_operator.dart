@@ -64,6 +64,13 @@ final class OperatorCloseMayOrMayNotBeIn extends OperatorCloseOutcome {
   final String why;
 }
 
+/// The kinds [closeTrajectoryByOperator] subscribes to, with a start entry of
+/// [startKind]: the docking station's decisions and its start entry.
+Set<Kind> kindsAnOperatorCloseReads(Kind startKind) => {
+  ...DockingStationEntryKind.decisions,
+  startKind,
+};
+
 /// Closes [trajectory] as [operator], for [reason].
 ///
 /// It reads the docking station's decisions from the logbook's start with
@@ -103,7 +110,7 @@ Future<OperatorCloseOutcome> closeTrajectoryByOperator({
       unreadable: null,
     );
     final read = await foldUntilCaughtUp(
-      subscribe({...DockingStationEntryKind.decisions, startKind}),
+      subscribe(kindsAnOperatorCloseReads(startKind)),
       nothingRead,
       (state, entry) {
         if (state.unreadable != null) return state;

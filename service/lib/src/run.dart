@@ -42,6 +42,21 @@ final class LogbookNoRestartChanges implements Exception {
   String toString() => 'LogbookNoRestartChanges: $why';
 }
 
+/// The kinds [runDockingStation] subscribes to, with translators for
+/// [sources] and a start entry of [startKind]. The logbook refuses a
+/// subscription naming any kind it doesn't let this reader see, so its grant
+/// must cover every one; bin/subscribed_kinds.dart prints them.
+Set<Kind> kindsTheDockingStationReads({
+  required Iterable<RelayedEventSource> sources,
+  required Kind startKind,
+}) => {
+  for (final source in sources) source.kind,
+  ...DockingStationEntryKind.decisions,
+  DockingStationEntryKind.callSettingsChosen,
+  DockingStationEntryKind.rulesVersion,
+  startKind,
+};
+
 /// Runs the docking station until [subscribe]'s stream ends, which it never
 /// should: the caller treats a return as the logbook going away.
 ///
@@ -198,13 +213,10 @@ Future<void> runDockingStation({
   // with no rules to act under, so nothing is decided.
   var rulesWritten = false;
   var saidWaitingForRules = false;
-  final kinds = {
-    ...eventKinds,
-    ...DockingStationEntryKind.decisions,
-    choiceKind,
-    rulesVersionKind,
-    startKind,
-  };
+  final kinds = kindsTheDockingStationReads(
+    sources: bySource.keys,
+    startKind: startKind,
+  );
   await for (final item in subscribe(kinds)) {
     switch (item) {
       case Entry(:final id, :final kind) when kind == rulesVersionKind:

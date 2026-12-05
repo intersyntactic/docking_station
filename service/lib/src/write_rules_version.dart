@@ -86,6 +86,11 @@ final class ResendAfter extends RulesVersionPlacement {
   final ObjectId? previous;
 }
 
+/// The kinds [writeRulesVersion] subscribes to: only the rules versions.
+final Set<Kind> kindsARulesVersionWriteReads = Set.unmodifiable({
+  DockingStationEntryKind.rulesVersion,
+});
+
 /// Writes [table] as a rules version, placed as [placement] says.
 ///
 /// [AfterNewest] reads the `rules-version` entries from the logbook's start
@@ -133,7 +138,7 @@ Future<RulesVersionOutcome> writeRulesVersion({
   for (var attempt = 0; attempt < attempts; attempt++) {
     const ({Entry? newest}) noVersion = (newest: null);
     final read = await foldUntilCaughtUp(
-      subscribe({kind}),
+      subscribe(kindsARulesVersionWriteReads),
       noVersion,
       (_, entry) => (newest: entry),
     );
