@@ -132,7 +132,12 @@ has a `<source>-translator-started` root with a fixed body, written by setup, ne
 module (Nick, 6 Dec). For the sources a logbook starts with, setup writes them as the
 logbook's first entries, beside the start entry. The logbook accepts writes before setup has
 written them, so the order is a deploy rule: relay units start only after a one-shot setup
-unit has written the start entry and markers (systemd `After=` and `Requires=`). For a source
+unit has written the start entry and markers (systemd `After=` and `Requires=`). That unit
+reruns after every reboot against the same logbook, so every entry it writes must have
+fixed bytes. The start entry does: infra's writer sends a `docking-station-set-up` root with
+an empty body (`infra/intersyntactic-docking-station/start_entry/bin/start_entry.dart`), so
+a rerun is `AlreadyRecorded`, never a second start entry (which would stop the station).
+That writer exits 3 on `AlreadyRecorded`, so the setup unit counts 3 as success. For a source
 added later, the add-source step writes the marker before that source's relay unit is
 started. The module reads its marker and waits until it exists; waiting past a bound exits
 with its own status (section 6), so a source with no marker fails its unit. Every event before the marker is answered
