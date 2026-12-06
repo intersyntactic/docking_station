@@ -84,10 +84,11 @@ answered".
 The tip rule doesn't look at kinds. Any user the sender table lets write some kind may
 extend a chain no trajectory owns, so a Teams module that can read WhatsApp events (only a
 `reads:` grant gives it an event's id) could write a `teams-translated` entry whose previous
-is a WhatsApp event. It would take the tip; WhatsApp's answer is refused not-tip, and could
-only be written after it. The station would then read an answer of the wrong source for
-that event, and the one-answer-per-event rule would no longer hold. The station can't see
-this, since it doesn't read the event's kind.
+is a WhatsApp event. It would take the tip, and WhatsApp's answer would be refused not-tip.
+The runner never writes after a tip that isn't its own, so the event stays unanswered (the
+watcher in section 6 sees it), and an answer's event is always its previous. The station
+would decide the squatter as a Teams answer, and it can't tell, since it doesn't read the
+event's kind.
 
 The structural fix is in the logbook: an `extends: <kind> <root kind…>` line in the sender
 table, keyed on the chain's root kind, with every other ordinary kind refused on an
