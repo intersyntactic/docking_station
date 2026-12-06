@@ -102,7 +102,10 @@ whose tip it can't read or whose body differs from what it computed.
 ## 5. Every answer is decided
 
 The station decides every answer it reads, from the logbook's beginning. The start entry no
-longer filters anything.
+longer filters anything. A restart doesn't decide anything twice: the station rebuilds what
+it has decided from its own decisions (`DecidedSoFar`, `service/lib/src/run.dart`), and its
+decisions chain, so a decision sent again is `AlreadyRecorded` and taken as written. That
+stays as it is.
 
 A filter by the answer's position would lose messages. A relay can write in the seconds
 before setup writes the start entry, and the module can answer before it too; the station
@@ -160,8 +163,13 @@ WhatsApp today). There is no step where the station reads both kinds. A station 
 compiled translators in and a program writing answers must never both be deciding for one
 source.
 
-The set of sources lives in three places: the station's config, the sender table and the
-station's `reads:` grants. A deploy check confirms the three agree.
+The set of sources lives in four places: the station's config, the module's sender line,
+the station's `reads:` grant and the module's own `reads:` grant. One manifest, owned by
+infra, generates all four, so they can't disagree (PR 30, section 4).
+
+Only Teams and WhatsApp are compiled in today (`service/lib/src/compiled_in_translators.dart`),
+so they are the two programs this window needs. Slack and GitHub arrive later as programs
+(tasks 79 and 30), each a manifest entry.
 
 ## Temper record
 
