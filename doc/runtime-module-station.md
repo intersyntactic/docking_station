@@ -1,6 +1,6 @@
 # A translator as a program: the station side of the runtime-module wire
 
-Status: proposal, not built. The station side of the runtime-module wire. The module side
+Status: proposal, not built; temper round 1 folded (RECAST). The station side of the runtime-module wire. The module side
 is whatsapp_module's `doc/runtime-module.md`
 (https://github.com/intersyntactic/whatsapp_module/pull/30); the two go to /design-temper
 together, and nothing is built on this wire before that.
@@ -32,80 +32,104 @@ The `<source>-translated` kind's name is fixed in one place, beside `RelayedEven
 
 ## 2. What an answer is, to the station
 
-An answer's body is `{"event": <hex hash>, "translated": <translated event> | {"case":
-"nothing-to-admit"}}`, read with the decoder docking_station_api already has for the
-translated event an admission carries. The station believes three things about an answer and
-checks none of them against a relayed event, since it reads none:
+An answer is a `<source>-translated` entry whose **previous is the relayed event it
+answers**, and whose body is `{"translated": <translated event>}`, `{"case":
+"nothing-to-admit"}` or `{"case": "event-unreadable"}`, read with the decoder
+docking_station_api already has for the translated event an admission carries.
 
-- **Its source** is the answer's kind. The sender table lets one user write each
-  `<source>-translated` kind, so the kind is vouched for, never the body.
-- **The event it answers** is the module's claim. The station can't check that the hash
-  names an entry, or one of the same source. That is within the trust the module already
-  has: a module that invents a hash can cause only the admissions it could cause by
-  translating.
-- **What it translates to** is the module's, as it is today.
+Chaining the answer to its event moves three things from belief into the logbook:
+
+- **The event exists.** The logbook refuses an entry whose previous names no entry
+  (`refused unknown`), before any other check. A module can't invent a hash.
+- **One answer per event.** Every relayed event is a root (is_relay writes it with no
+  previous, `relay/lib/src/relay_server.dart:414`), so it is a one-entry chain whose tip is
+  itself, and the logbook adds an entry only at a chain's tip. The first answer becomes the
+  tip. A retry with the same bytes is `refused duplicate <first>`; a different second answer
+  is `refused not-tip <first>`. Neither is written.
+- **Its source** is the answer's kind, which the sender table lets one user write.
+
+What the station still takes on trust is **what the event translates to**, as it does today,
+and **that the event is of the answer's source** (section 4).
+
+`event-unreadable` is the module saying it could not read the relayed body. It is kept
+apart from nothing-to-admit, which says the module read it and found nothing to admit, and
+carries no part of the body or of why.
 
 ## 3. Which entry a decision names
 
 Today each decision names the relayed event's entry (`DecidedAtEvent.event`). After this
-change it names **the answer's entry**: the entry the station read, and whose source the
-sender table vouches for. The relayed event stays reachable through the answer's `event`
-field, so the chain decision → answer → relayed event is still there to follow.
+change it names **the answer's entry**: the entry the station read, whose kind the sender
+table vouches for. The relayed event is the answer's previous, so the chain
+decision → answer → relayed event is still there to follow.
 
-This is the hole in naming the claimed hash instead. If decisions named the relayed event,
-and the first answer per event were found by that hash alone, a WhatsApp module could write
-an answer claiming a Teams event's hash; the station would decide it first and then treat
-Teams' real answer as a duplicate. A module could suppress another source's events. Naming
-the answer, and keying the first-answer rule by source, closes that.
+Two station-written fields name that entry, and both change together:
+`DecidedAtEvent.event` and `CallSettingsChosen.event`. The airlock joins them: it maps each
+admission's entry to its trajectory and looks a settings choice's entry up in that map
+(`airlock/lib/src/airlock.dart`, `admittedEventOf`). The join holds as long as both name the
+answer. Each is renamed `answer`, so no reader keeps the old meaning under the old name, and
+the airlock's map is renamed with them. agent_loop and trajectory_runner read neither.
 
 Mission and trajectory ids don't move: they are derived from the decision entry's own hash
 (`MissionId.startedBy`, `TrajectoryId.startedBy` in
 `docking_station_api/lib/src/trajectory_followers.dart`), not from the event's.
 
-## 4. The first answer per event
+## 4. One answer per event, and the one hole in it
 
-The station takes the first answer per **(source, claimed event hash)** and decides it. A
-later answer with the same pair gets a decision that names it and the first:
-`AnswerRepeated(answer, first: <first answer's entry>)`, not admitted. Recording it rather
-than skipping it keeps the station's invariant: every entry it reads that could be decided
-gets exactly one decision, so "read but not decided" always means "not yet".
+Because the logbook writes one answer per event (section 2), the station needs no rule of
+its own for a second answer: it can't meet one. There is no `AnswerRepeated`. The module's
+crash race (PR 30, section 3), where it sends, dies before the acknowledgement, and sends
+again, ends in `refused duplicate` or `refused not-tip`, which the runner takes as "already
+answered".
 
-The module's crash race (PR 30, section 3) is the case this is for, so the rule is
-load-bearing. The second answer there is byte-identical, so today's (address, key) rule
-(`DuplicateEvent`) would usually catch it too, but not for nothing-to-admit answers, which
-have no address, and not if a module upgrade in the same logbook changed a translation.
-One rule, keyed on what the answer says it answers, covers every case.
+The tip rule doesn't look at kinds. Any user the sender table lets write some kind may
+extend a chain no trajectory owns, so a Teams module that can read WhatsApp events (only a
+`reads:` grant gives it an event's id) could write a `teams-translated` entry whose previous
+is a WhatsApp event. It would take the tip; WhatsApp's answer is refused not-tip, and could
+only be written after it. The station would then read an answer of the wrong source for
+that event, and the one-answer-per-event rule would no longer hold. The station can't see
+this, since it doesn't read the event's kind.
 
-## 5. The start entry
+The structural fix is in the logbook: an `extends: <kind> <root kind…>` line in the sender
+table, keyed on the chain's root kind, with every other ordinary kind refused on an
+untrajectoried chain. logbook-87 sizes it as one parser case and one check, inside its
+chain-ownership rework; it is deny by default, so the station's own decision chains need
+their lines too. It is a logbook design change, so it is Nick's call, and nothing is built
+on this wire before it lands. Until it does, the runner stops loudly on a not-tip whose tip
+it can't read or whose body differs from what it computed.
 
-The station decides every answer whose entry comes after its start entry, and none before.
-The event's position doesn't enter into it; the station can't see it.
+## 5. Every answer is decided
 
-The old rule, "decide only events after start", served two things that are gone. Translators
-learned state from events before the start; state now lives in the module. And a station
-could be set up on a logbook that already had history; every breaking upgrade now starts a
-fresh logbook, and setup writes the start entry (`service/bin/docking_station.dart`). The one
-case left: a relay writes in the seconds before setup writes the start entry, and the module
-answers after it. That message is then decided. It is a real message to the bot, so deciding
-it is right, not a leak, and no ordering promise is asked of provisioning.
+The station decides every answer it reads, from the logbook's beginning. The start entry no
+longer filters anything.
 
-A source added to a running station is read from the logbook's beginning, and its answers
-after the start entry are decided, backlog included, which is what happens today when a
-translator is added. If a late-added source shouldn't answer its backlog, that is a
-start-per-source rule, and nothing in this design needs one yet.
+A filter by the answer's position would lose messages. A relay can write in the seconds
+before setup writes the start entry, and the module can answer before it too; the station
+would skip that answer, and the module, seeing it answered, would never write another. The
+filter's two reasons are gone: translators learned state from events before the start, and
+state now lives in the module; and a station could join a logbook with history, and every
+breaking upgrade now starts a fresh logbook with the station's setup.
+
+A source added to a logbook that is already running is the case still open: its module
+would answer its whole backlog, and the station would admit it. Nick's call (task 1):
+either sources change only with a new logbook, or a module answers events from before its
+first start as not admitted.
 
 ## 6. Answers it can't read, and missing answers
 
 An answer whose body the station can't decode gets a decision, `AnswerUnreadable(answer)`,
-not admitted, and the service logs it at ERROR. It does not stop the station. One broken
-module mustn't stop admission for every source, and a restart would meet the same entry the
-same way. It is kept apart from nothing-to-admit, which is a module saying it read the event
-and found nothing in it.
+not admitted, and the service logs it at ERROR. It does not stop the station: one broken
+module mustn't stop admission for every source.
 
-A relayed event with no answer is invisible to the station by design. Whether a module is
-down or stuck is the module's to report (it stops loudly on a gap, PR 30 section 2), or
-monitoring's, by comparing the counts of `<source>-event` and `<source>-translated` with
-access the station doesn't have.
+The decision is final, so it must come only from a module bug, never from two programs
+built on different wires. The station and every module program lock the same
+docking_station_api minor, checked at deploy beside `bin/subscribed_kinds.dart`.
+
+A relayed event with no answer is invisible to the station by design: it reads no events.
+A module that is down produces no gap and reports nothing, so this needs a watcher that may
+read both kinds. Its test, not a count compare (repeats and all-unreadable sources both
+fool counts): every event has an answer, the unanswered events are a suffix younger than a
+set bound, and any `AnswerUnreadable` or `event-unreadable` pages. Who runs it is Nick's
+call (task 1).
 
 ## 7. What leaves docking_station_api, and what stays
 
@@ -114,32 +138,36 @@ access the station doesn't have.
 - **Goes:** `NoTranslatorForSource`. The station reads answers only from the sources it is
   configured for, so it never meets an event with no translator. With no backward
   compatibility, its wire case goes too.
-- **New:** the answer's wire (`TranslationAnswer`: the claimed event hash, and a translated
-  event or nothing-to-admit), `AnswerRepeated`, `AnswerUnreadable`, and the
-  `<source>-translated` kind.
-- **Changes meaning:** `DecidedAtEvent.event` names the answer's entry. The field should be
-  renamed to say so (`answer`), so no reader keeps the old meaning under the old name.
+- **New:** the answer's wire (`TranslationAnswer`: a translated event, nothing-to-admit or
+  event-unreadable), `AnswerUnreadable`, a not-admitted decision for `event-unreadable`, and
+  the `<source>-translated` kind.
+- **Renamed:** `DecidedAtEvent.event` and `CallSettingsChosen.event` become `answer`
+  (section 3).
 - **The runner** is its own package, so docking_station_api doesn't take the logbook client.
 
 ## 8. Moving over
 
 This is a breaking change on both sides, so it moves in one breaking-upgrade window, on a
-new logbook: the station release that reads answers, and a module program for every source
-the station admits (Teams and WhatsApp today). There is no step where the station reads
-both kinds. A station that compiled translators in and a program writing answers must never
-both be deciding for one source.
+new logbook: the station release that reads answers, the airlock release that reads the
+renamed fields, and a module program for every source the station admits (Teams and
+WhatsApp today). There is no step where the station reads both kinds. A station that
+compiled translators in and a program writing answers must never both be deciding for one
+source.
 
-## Open questions for the temper
+The set of sources lives in three places: the station's config, the sender table and the
+station's `reads:` grants. A deploy check confirms the three agree.
 
-1. Does anything downstream look up a decision's `event` id as a relayed event: agent_loop,
-   the airlock, trajectory_runner? If so, it follows one more link, through the answer, or
-   the decision also carries the claimed event hash.
-2. `AnswerRepeated` and `AnswerUnreadable` are two new not-admitted cases. Should both be
-   written, or is a log line enough for a repeat, since its first is decided?
-3. Does an answer start its own chain or chain to its event (PR 30, open question 3)? The
-   station doesn't care, as long as it can read the answer's kind and id.
-4. github-relay-f9's task 26 is settling the entry format and reader access. This design
-   needs from it only that `reads:` can grant the station `<source>-translated` without
-   `<source>-event`.
-5. With modules no longer compiled in, is a source the station isn't configured for a
-   mistake worth noticing (answers no one reads), and whose job is that?
+## Temper record
+
+Round 1 (6 Dec): RECAST from all four families, no DISSOLVE. The folds above are what came
+of it: answers chain to their events (the logbook holds one answer per event), the start
+filter is gone, `event-unreadable` is new, both `event` fields are renamed, the wire is
+locked at deploy, and two calls are left for Nick. Round 2 strikes this version.
+
+## Open questions
+
+1. Nick: the logbook's `extends:` rule (section 4), recommended by logbook-87.
+2. Nick: a source added to a running logbook (section 5).
+3. Nick: who watches for events with no answer (section 6).
+4. github-relay-f9's task 26 is settling reader access. This design needs from it only that
+   `reads:` can grant the station `<source>-translated` without `<source>-event`.
