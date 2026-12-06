@@ -34,8 +34,9 @@ The `<source>-translated` kind's name is fixed in one place, beside `RelayedEven
 
 An answer is a `<source>-translated` entry whose **previous is the relayed event it
 answers**, and whose body is `{"translated": <translated event>}`, `{"case":
-"nothing-to-admit"}` or `{"case": "event-unreadable"}`, read with the decoder
-docking_station_api already has for the translated event an admission carries.
+"nothing-to-admit"}`, `{"case": "event-unreadable"}` or `{"case":
+"before-module-started"}`, read with the decoder docking_station_api already has for the
+translated event an admission carries.
 
 Chaining the answer to its event moves three things from belief into the logbook:
 
@@ -85,8 +86,8 @@ The tip rule doesn't look at kinds. Any user the sender table lets write some ki
 extend a chain no trajectory owns, so a Teams module that can read WhatsApp events (only a
 `reads:` grant gives it an event's id) could write a `teams-translated` entry whose previous
 is a WhatsApp event. It would take the tip, and WhatsApp's answer would be refused not-tip.
-The runner never writes after a tip that isn't its own, so the event stays unanswered (the
-watcher in section 6 sees it), and an answer's event is always its previous. The station
+The runner never writes after a tip that isn't its own: it stops, its unit stays failed and
+Nick is alerted (section 6), and an answer's event is always its previous. The station
 would decide the squatter as a Teams answer, and it can't tell, since it doesn't read the
 event's kind.
 
@@ -94,9 +95,9 @@ The structural fix is in the logbook: an `extends: <kind> <root kind…>` line i
 table, keyed on the chain's root kind, with every other ordinary kind refused on an
 untrajectoried chain. logbook-87 sizes it as one parser case and one check, inside its
 chain-ownership rework; it is deny by default, so the station's own decision chains need
-their lines too. It is a logbook design change, so it is Nick's call, and nothing is built
-on this wire before it lands. Until it does, the runner stops loudly on a not-tip whose tip
-it can't read or whose body differs from what it computed.
+their lines too. Nick ruled yes (6 Dec): it lands with the next breaking upgrade, holding
+from the new logbook's first entry. Until a logbook has it, the runner stops on a not-tip
+whose tip it can't read or whose body differs from what it computed.
 
 ## 5. Every answer is decided
 
@@ -110,10 +111,12 @@ filter's two reasons are gone: translators learned state from events before the 
 state now lives in the module; and a station could join a logbook with history, and every
 breaking upgrade now starts a fresh logbook with the station's setup.
 
-A source added to a logbook that is already running is the case still open: its module
-would answer its whole backlog, and the station would admit it. Nick's call (task 1):
-either sources change only with a new logbook, or a module answers events from before its
-first start as not admitted.
+A source added to a logbook that is already running doesn't admit its backlog. On its first
+run a module writes a `<source>-translator-started` root with a fixed body, so a second one
+is `refused duplicate`, and answers every event before that marker `{"case":
+"before-module-started"}` (PR 30). The station decides that answer not admitted. It needs no
+start of its own per source: the module's marker is the line, and the answer says which side
+of it the event was.
 
 ## 6. Answers it can't read, and missing answers
 
@@ -126,11 +129,12 @@ built on different wires. The station and every module program lock the same
 docking_station_api minor, checked at deploy beside `bin/subscribed_kinds.dart`.
 
 A relayed event with no answer is invisible to the station by design: it reads no events.
-A module that is down produces no gap and reports nothing, so this needs a watcher that may
-read both kinds. Its test, not a count compare (repeats and all-unreadable sources both
-fool counts): every event has an answer, the unanswered events are a suffix younger than a
-set bound, and any `AnswerUnreadable` or `event-unreadable` pages. Who runs it is Nick's
-call (task 1).
+A module that is down is systemd's to see (Nick, 6 Dec). A crash restarts it; a deliberate
+stop (a gap, a replay that disagrees with history, a foreign tip) exits with a code in
+`RestartPreventExitStatus`, so the unit stays failed; `WatchdogSec` catches a hang; and a
+failed unit alerts Nick through infra's Telegram bot. A watcher that reads both kinds (every
+event answered, the unanswered events a young suffix, any unreadable answer paging) is a
+later improvement, not a prerequisite.
 
 ## 7. What leaves docking_station_api, and what stays
 
@@ -139,9 +143,10 @@ call (task 1).
 - **Goes:** `NoTranslatorForSource`. The station reads answers only from the sources it is
   configured for, so it never meets an event with no translator. With no backward
   compatibility, its wire case goes too.
-- **New:** the answer's wire (`TranslationAnswer`: a translated event, nothing-to-admit or
-  event-unreadable), `AnswerUnreadable`, a not-admitted decision for `event-unreadable`, and
-  the `<source>-translated` kind.
+- **New:** the answer's wire (`TranslationAnswer`: a translated event, nothing-to-admit,
+  event-unreadable or before-module-started), `AnswerUnreadable`, not-admitted decisions for
+  `event-unreadable` and `before-module-started`, and the `<source>-translated` and
+  `<source>-translator-started` kinds.
 - **Renamed:** `DecidedAtEvent.event` and `CallSettingsChosen.event` become `answer`
   (section 3).
 - **The runner** is its own package, so docking_station_api doesn't take the logbook client.
@@ -163,12 +168,11 @@ station's `reads:` grants. A deploy check confirms the three agree.
 Round 1 (6 Dec): RECAST from all four families, no DISSOLVE. The folds above are what came
 of it: answers chain to their events (the logbook holds one answer per event), the start
 filter is gone, `event-unreadable` is new, both `event` fields are renamed, the wire is
-locked at deploy, and two calls are left for Nick. Round 2 strikes this version.
+locked at deploy. Nick then ruled the three calls it left: the logbook's `extends:` rule
+(section 4), a module's own started marker for a late source (section 5), and systemd for a
+module that is down (section 6). Round 2 strikes this version.
 
 ## Open questions
 
-1. Nick: the logbook's `extends:` rule (section 4), recommended by logbook-87.
-2. Nick: a source added to a running logbook (section 5).
-3. Nick: who watches for events with no answer (section 6).
-4. github-relay-f9's task 26 is settling reader access. This design needs from it only that
+1. github-relay-f9's task 26 is settling reader access. This design needs from it only that
    `reads:` can grant the station `<source>-translated` without `<source>-event`.
