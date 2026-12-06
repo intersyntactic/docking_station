@@ -91,13 +91,20 @@ Nick is alerted (section 6), and an answer's event is always its previous. The s
 would decide the squatter as a Teams answer, and it can't tell, since it doesn't read the
 event's kind.
 
-The structural fix is in the logbook: an `extends: <kind> <root kind…>` line in the sender
-table, keyed on the chain's root kind, with every other ordinary kind refused on an
-untrajectoried chain. logbook-87 sizes it as one parser case and one check, inside its
-chain-ownership rework; it is deny by default, so the station's own decision chains need
-their lines too. Nick ruled yes (6 Dec): it lands with the next breaking upgrade, holding
-from the new logbook's first entry. Until a logbook has it, the runner stops on a not-tip
-whose tip it can't read or whose body differs from what it computed.
+The structural fix is in the logbook: an `extends: <kind> <previous kind…>` line in the
+sender table, keyed on **the kind of the entry being extended**, with every other ordinary
+kind refused on an untrajectoried chain. `extends: whatsapp-translated whatsapp-event` lets
+an answer follow only an event, and since no line names `whatsapp-translated` as a kind that
+may be extended, an answer is terminal. Keyed on the chain's root instead, event → answer →
+second answer would pass, since its root is still the event, and the station would decide
+the second answer as another admission. It is deny by default, so the station's own
+decision chains need lines for each kind they extend. logbook-87 sizes it as one parser
+case and one check, inside its chain-ownership rework.
+
+Nick ruled yes, keyed on the previous kind (6 Dec). It is a **prerequisite**: this wire
+ships only on a logbook created with the rule, in the same breaking upgrade. The runner
+still stops on a not-tip whose tip it can't read or whose body differs from what it
+computed, but on such a logbook neither can happen without a bug.
 
 ## 5. Every answer is decided
 
@@ -114,12 +121,25 @@ filter's two reasons are gone: translators learned state from events before the 
 state now lives in the module; and a station could join a logbook with history, and every
 breaking upgrade now starts a fresh logbook with the station's setup.
 
-A source added to a logbook that is already running doesn't admit its backlog. On its first
-run a module writes a `<source>-translator-started` root with a fixed body, so a second one
-is `refused duplicate`, and answers every event before that marker `{"case":
-"before-module-started"}` (PR 30). The station decides that answer not admitted. It needs no
-start of its own per source: the module's marker is the line, and the answer says which side
-of it the event was.
+A source added to a logbook that is already running doesn't admit its backlog. Each source
+has a `<source>-translator-started` root with a fixed body, written by setup, never by the
+module (Nick, 6 Dec). For the sources a logbook starts with, setup writes them as the
+logbook's first entries, beside the start entry, before any relay can write. For a source
+added later, the add-source step writes it before that source's relay may write. The module
+reads its marker and waits until it exists. Every event before the marker is answered
+`{"case": "before-module-started"}` (PR 30), which the station decides not admitted. If the
+module wrote the marker on its first run, every module on a fresh logbook would be on its
+first run, and whatever a relay wrote before its module started would be dropped. The
+station needs no start of its own per source: the marker is the line, and the answer says
+which side of it the event was.
+
+Setup also records each source's module version as a caret range (`is_whatsapp_module
+^0.1.0`), and a module program outside its range exits. A change of what an event means
+is a breaking release of the module, so semver's breaking bump is the signal, and a patch
+(a relay-only fix, say) doesn't force a new logbook. The station doesn't read that record;
+it belongs to setup and the modules. Named tradeoff: this relies on a module treating any
+change of meaning, including what it learns from events, as breaking. Replay's answer
+comparison stays as the backstop.
 
 ## 6. Answers it can't read, and missing answers
 
@@ -133,8 +153,12 @@ docking_station_api minor, checked at deploy beside `bin/subscribed_kinds.dart`.
 
 A relayed event with no answer is invisible to the station by design: it reads no events.
 A module that is down is systemd's to see (Nick, 6 Dec). A crash restarts it; a deliberate
-stop (a gap, a replay that disagrees with history, a foreign tip) exits with a code in
-`RestartPreventExitStatus`, so the unit stays failed; `WatchdogSec` catches a hang; and a
+stop exits with a code in `RestartPreventExitStatus`, so the unit stays failed. The codes
+(PR 30, section 4): 10 a gap, 11 a version outside its range or a replay that disagrees
+with history, 12 a foreign tip, 13 a translator that threw, 14 an answer the shared decoder
+can't read back. A throw is a bug, not bad input: it never becomes `event-unreadable`, so a
+translator that throws on everything fails its unit instead of answering everything and
+admitting nothing. `WatchdogSec` catches a hang; and a
 failed unit alerts Nick through infra's Telegram bot. A watcher that reads both kinds (every
 event answered, the unanswered events a young suffix, any unreadable answer paging) is a
 later improvement, not a prerequisite.
@@ -178,7 +202,13 @@ of it: answers chain to their events (the logbook holds one answer per event), t
 filter is gone, `event-unreadable` is new, both `event` fields are renamed, the wire is
 locked at deploy. Nick then ruled the three calls it left: the logbook's `extends:` rule
 (section 4), a module's own started marker for a late source (section 5), and systemd for a
-module that is down (section 6). Round 2 strikes this version.
+module that is down (section 6).
+
+Round 2 (6 Dec): RECAST from all four families, no DISSOLVE. Folded: `extends:` keyed on
+the previous entry's kind, as a prerequisite (section 4); setup writes the started markers
+and records each module's caret version range (section 5); a throw exits 13 (section 6);
+restart idempotency stated (section 5); one manifest for the source set (section 8). Nick
+ruled all four calls it raised. Round 3 strikes this version.
 
 ## Open questions
 
