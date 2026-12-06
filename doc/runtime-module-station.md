@@ -60,8 +60,11 @@ carries no part of the body or of why.
 
 Today each decision names the relayed event's entry (`DecidedAtEvent.event`). After this
 change it names **the answer's entry**: the entry the station read, whose kind the sender
-table vouches for. The relayed event is the answer's previous, so the chain
-decision → answer → relayed event is still there to follow.
+table vouches for. The decision names the answer in a body field, and the relayed event is
+the answer's previous, so decision → answer → relayed event is still there to follow. That
+is a field and a previous, not one logbook chain: a decision extends the station's own chain
+(its previous is the station's last decision, or its start entry,
+`service/lib/src/run.dart`), never the answer.
 
 Two station-written fields name that entry, and both change together:
 `DecidedAtEvent.event` and `CallSettingsChosen.event`. The airlock joins them: it maps each
@@ -97,9 +100,12 @@ kind refused on an untrajectoried chain. `extends: whatsapp-translated whatsapp-
 an answer follow only an event, and since no line names `whatsapp-translated` as a kind that
 may be extended, an answer is terminal. Keyed on the chain's root instead, event → answer →
 second answer would pass, since its root is still the event, and the station would decide
-the second answer as another admission. It is deny by default, so the station's own
-decision chains need lines for each kind they extend. logbook-87 sizes it as one parser
-case and one check, inside its chain-ownership rework.
+the second answer as another admission. A kind named on the left of a line must also have a
+previous of a listed kind, so a `whatsapp-translated` written as a root, with no event at
+all, is refused too. It is deny by default, so the station's own chain needs lines: each
+decision kind, the rules version and the settings choice extend the start entry or a
+decision kind. The manifest (section 8) generates every line. logbook-87 sizes it as one
+parser case and one check, inside its chain-ownership rework.
 
 Nick ruled yes, keyed on the previous kind (6 Dec). It is a **prerequisite**: this wire
 ships only on a logbook created with the rule, in the same breaking upgrade. The runner
@@ -124,17 +130,22 @@ breaking upgrade now starts a fresh logbook with the station's setup.
 A source added to a logbook that is already running doesn't admit its backlog. Each source
 has a `<source>-translator-started` root with a fixed body, written by setup, never by the
 module (Nick, 6 Dec). For the sources a logbook starts with, setup writes them as the
-logbook's first entries, beside the start entry, before any relay can write. For a source
-added later, the add-source step writes it before that source's relay may write. The module
-reads its marker and waits until it exists. Every event before the marker is answered
+logbook's first entries, beside the start entry. The logbook accepts writes before setup has
+written them, so the order is a deploy rule: relay units start only after a one-shot setup
+unit has written the start entry and markers (systemd `After=` and `Requires=`). For a source
+added later, the add-source step writes the marker before that source's relay unit is
+started. The module reads its marker and waits until it exists; waiting past a bound exits
+with its own status (section 6), so a source with no marker fails its unit. Every event before the marker is answered
 `{"case": "before-module-started"}` (PR 30), which the station decides not admitted. If the
 module wrote the marker on its first run, every module on a fresh logbook would be on its
 first run, and whatever a relay wrote before its module started would be dropped. The
 station needs no start of its own per source: the marker is the line, and the answer says
 which side of it the event was.
 
-Setup also records each source's module version as a caret range (`is_whatsapp_module
-^0.1.0`), and a module program outside its range exits. A change of what an event means
+The marker's body carries the source's module version as a caret range (`is_whatsapp_module
+^0.1.0`), so one setup-owned record says both where the source starts and which builds may
+answer for it. A module program outside the range exits. Two marker entries for one source
+(different bytes make a second root, not a duplicate) also stop the program. A change of what an event means
 is a breaking release of the module, so semver's breaking bump is the signal, and a patch
 (a relay-only fix, say) doesn't force a new logbook. The station doesn't read that record;
 it belongs to setup and the modules. Named tradeoff: this relies on a module treating any
@@ -155,18 +166,28 @@ A relayed event with no answer is invisible to the station by design: it reads n
 A module that is down is systemd's to see (Nick, 6 Dec). A crash restarts it; a deliberate
 stop exits with a code in `RestartPreventExitStatus`, so the unit stays failed. The codes
 (PR 30, section 4): 10 a gap, 11 a version outside its range or a replay that disagrees
-with history, 12 a foreign tip, 13 a translator that threw, 14 an answer the shared decoder
-can't read back. A throw is a bug, not bad input: it never becomes `event-unreadable`, so a
-translator that throws on everything fails its unit instead of answering everything and
-admitting nothing. `WatchdogSec` catches a hang; and a
-failed unit alerts Nick through infra's Telegram bot. A watcher that reads both kinds (every
+with history or a second marker, 12 a foreign tip, 13 a translator that threw, 14 an answer
+the shared decoder can't read back, 15 no marker within the bound. A throw is a bug, not bad
+input: it never becomes `event-unreadable`, so a translator that throws on everything fails
+its unit instead of answering everything and admitting nothing. `WatchdogSec` catches a
+hang; the runner signals it on every stepped event and every acknowledgement, so a long
+healthy replay is never taken for one. A failed unit alerts Nick through infra's Telegram
+bot.
+
+Named tradeoff: `AnswerUnreadable` records and moves on rather than halting the station.
+Decoding before send (14) and the deploy lock make it unreachable short of a bug, and
+halting would stop every source for one module's fault. Its ERROR line takes the same alert
+path. A watcher that reads both kinds (every
 event answered, the unanswered events a young suffix, any unreadable answer paging) is a
 later improvement, not a prerequisite.
 
 ## 7. What leaves docking_station_api, and what stays
 
-- **Stays:** `TranslatesRelayedEvents` (modules implement it, the runner drives it), the
-  translated-event wire, and every decision case except the next one.
+- **Stays:** the translated-event wire, and every decision case except the next one.
+- **Changes:** `TranslatesRelayedEvents` (modules implement it, the runner drives it): `step`
+  gains a typed "body unreadable" outcome, which the runner answers `event-unreadable`,
+  and `step` is a pure function of the old state and the event. A throw is no longer how a
+  translator says it can't read something.
 - **Goes:** `NoTranslatorForSource`. The station reads answers only from the sources it is
   configured for, so it never meets an event with no translator. With no backward
   compatibility, its wire case goes too.
@@ -208,7 +229,15 @@ Round 2 (6 Dec): RECAST from all four families, no DISSOLVE. Folded: `extends:` 
 the previous entry's kind, as a prerequisite (section 4); setup writes the started markers
 and records each module's caret version range (section 5); a throw exits 13 (section 6);
 restart idempotency stated (section 5); one manifest for the source set (section 8). Nick
-ruled all four calls it raised. Round 3 strikes this version.
+ruled all four calls it raised.
+
+Round 3 (6 Dec, the last the temper allows): RECAST from all four families, no DISSOLVE,
+so the design is provisional, not certified. Every finding was local. Folded: a translated
+root is refused (section 4); the station's chain and its `extends:` lines are named
+(sections 3 and 4); relays start after setup (section 5); the caret rides in the marker,
+and a second marker or a missing one stops the module (sections 5 and 6); the watchdog is
+signalled per step; `step` gains an unreadable outcome (section 7). Open with Nick: every
+translator fix that changes a recorded answer means a new logbook for the whole system.
 
 ## Open questions
 
