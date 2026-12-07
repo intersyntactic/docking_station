@@ -2,7 +2,7 @@ name: is_docking_station_service
 description: >-
   The docking station run as a service: it reads the logbook through its
   read socket and sends each decision through its write socket.
-version: 0.15.4
+version: 0.16.0
 repository: https://github.com/intersyntactic/docking_station
 publish_to: none
 
@@ -20,12 +20,15 @@ dependencies:
   # An entry's kind and a write's refusal, which is_logbook_client doesn't
   # re-export.
   is_logbook_format: ^0.5.0
+  # A relayed event, its source and its key, which is_docking_station_api
+  # doesn't re-export.
+  is_relayed_event_vocabulary: ^0.4.0
   is_shapes: ^0.7.0
-  is_teams_module: ^0.0.31
+  is_teams_module: ^0.1.0
   is_whatsapp_module: ^0.0.9
 
 dev_dependencies:
   # Tests build a settings choice's model, sign-in and effort.
-  is_model_vocabulary: ^0.5.1
+  is_model_vocabulary: ^0.6.1
   lints: ^6.1.0
   test: ^1.33.0

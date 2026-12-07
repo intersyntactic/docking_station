@@ -16,6 +16,8 @@ import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show EventKey;
 import 'package:is_shapes/is_shapes.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
 import 'package:test/test.dart';
