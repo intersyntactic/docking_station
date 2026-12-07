@@ -22,7 +22,7 @@ library;
 
 import 'dart:io';
 
-import 'package:docking_station_service/docking_station_service.dart';
+import 'package:is_docking_station_service/is_docking_station_service.dart';
 import 'package:is_docking_station_api/is_docking_station_api.dart'
     show OperatorName;
 import 'package:is_logbook_client/is_logbook_client.dart';

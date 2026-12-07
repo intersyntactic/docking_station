@@ -10,7 +10,7 @@ library;
 
 import 'dart:io';
 
-import 'package:docking_station_service/docking_station_service.dart';
+import 'package:is_docking_station_service/is_docking_station_service.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 
 void main(List<String> arguments) {

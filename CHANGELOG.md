@@ -1,39 +1,365 @@
-The changelog of `is_docking_station`, tagged `vX.Y.Z`. Its last version is
-0.3.0: after it, the readings and decisions went on as
-`is_admission_vocabulary`, now `is_docking_station_api`
-(`docking_station_api/CHANGELOG.md`), and the
-engine moved into the service (`service/CHANGELOG.md`).
+Each version is tagged `is_docking_station_service-vX.Y.Z` on the commit it
+is built from, and a deploy names the tag. Versions up to 0.15.4 were built
+from the `service/` folder as `docking_station_service` and are tagged
+`docking_station_service-vX.Y.Z`.
+
+## Unreleased
+
+The service is the repo's root package, renamed `is_docking_station_service`,
+and `is_docking_station_api` moved to its own repo,
+https://github.com/intersyntactic/docking_station_api. The programs and what
+they do don't change.
+
+## 0.15.4
+
+On is_logbook_client ^0.9.0 and is_logbook_format ^0.2.3, for the logbook
+0.8.0 window, with is_relay 0.14.2 carrying client ^0.9.0 to
+is_teams_module 0.0.31. Client 0.9.0 reads the write socket's answer with
+the format's `WriteAnswer`; the bytes on the wire don't change, and
+`WriteRefused.why` stays, so the service's code doesn't change. A test
+that built a `WriteRefused` from free text now builds the refusal the
+logbook sends for a kind its sender table doesn't give the user. Every
+other dependency is held at 0.15.3's versions, and
+bin/subscribed_kinds.dart prints the same lines.
+
+## 0.15.3
+
+On is_logbook_client ^0.8.0 and is_logbook_format ^0.2.0, for the logbook
+0.8.0 window: every logbook reader must be on client 0.8.0 before the
+logbook can answer `tip` with an entry in no chain. is_relay 0.14.1 carries
+client ^0.8.0 on the 0.14 line, so is_teams_module 0.0.31 stays as it is.
+is_docking_station_api moves to ^0.18.1, the first 0.18 on
+is_logbook_format ^0.2.0, and is_whatsapp_module moves from the
+is_whatsapp_module-v0.0.6 git pin to ^0.0.7 on pub.dev, which changes
+nothing for the service. The service never calls `tip` or switches over a
+read failure, so no code changes.
+
+Under client 0.7+ the logbook grants reads by kind, and a subscription
+naming any kind not granted is refused whole. `dart run
+bin/subscribed_kinds.dart --start-kind=KIND` prints the kinds each command
+subscribes to, one line per command, from the same functions the commands
+subscribe with (`kindsTheDockingStationReads`, `kindsAnOperatorCloseReads`,
+`kindsARulesVersionWriteReads`), so a grant can be checked against the
+release rather than a copied list. The compiled-in translators are now one
+list, `compiledInTranslators`, which both read.
+
+## 0.15.2
+
+On is_logbook_client ^0.6.0, is_relay 0.14.0 and is_teams_module ^0.0.31,
+the window's logbook_client line. is_logbook_client 0.6 no longer
+re-exports `Kind`, `ObjectId`, `EntryId` or `TrajectoryId`, so the service
+imports `ObjectId` from is_content_id ^0.2.0 and `Kind` from
+is_logbook_format ^0.1.0, both now direct dependencies, and `TrajectoryId`
+from is_shapes. No behaviour changes. is_logbook_format stays 0.1.0,
+which is what is_logbook_client 0.6 takes.
+
+## 0.15.1
+
+Only something said makes a message's trajectory. An admitted verdict or
+settings choice names the message it was made on, and that message used to
+be mapped to the trajectory the verdict or choice went on. For a message
+never admitted (an agent's card) or one whose trajectory had closed, a
+later change to it then landed on whatever trajectory was open. Now such a
+change is `ChangeToUnadmittedMessage`, as it is with no verdict or choice
+on it. The lock is 0.15.0's, byte for byte.
+
+## 0.15.0
+
+On the checked_json 0.5 / is_shapes 0.7 line: is_docking_station_api
+^0.18.0, is_logbook_client ^0.5.0, is_flight_rules ^0.17.0,
+is_conversation_vocabulary ^0.3.3, is_teams_module ^0.0.30 and
+is_whatsapp_module at its is_whatsapp_module-v0.0.6 tag. The lock holds the
+call-settings window's set: is_shapes 0.7.0 (not 0.7.1) and
+is_web_request_vocabulary 0.1.1.
+
+WhatsApp's Cloud translator (0.0.6) now reads a message with a malformed
+`group_id` as nothing to admit, where it became a one-to-one chat with the
+sender, and an out-of-range timestamp as no time, where it threw out of
+`step`.
+
+- A person's settings choice, `PersonChoseCallSettings`, is admitted onto
+  the trajectory open at its address, as a verdict is, or is
+  `SettingsChoiceHasNoTrajectory` where none is open.
+- An admitted choice owes a `call-settings-chosen` entry, built from the
+  admission alone, which the service writes next, after the admission in
+  the decisions' chain, before deciding any other event. It subscribes to
+  those entries and takes them back in, so a choice whose entry never got
+  in (the service stopped between the two writes) is written when it
+  starts again, one already in is never written again, and two services
+  racing write the same bytes.
+- An unreadable `call-settings-chosen` entry stops it, as an unreadable
+  decision does.
+- An ended mission is over: after a `MissionEnded`, its addresses go back
+  to the mission rule, which may start a new mission there with its own
+  makeup. Before, the next message continued inside the ended mission with
+  its old makeup. Nothing decides a `MissionEnded` yet, so no running
+  logbook changes.
+- `call-settings-chosen` is refused as the start entry's kind, as event,
+  decision and rules-version kinds are.
+
+Readers first: the airlock and the loop launcher must be deployed on
+ds-api 0.16 or later before this service runs, since it writes
+`call-settings-chosen` entries and new translated-event cases.
+
+## 0.14.3
+
+is_flight_rules ^0.16.0, with no code change. Its only break renames
+`choiceRowFor` to `choiceUnderRules`, which the service does not call; the
+rules-table and makeup parsing it does use is unchanged.
+
+is_web_address_vocabulary re-locked from 0.1.3 to 0.1.4: `Origin.parse`
+refuses a port outside 1 to 65535, and one too big for an int no longer
+throws past `decodeOrigin` with the port's digits as its source.
+
+## 0.14.2
+
+Re-locked only, with no code change: is_sign_in_vocabulary and
+is_web_address_vocabulary 0.1.2 to 0.1.3, so the rules-table batch window
+locks one version of each across its programs. sign_in 0.1.3 changes only
+its README. web_address 0.1.3 stops its refusals repeating a refused value,
+which can be a signed address holding a token. Every other locked version
+is 0.14.1's.
+
+## 0.14.1
+
+Re-locked only, with no code change: is_teams_module ^0.0.27 from pub.dev,
+where 0.14.0 took 0.0.26 by git ref. 0.0.27's code and lock are 0.0.26's;
+only its version and its publish_to differ. The airlock in the same window
+(is_airlock-v0.9.0) locks 0.0.27, and the window refuses two versions of
+one module.
+
+## 0.14.0
+
+The rules-table set: is_docking_station_api ^0.15.0, is_flight_rules
+^0.15.0, is_relay 0.11.0, is_airlock_api 0.28.0, is_conversation_vocabulary
+^0.3.0, teams_module 0.0.26 and whatsapp_module 0.0.5. It includes 0.13.0's
+change, the mission address from is_conversation_vocabulary, since 0.13.0
+was never tagged.
+
+Breaking for deploys:
+- `--flight-rules=` is gone. `--trajectory-makeup=` names the makeup file,
+  `{"default": <makeup>, "byMissionAddress": {"<address>": <makeup>}}`,
+  each flight_rules' `TrajectoryMakeup`, read strictly. An admission that
+  starts a mission or a trajectory carries the makeup where it carried
+  rules.
+- The service decides nothing until the logbook holds a `rules-version`
+  entry. `bin/write_rules_version.dart --rules-table=PATH` writes one, as
+  the `sets-rules-for-operator` user, chained to the newest version. Write
+  version 1 before the first start. An exit 75 (sent, answer lost) is
+  settled with the `--resend-after=<hex|first>` it prints, which resends
+  after the same version or refuses once another came after it; re-running
+  without it would put the version after any written since.
+- The service logs `rules version <hex> read` for each version and, once,
+  that it is caught up with none and deciding nothing.
+
+Decisions are the api's sealed admission cases. The turn rule is asked
+with the service's own `WhereSaidGoes`.
+
+## 0.12.1
+
+Re-locked only, with no code change, so the api 0.11 window's builds agree
+on every shared package: teams_module v0.0.20 (commit f55aa72, pinned by
+sha), checked_json 0.4.2 and is_web_request_vocabulary 0.1.1, the versions
+is_airlock-v0.8.0 locks. checked_json 0.4.0 could overflow the stack on
+deeply nested JSON; this service reads only logbook entries and its own
+files, so it was not exposed. Deploys in the same window and order as
+0.12.0.
+
+## 0.12.0
+
+The 0.11 set: is_docking_station_api ^0.11.0, is_flight_rules ^0.12.0,
+teams_module v0.0.19 (commit e8f7774, pinned by sha) and whatsapp_module
+0.0.1 (commit 5e639e1), which bring is_relay 0.8.0 and is_airlock_api
+0.26.0. is_effects is no longer in the tree.
+
+**Deploys with every reader of admissions on api 0.11, or after them,
+never before.** Every message said now carries `forTheAgent`, and every
+decision `"decisionFormat": 1`; a reader on api 0.10 refuses both. The
+readers are agent_loop, loop_launcher (is_loop_launcher-v0.7.1) and the
+airlock. A 0.11 reader also reads every entry already written, so the
+readers can go first. The Teams relay doesn't need to move: relayed
+entries are unchanged.
+
+**A message starts a turn when its module says it is for the agent.**
+`EverySaidStartsATurn` is replaced by `StartsATurnWhenForTheAgent`: a
+message starts a turn when it was said where every message is for the
+agent, or it mentions the agent, or it replies to the agent. One that
+does none of these, or whose module can't tell, is admitted and read but
+starts no turn. Teams says every message is for the agent, since its app
+is delivered only one-to-one messages and @mentions, so Teams behaves as
+before.
+
+**WhatsApp's events are taken beside Teams'** (source `whatsapp`). A
+one-to-one chat is for the agent. A Cloud API group says not known,
+because Meta's group webhooks carry no mentions, so a group's messages
+are read but start no turn.
+
+**A redelivered event leaves a translator's state as it was.** Before, a
+retry of an earlier event could put back the state it had produced, so
+an edit could be undone by a redelivery of the message it edited.
+
+## 0.11.0
+
+The 0.10 set: is_docking_station_api ^0.10.0, is_conversation_vocabulary
+^0.2.0 (in place of is_conversation_shapes), checked_json ^0.4.0,
+is_flight_rules ^0.11.0 and teams_module v0.0.18 (commit 7f478bf, pinned by sha because the tag is annotated), which bring is_relay
+0.7.0, is_effects 0.19.0 and is_airlock_api 0.25.0. The checked_json 0.3
+step is skipped (agreed with infra, 28 Nov).
+
+**Deploys with every reader of admissions on api 0.10, or after them,
+never before.** Admissions this service writes now carry a
+`conversationKind` on every message said, and a Slack reply endpoint is
+written `with-pinned-body-fields`. A reader on api 0.8 or 0.9 refuses both.
+The readers are agent_loop, loop_launcher (is_loop_launcher-v0.7.0) and
+the airlock. A 0.10 reader also reads every entry already written, so the
+readers can go first.
+
+Teams messages say their kind of conversation: one-to-one, group chat, or
+not known (a channel, which a bot activity can't tell apart). Nothing acts
+on the kind yet.
+
+**The config file and the flight-rules file are now read refusing an
+object that names a key twice.** Before, the last value won without a
+word. A file with a repeated key now stops the service at startup, naming
+the file. syd's live files and infra main's copies were checked on
+28 Nov and have none.
+
+## 0.10.0
+
+On teams_module v0.0.16 (commit de3f348, pinned by sha because the tag is
+annotated), up from v0.0.13. That brings is_relay 0.5.1, which writes with
+is_logbook_client ^0.4.0, the same client this service reads with. v0.0.15
+couldn't be used: its is_relay 0.5.0 locks client 0.3.0.
+
+**Deploys together with the Teams relay on v0.0.16.** From v0.0.15 on, a
+`teams-event` entry holds a projection (`"projection": 1` and only the
+fields the module reads), and this service reads it strictly. An entry the
+older relay wrote, a raw Teams activity, now reads as nothing to admit,
+including on a replay from the start of the logbook. A relay left on
+v0.0.13 against this service would have every Teams event decided
+`translator-found-nothing`, with no error raised.
+
+Also from v0.0.14: a reply footer counts the turn and the step. The api
+stays on ^0.8.0 and checked_json on 0.2.x, since teams_module hasn't moved
+to api 0.9 yet. The is_lint_rules plugin is loaded, with no findings.
+
+## 0.9.0
+
+On is_logbook_client ^0.4.0, which reads is_logbook 0.5.0's entry lines,
+now with a trajectory word on each. 0.8.0's client 0.3.0 refuses every
+entry from a 0.5.0 logbook, and this one reads only 0.5.0's, so it deploys
+together with the logbook's move to 0.5.0.
+
+Also off is_reply_vocabulary, onto its new name
+is_conversation_reply_vocabulary: is_docking_station_api ^0.8.0, which no
+longer re-exports the reply types, is_flight_rules ^0.9.0 with is_effects
+0.17.0, and teams_module v0.0.13.
+
+## 0.8.0
+
+The ReplyEndpoint window's build, on the set frozen at 25 Nov 16:51 AEDT
+so all five builds in it lock the same versions: is_docking_station_api
+^0.7.0 with is_reply_vocabulary 0.2.0 (JSON unchanged), is_flight_rules
+^0.7.0 (JSON unchanged apart from refusing a badly formed tool name) with
+is_effects 0.15.0, and teams_module v0.0.11. Goes live under the same
+condition as 0.6.0, which never deployed; 0.7.0 was never released.
+
+## 0.6.0
+
+On is_docking_station_api ^0.5.0 and teams_module v0.0.9, for the
+ReplyEndpoint window. A start entry's reply endpoint is the sealed
+`ReplyEndpoint` (`{"case": "under-web-address", ...}`), which 0.5.x's
+readers can't read and 0.5.x wrote in a form this can't read, so it goes
+live only while the logbook holds no start entries, alongside the airlock,
+agent_loop and loop_launcher releases that read the same form.
+
+## 0.5.1
+
+- On teams_module v0.0.8, the commit the flight_rules 0.6.0 window deploys,
+  so every build in it locks one teams_module.
+
+## 0.5.0
+
+On is_flight_rules ^0.6.0, and is_effects 0.14.3 through it. The rules
+config must be in 0.6.0's shape: each mission's rules carry `givenTools`
+(an empty list is valid), and a query option is
+`{"name", "presence", "wordsFrom"}` under `queryOptions`. The service reads
+the config with `FlightRules.fromJson` and refuses to start on a file it
+can't read, and 0.6.0 reads no 0.5.0 rules, so it starts only where no
+trajectory was started under 0.5.0 rules.
+
+## 0.4.1
+
+- On teams_module v0.0.7, the commit the fresh-logbook window deploys, so
+  every build in it locks one teams_module. Its translator reads events as
+  v0.0.5's did: the "Close trajectory" message action it drops already
+  admitted nothing.
+
+## 0.4.0
+
+Starts only on a fresh logbook: its entries are is_docking_station_api
+0.4.0's and its rules are is_flight_rules 0.5.0's, neither of which reads
+the earlier versions'.
+
+- On is_docking_station_api ^0.4.0: a module gives a translator
+  (`TranslatesRelayedEvents`), and `runDockingStation` takes `translators:`
+  where it took `readings:`. The decisions it writes carry
+  `translatedEvent`, and `no-translator-for-source` and
+  `translator-found-nothing`.
+- It subscribes to the events of its translators' sources alone, each the
+  entries of `<source>-event`, so only the relay the sender table lets
+  write that kind can give it an event. An event from a source it has no
+  translator for is never received, so never decided. A translator added
+  later is given its source's events from the start entry on. A body that
+  names its own source is `no-translator-for-source`.
+- An admission that starts a mission or a trajectory writes its translated
+  event's reply endpoint beside its rules, as the contract's
+  `EventAdmittedToMission` does.
+- On is_flight_rules ^0.5.0: the rules config must be in its shape, since
+  the service reads each mission's rules with `FlightRules.fromJson` and
+  refuses to start on a file it can't read.
+- On the teams_module whose `TeamsEventTranslator` implements the new
+  interface, and on is_effects ^0.14.0 through it. The dependency override
+  for teams_module's vocabulary is gone.
 
 ## 0.3.0
 
-- Every reading names the bot the event was sent to, `addressedTo`, an
-  `ActorId` the external system verified (such as the audience of the token
-  Teams signed it with), or null when the module can't verify one. On the
-  wire it is `"addressedTo"` in the reading, left out when null. A reader on
-  0.2.0 refuses a reading that has it, so move every reader to 0.3.0 before
-  deploying a module that fills it.
+- `bin/close_trajectory.dart`: an operator closes one trajectory from
+  outside its conversation, as a `TrajectoryClosedByOperator` on the docking
+  station's own chain. It takes the mission from the docking station's
+  decisions, refuses a trajectory that isn't open, and reads the chain again
+  when the running docking station decided first. Exits 0 closed, 1 not
+  open, 64 bad arguments, 65 not sent, 75 may or may not be in.
+- The docking station takes an operator's close back like any decision: it
+  forgets the trajectory, so the next message at its address starts a new
+  one in the same mission.
+- On is_admission_vocabulary ^0.3.0 and is_logbook_client ^0.3.0. teams_module
+  stays pinned at v0.0.2 under a dependency override, since it declares
+  ^0.1.0 but builds against 0.3.0 unchanged.
+- Must be deployed before any operator's close is written: 0.2.0 reads one
+  as a decision it can't read, and exits 65.
 
 ## 0.2.0
 
-- A person can close a trajectory. The reading `PersonAskedToCloseTrajectory`
-  (who asked, and the message they picked it on) is decided as
-  `TrajectoryClosed`, an entry of the logbook's kind `trajectory-closed`
-  naming the trajectory and its mission, or declined as
-  `close-asked-at-address-with-no-trajectory`. The trajectory is found by its
-  address, so a close picked on the agent's own reply or card counts. The
-  address's next message starts a new trajectory in the same mission.
-- Breaking: `AddressedEvent` now sits between `EventReading` and
-  `AdmissibleEvent`, holding the address, key and sender, and has the new
-  reading as its second case. `encodeReading` and `decodeReading` take and
-  give an `AddressedEvent`. `AdmissionDecision` and `EventNotAdmittedToMission`
-  each gain a case, so exhaustive switches over them need one more arm.
+- The engine lives here: `decide`, `DecidedSoFar`, the rules and
+  `runDockingStation` moved in from is_docking_station, which is retired.
+- The rule for whether an address starts a mission is
+  `DecidesWhichAddressStartsAMission`, formerly `JourneyRule`.
+- Takes the readings and decisions from is_admission_vocabulary 0.1.0 on
+  pub.dev, like every other reader, with no path override. Pins teams_module
+  v0.0.2, which imports the same.
+- The logbook is called the logbook throughout: `RecordNoRestartChanges` is
+  `LogbookNoRestartChanges`, and the stop message says "the logbook's
+  subscription ended". The start entry's writer is infra's `logbook-setup`.
+- No change to what it decides or writes.
 
 ## 0.1.0
 
-- First release on pub.dev. Reads events from the logbook in order and writes
-  one decision for each: admitted to a mission (starting a trajectory, on one,
-  or into a mission), not admitted, or the mission ended.
-- `readTrajectoryStart` in `path_start.dart`, the airlock's narrow reader of a
-  trajectory's start entry.
-- On is_shapes ^0.6.0, is_conversation_shapes ^0.8.3, is_annotation_shapes
-  ^0.3.2, is_logbook ^0.2.1 and is_logbook_client ^0.2.0.
+- The first versioned release of the docking station service.
+- Flight rules are chosen by mission address: `--flight-rules` reads
+  `{"default", "byMissionAddress"}`, each an is_flight_rules 0.3.0
+  `FlightRules` with a required starting model.
+- On is_docking_station 0.3.0. Pins teams_module v0.0.1, where every reading
+  names the bot it was sent to (`addressedTo`) and a "Close trajectory"
+  action on any message closes the trajectory at its address.
+- A test builds the program with every module it pins.

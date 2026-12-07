@@ -13,24 +13,23 @@ for the world. The docking station decides what comes into one. On the way
 back, it only says which address an answer goes to: sending the answer is an
 effect, so the airlock decides that.
 
-## Two packages
+## This repo and its contract
 
-| Folder | Package | What it is | Tags |
-|---|---|---|---|
-| `docking_station_api/` | `is_docking_station_api`, on pub.dev (formerly `is_admission_vocabulary`) | The docking station's contract, what other repos import: the events a module translates, the decisions recorded, and their logbook encoding | `is_docking_station_api-vX.Y.Z` |
-| `service/` | `docking_station_service`, never published | The docking station itself: how it decides, the rules it runs under, and the program | `docking_station_service-vX.Y.Z` |
+This repo is `is_docking_station_service`, never published: how the
+docking station decides, the rules it runs under, and its programs. Its
+contract, what other repos import (the events a module translates, the
+decisions recorded, and their logbook encoding), is `is_docking_station_api`
+on pub.dev, in its own repo,
+[docking_station_api](https://github.com/intersyntactic/docking_station_api).
 
 A package other repos import never contains a service. So the service
 takes the contract from pub.dev like every other reader, and nothing
-imports the service. A deploy names a `docking_station_service-vX.Y.Z`
+imports the service. A deploy names an `is_docking_station_service-vX.Y.Z`
 tag. Every tag is `<package>-v<version>`, named for the package's pubspec
-name: `is_docking_station-v0.1.0` to `v0.3.0` for the package this repo
-published before the split, and `is_admission_vocabulary-vX.Y.Z` for the
-api's versions up to 0.3.0.
-
-The service still takes it as `is_admission_vocabulary`, because the Teams
-module it builds with does: a class from one package is a different type
-from the same-named class in the other, so both move together.
+name: `docking_station_service-vX.Y.Z` for the service's versions up to
+0.15.4, built from the `service/` folder, and `is_docking_station-v0.1.0`
+to `v0.3.0` for the library this repo published before the engine moved
+into the service.
 
 ## How a module takes part: it describes, and decides nothing
 
@@ -40,7 +39,7 @@ the translator every event from the module's relay, in the logbook's order.
 For each one, the translator says what it is in the docking station's terms.
 The docking station never reads a module's bytes itself, and the module never
 learns where anything went. The cases a translated event names are in
-`docking_station_api/README.md`.
+[docking_station_api's README](https://github.com/intersyntactic/docking_station_api#readme).
 
 A translator gives one answer per event and carries state from one event to
 the next, which the docking station never looks inside, because some events
@@ -80,7 +79,7 @@ The start entry, `docking-station-set-up`, is written once at setup by
 infra's `logbook-setup` user, never by the docking station.
 
 An operator closes a trajectory from outside its conversation with
-`service/bin/close_trajectory.dart`, a command that runs once on the
+`bin/close_trajectory.dart`, a command that runs once on the
 docking station's machine. It reads the docking station's decisions, takes
 the trajectory's mission from them, and adds the close to the same chain,
 naming no event. It runs as its own user, which the logbook's sender table
@@ -91,7 +90,7 @@ chain's tip, reads the other's entry, and goes on.
 
 What may leave the machine is the newest `rules-version` entry, a version
 of flight_rules' rules table, which the airlock reads. An operator writes
-each with `service/bin/write_rules_version.dart --rules-table=PATH`, as its
+each with `bin/write_rules_version.dart --rules-table=PATH`, as its
 own user, `sets-rules-for-operator`, the only one the sender table lets send
 that kind. Each version names the one before as previous, so the versions
 are one chain. When a send's answer is lost, it is settled by resending
