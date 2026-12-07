@@ -34,7 +34,7 @@ abstract interface class DecidesWhichAddressStartsAMission {
   /// A [TrajectoryMakeup], so only a valid one can start a mission. The
   /// docking station records it, as its `toJson` writes it, in the entry
   /// that starts the mission, and copies that into each entry that starts
-  /// one of its trajectories, where loop_launcher reads it.
+  /// one of its trajectories, where trajectory_runner reads it.
   TrajectoryMakeup? takeIn(AdmissibleEvent first);
 }
 

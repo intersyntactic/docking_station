@@ -22,6 +22,8 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         WriteResult,
         Written;
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show EventKey, RelayedEvent, RelayedEventSource;
 
 import 'decide.dart';
 import 'decided.dart';

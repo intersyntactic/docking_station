@@ -16,6 +16,8 @@ import 'package:is_logbook_format/is_logbook_format.dart'
     show Kind, RefusedKindForUser;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show EventKey, RelayedEvent, RelayedEventSource, encodeRelayedEvent;
 import 'package:is_shapes/is_shapes.dart' show ActorId, DecidedBy, TrajectoryId;
 import 'package:test/test.dart';
 

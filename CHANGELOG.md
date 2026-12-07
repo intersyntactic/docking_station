@@ -3,12 +3,35 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
-## Unreleased
+## 0.16.0
 
-The service is the repo's root package, renamed `is_docking_station_service`,
+For the dispatch cutover: one fresh logbook, on is_logbook 0.10.0. The
+service is the repo's root package, renamed `is_docking_station_service`,
 and `is_docking_station_api` moved to its own repo,
-https://github.com/intersyntactic/docking_station_api. The programs and what
-they do don't change.
+https://github.com/intersyntactic/docking_station_api.
+
+On is_logbook_format ^0.5.0, is_logbook_client ^0.11.0,
+is_docking_station_api ^0.23.0, is_conversation_vocabulary ^0.6.0,
+is_flight_rules ^0.22.0, is_teams_module ^0.1.0 and is_whatsapp_module
+^0.0.9. is_relayed_event_vocabulary ^0.4.0 is a direct dependency, since
+the api no longer passes `RelayedEvent`, `RelayedEventSource` and
+`EventKey` through. bin/subscribed_kinds.dart prints the same lines as
+0.15.4.
+
+is_logbook 0.10.0 refuses an entry on a chain no trajectory owns unless an
+`extends:` line lets its kind follow the previous entry's kind. The
+logbook's sender table needs these lines for the station:
+
+    once: docking-station-set-up
+    extends: <kind> docking-station-set-up event-admitted-to-mission event-not-admitted-to-mission mission-ended trajectory-closed call-settings-chosen
+
+for each of `event-admitted-to-mission`, `event-not-admitted-to-mission`,
+`mission-ended`, `trajectory-closed` and `call-settings-chosen`, and
+
+    extends: rules-version - rules-version
+
+A refusal the station doesn't expect stops it for good, so a line too
+strict stops the station on its first decision.
 
 ## 0.15.4
 
