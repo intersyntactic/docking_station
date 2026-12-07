@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
-import 'package:docking_station_service/docking_station_service.dart';
+import 'package:is_docking_station_service/is_docking_station_service.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_docking_station_api/is_docking_station_api.dart'
     show DockingStationEntryKind;
