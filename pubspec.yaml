@@ -22,7 +22,7 @@ dependencies:
   is_logbook_format: ^0.5.0
   is_shapes: ^0.7.0
   is_teams_module: ^0.0.31
-  is_whatsapp_module: ^0.0.7
+  is_whatsapp_module: ^0.0.9
 
 dev_dependencies:
   # Tests build a settings choice's model, sign-in and effort.
