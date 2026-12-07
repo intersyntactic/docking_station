@@ -29,6 +29,6 @@ dependencies:
 
 dev_dependencies:
   # Tests build a settings choice's model, sign-in and effort.
-  is_model_vocabulary: ^0.6.1
+  is_model_vocabulary: ^0.6.0
   lints: ^6.1.0
   test: ^1.33.0
