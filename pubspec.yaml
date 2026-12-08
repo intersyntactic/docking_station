@@ -24,7 +24,7 @@ dependencies:
   # doesn't re-export.
   is_relayed_event_vocabulary: ^0.4.0
   is_shapes: ^0.7.0
-  is_teams_module: ^0.1.1
+  is_teams_module: ^0.1.2
   is_whatsapp_module: ^0.0.9
 
 dev_dependencies:
