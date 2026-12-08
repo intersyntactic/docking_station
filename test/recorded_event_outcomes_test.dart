@@ -147,6 +147,51 @@ void main() {
     );
   });
 
+  group('the verdict', () {
+    final start = _entry(_startKind, utf8.encode('{}'));
+
+    test(
+      'passes only with an event after the start, every key in bound',
+      () async {
+        final outcomes = await _outcomes([
+          start,
+          _event({'key': 'message:1'}),
+        ]);
+        expect(verdictOf(outcomes!), isA<AllWithinTheBound>());
+      },
+    );
+
+    test(
+      'is nothing checked with no start entry, or nothing after it',
+      () async {
+        final noStart = await _outcomes([
+          _event({'key': 'message:1'}),
+        ]);
+        expect(verdictOf(noStart!), isA<NothingChecked>());
+        final nothingAfter = await _outcomes([
+          _event({'key': 'message:1'}),
+          start,
+        ]);
+        expect(verdictOf(nothingAfter!), isA<NothingChecked>());
+        expect(verdictOf(const []), isA<NothingChecked>());
+      },
+    );
+
+    test('names every key outside the bound, before or after the start', () {
+      final inBound = RecordedEventOutcome(
+        start.id,
+        true,
+        const KeyOutcome('message:1'),
+      );
+      final long = RecordedEventOutcome(start.id, false, KeyOutcome('m' * 601));
+      final verdict = verdictOf([inBound, long]);
+      expect(
+        verdict,
+        isA<OutsideTheBound>().having((v) => v.outcomes, 'outcomes', [long]),
+      );
+    });
+  });
+
   test('the bound takes printable ASCII up to 600, and nothing else', () {
     expect(eventKeyBound.hasMatch('message:1'), isTrue);
     expect(eventKeyBound.hasMatch('a' * 600), isTrue);

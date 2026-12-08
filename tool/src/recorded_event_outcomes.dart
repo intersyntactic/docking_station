@@ -58,6 +58,43 @@ final class RecordedEventOutcome {
   ].join(' ');
 }
 
+/// What a run of [outcomes] shows: [OutsideTheBound] with every key outside
+/// [eventKeyBound], or else [NothingChecked] when no event came after the
+/// start entry, or else [AllWithinTheBound].
+CheckVerdict verdictOf(List<RecordedEventOutcome> outcomes) {
+  final outside = [
+    for (final outcome in outcomes)
+      if (outcome.outcome case KeyOutcome(:final key)
+          when !eventKeyBound.hasMatch(key))
+        outcome,
+  ];
+  if (outside.isNotEmpty) return OutsideTheBound(outside);
+  if (!outcomes.any((o) => o.afterStart)) return const NothingChecked();
+  return const AllWithinTheBound();
+}
+
+/// What the check came to.
+sealed class CheckVerdict {
+  const CheckVerdict();
+}
+
+/// Every key is within the bound, and some event came after the start.
+final class AllWithinTheBound extends CheckVerdict {
+  const AllWithinTheBound();
+}
+
+/// [outcomes] are the events whose keys are outside the bound.
+final class OutsideTheBound extends CheckVerdict {
+  const OutsideTheBound(this.outcomes);
+
+  final List<RecordedEventOutcome> outcomes;
+}
+
+/// No event came after the start entry, so nothing was checked.
+final class NothingChecked extends CheckVerdict {
+  const NothingChecked();
+}
+
 /// Every event of [translators]' sources up to the logbook's `caught-up`,
 /// in order, with what it came to; null when the subscription ends first.
 ///

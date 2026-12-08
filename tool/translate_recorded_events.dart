@@ -16,8 +16,12 @@
 /// would be dropped. Standard error ends with the counts and every key
 /// outside 1 to 600 printable ASCII characters.
 ///
-/// It exits 0 when every key is within that bound; 1 when one is not; 64
-/// for bad arguments; 65 when the subscription ended before it caught up.
+/// It exits 0 when every key is within that bound and at least one event
+/// came after the start entry; 1 when a key is outside the bound; 2 when no
+/// event came after the start entry (no start entry, or a logbook whose
+/// events are of kinds these translators don't read), since then nothing
+/// was checked; 64 for bad arguments; 65 when the subscription ended before
+/// it caught up.
 library;
 
 import 'dart:io';
@@ -61,23 +65,25 @@ Future<void> main(List<String> arguments) async {
   for (final outcome in outcomes) {
     stdout.writeln(outcome.line);
   }
-  final outOfBound = [
-    for (final outcome in outcomes)
-      if (outcome.outcome case KeyOutcome(:final key)
-          when !eventKeyBound.hasMatch(key))
-        outcome,
-  ];
   stderr
     ..writeln('events read: ${outcomes.length}')
     ..writeln(
       'after the start entry: '
       '${outcomes.where((o) => o.afterStart).length}',
-    )
-    ..writeln('keys outside the bound: ${outOfBound.length}');
-  for (final outcome in outOfBound) {
-    stderr.writeln('  ${outcome.line}');
+    );
+  switch (verdictOf(outcomes)) {
+    case OutsideTheBound(outcomes: final outside):
+      stderr.writeln('keys outside the bound: ${outside.length}');
+      for (final outcome in outside) {
+        stderr.writeln('  ${outcome.line}');
+      }
+      exit(1);
+    case NothingChecked():
+      _exit('no event after the start entry, so nothing was checked', 2);
+    case AllWithinTheBound():
+      stderr.writeln('keys outside the bound: 0');
+      exit(0);
   }
-  exit(outOfBound.isEmpty ? 0 : 1);
 }
 
 Never _exit(String why, int code) {
