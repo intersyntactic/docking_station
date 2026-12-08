@@ -22,6 +22,8 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, missionAddress;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
+import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
+    show ProposalCheck;
 
 import 'src/rules.dart';
 
@@ -59,13 +61,13 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
     final json = _object(config, 'the config');
     _onlyKeys(json, const {'addressesLetIn'}, 'the config');
     final addresses = <AddressInExternalSystem>{};
-    for (final text in json.strings('addressesLetIn')) {
+    for (final (i, text) in json.strings('addressesLetIn').indexed) {
       final address =
           AddressInExternalSystem.parse(text) ??
-          (throw JsonFieldException(
-            'addressesLetIn',
+          (throw JsonFieldException.at(
+            json.path.named('addressesLetIn').element(i),
             'addresses: a system, a colon and its id, such as '
-                'teams:19:abc@thread.v2',
+            'teams:19:abc@thread.v2',
           ));
       if (!addresses.add(address)) {
         throw FormatException('$address is named twice');
@@ -119,23 +121,32 @@ final class TrajectoryMakeupByMissionAddress {
   factory TrajectoryMakeupByMissionAddress.parse(String text) {
     final json = _object(text, 'the makeup file');
     _onlyKeys(json, const {'default', 'byMissionAddress'}, 'the makeup file');
+    // Each given tool's proposal is checked by the airlock when it is called;
+    // no published package evaluates a tool's fixed input here yet.
+    const check = ProposalCheck.none;
     final defaultMakeup = TrajectoryMakeup.fromJson(
       json.object('default'),
-      'default',
+      check: check,
+      field: 'default',
     );
-    final byAddress = json.object('byMissionAddress');
     final byMissionAddress = <AddressInExternalSystem, TrajectoryMakeup>{};
-    for (final key in byAddress.keys) {
-      final field = 'byMissionAddress.$key';
+    for (final (:where, :key, value: makeup)
+        in json
+            .object('byMissionAddress')
+            .decodedFields((value) => value.asObject())) {
       final address =
           AddressInExternalSystem.parse(key) ??
-          (throw JsonFieldException(
-            field,
+          (throw JsonFieldException.at(
+            where,
             'keyed by an address: a system, a colon and its id',
           ));
+      if (byMissionAddress.containsKey(address)) {
+        throw JsonFieldException.at(where, 'an address not named before');
+      }
       byMissionAddress[address] = TrajectoryMakeup.fromJson(
-        byAddress.object(key),
-        field,
+        makeup,
+        check: check,
+        field: '$where',
       );
     }
     return TrajectoryMakeupByMissionAddress._(
