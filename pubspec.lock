@@ -309,10 +309,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_teams_module
-      sha256: "2861b83080b4e0e0189e873b07a3b7a461771614d1bef20ec209b20c4888ba59"
+      sha256: "0acf3995f0a22baba4a254c8e24c099c781313a44400aae285fca32f035d008f"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0"
+    version: "0.1.1"
   is_tool_definition_vocabulary:
     dependency: transitive
     description:
