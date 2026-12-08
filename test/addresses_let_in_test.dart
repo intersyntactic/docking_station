@@ -239,6 +239,25 @@ void main() {
       });
     });
 
+    test(
+      'a key that is not an address, named by its position, not its text',
+      () {
+        expect(
+          () => _readMakeups({
+            'default': _closed,
+            'byMissionAddress': {_chat: _open, 'not-an-address': _open},
+          }),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('byMissionAddress{1}'), isNot(contains('not-an'))),
+            ),
+          ),
+        );
+      },
+    );
+
     test('byMissionAddress as a list', () {
       refuses({
         'default': _closed,

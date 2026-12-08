@@ -11,6 +11,8 @@ import 'package:is_docking_station_service/is_docking_station_service.dart';
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
+import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
+    show ProposalCheck;
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_logbook_format/is_logbook_format.dart'
     show Kind, RefusedKindForUser;
@@ -324,6 +326,7 @@ final _makeup = TrajectoryMakeup.fromJson(
     'programsItNeeds': <String>[],
     'givenTools': <Object?>[],
   }),
+  check: ProposalCheck.none,
 );
 
 final class _TakesIn implements DecidesWhichAddressStartsAMission {

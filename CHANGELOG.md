@@ -3,6 +3,26 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.17.0
+
+For the checked_json 0.6 window, on the cutover's logbook. On checked_json
+^0.6.0, is_shapes ^0.8.0, is_logbook_format ^0.5.2, is_logbook_client
+^0.12.0, is_docking_station_api ^0.24.0, is_conversation_vocabulary ^0.8.0,
+is_flight_rules ^0.23.0, is_relayed_event_vocabulary ^0.6.0,
+is_teams_module ^0.2.0 and is_whatsapp_module ^0.2.0, with
+is_tool_definition_vocabulary ^0.11.0 as a new direct dependency.
+bin/subscribed_kinds.dart prints the same lines as 0.16.0.
+
+- An event key is now 1 to 600 printable ASCII characters, no spaces
+  (is_relayed_event_vocabulary 0.6.0). Before deploying on the cutover's
+  logbook, every key its recorded deliveries translate to must pass.
+- A refusal in the config or makeup file names the whole path to the
+  field, and a `byMissionAddress` key by its position
+  (`byMissionAddress{2}`) rather than the key's text. Two keys that name
+  the same address are refused.
+- A makeup's given tools are read with `ProposalCheck.none`: the airlock
+  checks each tool's proposal when it is called, as before.
+
 ## 0.16.0
 
 For the dispatch cutover: one fresh logbook, on is_logbook 0.10.0. The
