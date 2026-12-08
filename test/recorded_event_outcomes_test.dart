@@ -1,0 +1,158 @@
+// What tool/translate_recorded_events.dart reports for each recorded event.
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show AddressInExternalSystem, ConversationKind, SourceMessageId, UserSaid;
+import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_logbook_client/is_logbook_client.dart';
+import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show EventKey, RelayedEvent, RelayedEventSource, encodeRelayedEvent;
+import 'package:is_shapes/is_shapes.dart' show ActorId;
+import 'package:test/test.dart';
+
+import '../tool/src/recorded_event_outcomes.dart';
+
+final _ann = ActorId.parse('teams:t/p')!;
+final _chat = AddressInExternalSystem.parse('test:chat')!;
+final _source = RelayedEventSource.parse('test')!;
+final _startKind = Kind.parse('test-start')!;
+
+Entry _entry(Kind kind, List<int> body) {
+  final bytes = Uint8List.fromList([
+    ...utf8.encode('${kind.name}\n-\n'),
+    ...body,
+  ]);
+  return Entry(
+    id: ObjectId.of(bytes),
+    kind: kind,
+    previous: null,
+    trajectory: null,
+    recorded: bytes,
+  );
+}
+
+Entry _event(Map<String, Object?> what) {
+  final (kind, body) = encodeRelayedEvent(
+    _source,
+    at: DateTime.utc(2026, 12, 8),
+    bytes: Uint8List.fromList(utf8.encode(jsonEncode(what))),
+  );
+  return _entry(kind, body);
+}
+
+/// Reads `{"key": <key>}` as said by [_ann] in [_chat] under that key, and
+/// anything else as nothing to admit. Its state counts the events whose
+/// state it kept.
+final class _Translator implements TranslatesRelayedEvents<int> {
+  final statesGiven = <int>[];
+
+  @override
+  RelayedEventSource get source => _source;
+
+  @override
+  int get start => 0;
+
+  @override
+  (int, TranslatedEvent) step(int state, RelayedEvent event) {
+    statesGiven.add(state);
+    final what = jsonDecode(utf8.decode(event.bytes)) as Map<String, Object?>;
+    if (what case {'key': final String key}) {
+      return (
+        state + 1,
+        MessageSaid(
+          addressInExternalSystem: _chat,
+          containingAddress: null,
+          addressedTo: null,
+          replyEndpoint: null,
+          conversationKind: ConversationKind.notKnown,
+          forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+          key: EventKey.parse(key)!,
+          node: UserSaid(
+            author: _ann,
+            source: SourceMessageId.parse('chat|$key')!,
+            text: 'hi',
+          ),
+        ),
+      );
+    }
+    return (state + 1, const NothingToAdmit());
+  }
+}
+
+Future<List<RecordedEventOutcome>?> _outcomes(
+  List<Entry> entries, {
+  bool caughtUp = true,
+  _Translator? translator,
+}) => recordedEventOutcomes(
+  subscribe: (kinds) => Stream.fromIterable([
+    for (final entry in entries)
+      if (kinds.contains(entry.kind)) entry,
+    if (caughtUp) CaughtUp(entries.lastOrNull?.id),
+  ]),
+  translators: [translator ?? _Translator()],
+  startKind: _startKind,
+);
+
+void main() {
+  test(
+    'each event, in order, with its key, before or after the start',
+    () async {
+      final before = _event({'key': 'message:1'});
+      final start = _entry(_startKind, utf8.encode('{}'));
+      final nothing = _event({'other': true});
+      final after = _event({'key': 'message:2'});
+      final outcomes = (await _outcomes([before, start, nothing, after]))!;
+      expect(
+        [for (final o in outcomes) o.line],
+        [
+          '${before.id.hex} before-start key "message:1"',
+          '${nothing.id.hex} after-start nothing-to-admit',
+          '${after.id.hex} after-start key "message:2"',
+        ],
+      );
+    },
+  );
+
+  test(
+    'a body that is not what a relay records is an unreadable envelope',
+    () async {
+      final broken = _entry(_source.kind, utf8.encode('not a relayed event'));
+      final outcomes = (await _outcomes([broken]))!;
+      expect(outcomes.single.outcome, isA<UnreadableEnvelopeOutcome>());
+    },
+  );
+
+  test(
+    'a redelivery keeps the state from before it, as the station does',
+    () async {
+      final translator = _Translator();
+      await _outcomes([
+        _event({'key': 'message:1'}),
+        _event({'key': 'message:1', 'again': true}),
+        _event({'key': 'message:2'}),
+      ], translator: translator);
+      expect(translator.statesGiven, [0, 1, 1]);
+    },
+  );
+
+  test('nothing when the subscription ends before it caught up', () async {
+    expect(
+      await _outcomes([
+        _event({'key': 'k'}),
+      ], caughtUp: false),
+      isNull,
+    );
+  });
+
+  test('the bound takes printable ASCII up to 600, and nothing else', () {
+    expect(eventKeyBound.hasMatch('message:1'), isTrue);
+    expect(eventKeyBound.hasMatch('a' * 600), isTrue);
+    expect(eventKeyBound.hasMatch('a' * 601), isFalse);
+    expect(eventKeyBound.hasMatch(''), isFalse);
+    expect(eventKeyBound.hasMatch('tab\there'), isFalse);
+    expect(eventKeyBound.hasMatch('café'), isFalse);
+  });
+}
