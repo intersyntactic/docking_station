@@ -108,9 +108,9 @@ void main() {
       expect(
         [for (final o in outcomes) o.line],
         [
-          '${before.id.hex} before-start key "message:1"',
-          '${nothing.id.hex} after-start nothing-to-admit',
-          '${after.id.hex} after-start key "message:2"',
+          '${before.id.hex} test before-start key "message:1"',
+          '${nothing.id.hex} test after-start nothing-to-admit',
+          '${after.id.hex} test after-start key "message:2"',
         ],
       );
     },
@@ -145,6 +145,80 @@ void main() {
       ], caughtUp: false),
       isNull,
     );
+  });
+
+  group('the verdict', () {
+    final start = _entry(_startKind, utf8.encode('{}'));
+
+    test(
+      'passes only with an event after the start, every key in bound',
+      () async {
+        final outcomes = await _outcomes([
+          start,
+          _event({'key': 'message:1'}),
+        ]);
+        expect(verdictOf(outcomes!), isA<AllWithinTheBound>());
+      },
+    );
+
+    test(
+      'is nothing checked with no start entry, or nothing after it',
+      () async {
+        final noStart = await _outcomes([
+          _event({'key': 'message:1'}),
+        ]);
+        expect(verdictOf(noStart!), isA<NothingChecked>());
+        final nothingAfter = await _outcomes([
+          _event({'key': 'message:1'}),
+          start,
+        ]);
+        expect(verdictOf(nothingAfter!), isA<NothingChecked>());
+        expect(verdictOf(const []), isA<NothingChecked>());
+      },
+    );
+
+    test('is nothing checked, naming it, when an expected source has no '
+        'event after the start', () {
+      final other = RelayedEventSource.parse('other')!;
+      final fromTest = RecordedEventOutcome(
+        start.id,
+        _source,
+        true,
+        const KeyOutcome('message:1'),
+      );
+      expect(
+        verdictOf([fromTest], expected: {_source, other}),
+        isA<NothingChecked>().having((v) => v.missing, 'missing', {other}),
+      );
+      expect(
+        verdictOf([fromTest], expected: {_source}),
+        isA<AllWithinTheBound>(),
+      );
+      expect(
+        verdictOf(const [], expected: {other}),
+        isA<NothingChecked>().having((v) => v.missing, 'missing', {other}),
+      );
+    });
+
+    test('names every key outside the bound, before or after the start', () {
+      final inBound = RecordedEventOutcome(
+        start.id,
+        _source,
+        true,
+        const KeyOutcome('message:1'),
+      );
+      final long = RecordedEventOutcome(
+        start.id,
+        _source,
+        false,
+        KeyOutcome('m' * 601),
+      );
+      final verdict = verdictOf([inBound, long]);
+      expect(
+        verdict,
+        isA<OutsideTheBound>().having((v) => v.outcomes, 'outcomes', [long]),
+      );
+    });
   });
 
   test('the bound takes printable ASCII up to 600, and nothing else', () {

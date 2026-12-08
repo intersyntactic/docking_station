@@ -11,7 +11,7 @@ import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EventKey, RelayedEvent;
+    show EventKey, RelayedEvent, RelayedEventSource;
 
 /// The bound is_relayed_event_vocabulary 0.6.0 puts on an event key.
 final eventKeyBound = RegExp(r'^[\x21-\x7e]{1,600}$');
@@ -38,17 +38,25 @@ final class UnreadableEnvelopeOutcome extends Outcome {
   const UnreadableEnvelopeOutcome();
 }
 
-/// The event at [entry], whether it came [afterStart], and its [outcome].
+/// The event at [entry], from [source], whether it came [afterStart], and
+/// its [outcome].
 final class RecordedEventOutcome {
-  const RecordedEventOutcome(this.entry, this.afterStart, this.outcome);
+  const RecordedEventOutcome(
+    this.entry,
+    this.source,
+    this.afterStart,
+    this.outcome,
+  );
 
   final ObjectId entry;
+  final RelayedEventSource source;
   final bool afterStart;
   final Outcome outcome;
 
   /// One line, with a key JSON-quoted so any character in it prints visibly.
   String get line => [
     entry.hex,
+    source.value,
     afterStart ? 'after-start' : 'before-start',
     switch (outcome) {
       KeyOutcome(:final key) => 'key ${jsonEncode(key)}',
@@ -56,6 +64,56 @@ final class RecordedEventOutcome {
       UnreadableEnvelopeOutcome() => 'unreadable-envelope',
     },
   ].join(' ');
+}
+
+/// What a run of [outcomes] shows: [OutsideTheBound] with every key outside
+/// [eventKeyBound]; or else [NothingChecked] when no event came after the
+/// start entry, or none from one of the [expected] sources; or else
+/// [AllWithinTheBound].
+CheckVerdict verdictOf(
+  List<RecordedEventOutcome> outcomes, {
+  Set<RelayedEventSource> expected = const {},
+}) {
+  final outside = [
+    for (final outcome in outcomes)
+      if (outcome.outcome case KeyOutcome(:final key)
+          when !eventKeyBound.hasMatch(key))
+        outcome,
+  ];
+  if (outside.isNotEmpty) return OutsideTheBound(outside);
+  final checked = {
+    for (final outcome in outcomes)
+      if (outcome.afterStart) outcome.source,
+  };
+  if (checked.isEmpty) return NothingChecked(expected);
+  final missing = expected.difference(checked);
+  if (missing.isNotEmpty) return NothingChecked(missing);
+  return const AllWithinTheBound();
+}
+
+/// What the check came to.
+sealed class CheckVerdict {
+  const CheckVerdict();
+}
+
+/// Every key is within the bound, and some event came after the start.
+final class AllWithinTheBound extends CheckVerdict {
+  const AllWithinTheBound();
+}
+
+/// [outcomes] are the events whose keys are outside the bound.
+final class OutsideTheBound extends CheckVerdict {
+  const OutsideTheBound(this.outcomes);
+
+  final List<RecordedEventOutcome> outcomes;
+}
+
+/// No event came after the start entry, or none from each of [missing],
+/// the expected sources with nothing to check.
+final class NothingChecked extends CheckVerdict {
+  const NothingChecked(this.missing);
+
+  final Set<RelayedEventSource> missing;
 }
 
 /// Every event of [translators]' sources up to the logbook's `caught-up`,
@@ -82,6 +140,9 @@ Future<List<RecordedEventOutcome>?> recordedEventOutcomes({
       case Entry(:final kind) when kind == startKind:
         afterStart = true;
       case Entry(:final id, :final kind, :final body):
+        // Subscribed only to these sources' kinds, so every other entry is
+        // one of theirs.
+        final source = RelayedEventSource.ofKind(kind)!;
         final event = RelayedEvent.read(id, kind, body);
         final Outcome outcome = switch (event) {
           null => const UnreadableEnvelopeOutcome(),
@@ -90,7 +151,7 @@ Future<List<RecordedEventOutcome>?> recordedEventOutcomes({
             NothingToAdmit() || null => const NothingToAdmitOutcome(),
           },
         };
-        outcomes.add(RecordedEventOutcome(id, afterStart, outcome));
+        outcomes.add(RecordedEventOutcome(id, source, afterStart, outcome));
     }
   }
   return null;
