@@ -6,22 +6,23 @@
 ///   dart run tool/translate_recorded_events.dart
 ///     --read-socket=PATH      the logbook's read socket
 ///     --start-kind=KIND       the kind of the docking station's start entry
+///     --expect-source=NAME    a source with at least one event after the
+///                             start entry, such as `teams`; repeatable
 ///
-/// Each line is `<entry hex> <before-start|after-start> <outcome>`, where
-/// the outcome is `key <event key>`, `nothing-to-admit`, or
-/// `unreadable-envelope`. Run it under two builds of the service and diff
-/// the outputs to see which events a new build translates differently: an
-/// event whose key changes would not be caught as a redelivery after a
+/// Each line is the entry's hex, its source, `before-start` or
+/// `after-start`, and the outcome: `key` and the event key,
+/// `nothing-to-admit`, or `unreadable-envelope`. Run it under two builds of the service and
+/// diff the outputs to see which events a new build translates differently:
+/// an event whose key changes would not be caught as a redelivery after a
 /// translator swap, and one that goes from a key to `nothing-to-admit`
 /// would be dropped. Standard error ends with the counts and every key
 /// outside 1 to 600 printable ASCII characters.
 ///
-/// It exits 0 when every key is within that bound and at least one event
-/// came after the start entry; 1 when a key is outside the bound; 2 when no
-/// event came after the start entry (no start entry, or a logbook whose
-/// events are of kinds these translators don't read), since then nothing
-/// was checked; 64 for bad arguments; 65 when the subscription ended before
-/// it caught up.
+/// It exits 0 when every key is within that bound and something was
+/// checked; 1 when a key is outside the bound; 2 when nothing was checked:
+/// no event came after the start entry, or none from an `--expect-source`;
+/// 64 for bad arguments; 65 when the subscription ended before it caught
+/// up.
 library;
 
 import 'dart:io';
@@ -30,23 +31,44 @@ import 'package:is_docking_station_service/is_docking_station_service.dart'
     show compiledInTranslators;
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show RelayedEventSource;
 
 import 'src/recorded_event_outcomes.dart';
 
-const _options = {'read-socket', 'start-kind'};
+const _once = {'read-socket', 'start-kind'};
+const _expectSource = 'expect-source';
 
 Future<void> main(List<String> arguments) async {
   final given = <String, String>{};
+  final expected = <RelayedEventSource>{};
+  final translated = {
+    for (final translator in compiledInTranslators) translator.source,
+  };
   for (final argument in arguments) {
     final match = RegExp(r'^--([a-z-]+)=(.+)$').firstMatch(argument);
     final name = match?.group(1);
-    if (match == null || !_options.contains(name)) {
+    final value = match?.group(2);
+    if (match == null || value == null) {
       _exit('unknown argument: $argument', 64);
     }
+    if (name == _expectSource) {
+      final source = RelayedEventSource.parse(value);
+      if (source == null || !translated.contains(source)) {
+        _exit(
+          '--$_expectSource=$value is not one of the translated sources: '
+          '${[for (final s in translated) s.value].join(', ')}',
+          64,
+        );
+      }
+      expected.add(source);
+      continue;
+    }
+    if (!_once.contains(name)) _exit('unknown argument: $argument', 64);
     if (given.containsKey(name)) _exit('--$name given twice', 64);
-    given[name!] = match.group(2)!;
+    given[name!] = value;
   }
-  for (final name in _options) {
+  for (final name in _once) {
     if (!given.containsKey(name)) _exit('--$name is required', 64);
   }
   final startKind =
@@ -65,21 +87,27 @@ Future<void> main(List<String> arguments) async {
   for (final outcome in outcomes) {
     stdout.writeln(outcome.line);
   }
-  stderr
-    ..writeln('events read: ${outcomes.length}')
-    ..writeln(
-      'after the start entry: '
-      '${outcomes.where((o) => o.afterStart).length}',
-    );
-  switch (verdictOf(outcomes)) {
+  stderr.writeln('events read: ${outcomes.length}');
+  for (final source in translated) {
+    final after = outcomes.where((o) => o.afterStart && o.source == source);
+    stderr.writeln('after the start entry, ${source.value}: ${after.length}');
+  }
+  switch (verdictOf(outcomes, expected: expected)) {
     case OutsideTheBound(outcomes: final outside):
       stderr.writeln('keys outside the bound: ${outside.length}');
       for (final outcome in outside) {
         stderr.writeln('  ${outcome.line}');
       }
       exit(1);
-    case NothingChecked():
-      _exit('no event after the start entry, so nothing was checked', 2);
+    case NothingChecked(:final missing):
+      _exit(switch (missing) {
+        _ when missing.isEmpty =>
+          'no event after the start entry, so nothing was checked',
+        _ =>
+          'no event after the start entry from '
+              '${[for (final s in missing) s.value].join(', ')}, '
+              'so nothing of it was checked',
+      }, 2);
     case AllWithinTheBound():
       stderr.writeln('keys outside the bound: 0');
       exit(0);
