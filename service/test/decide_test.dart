@@ -131,8 +131,78 @@ void main() {
     );
   });
 
-  test('a trajectory started in a mission already admitted records the makeup '
-      'the mission started with, without asking the rule again', () {
+  test(
+    'a trajectory started in a mission already admitted records the makeup '
+    'the rule gives its address now, not the one the mission started with',
+    () {
+      final channel = AddressInExternalSystem.parse('test:channel')!;
+      MessageSaid said(String thread, String key) => MessageSaid(
+        addressInExternalSystem: AddressInExternalSystem.parse(
+          'test:channel;$thread',
+        )!,
+        containingAddress: channel,
+        addressedTo: null,
+        replyEndpoint: null,
+        conversationKind: ConversationKind.notKnown,
+        forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+        key: EventKey.parse(key)!,
+        node: UserSaid(
+          author: ActorId.parse('teams:t/p')!,
+          source: SourceMessageId.parse('$thread|$key')!,
+          text: 'hi',
+        ),
+      );
+      final rule = _Counting();
+      final decided = DecidedSoFar();
+      final first = decide(
+        _hash('A'),
+        said('t1', 'a'),
+        decided,
+        missions: rule,
+        turns: _All(),
+      );
+      decided.take(_hash('decision A'), first);
+      final second = decide(
+        _hash('B'),
+        said('t2', 'b'),
+        decided,
+        missions: rule,
+        turns: _All(),
+      );
+      expect(rule.asked, 2);
+      expect(
+        first,
+        isA<SaidStartsTrajectory>()
+            .having((s) => s.mission, 'mission', isA<StartsMission>())
+            .having(
+              (s) => s.trajectoryMakeup.asUncheckedMap(),
+              'trajectoryMakeup',
+              _countedMakeup(1),
+            ),
+      );
+      expect(
+        second,
+        isA<SaidStartsTrajectory>()
+            .having(
+              (s) => s.mission,
+              'mission',
+              isA<InMission>().having(
+                (j) => j.mission,
+                'mission',
+                MissionId.parse(_hash('decision A').hex),
+              ),
+            )
+            .having(
+              (s) => s.trajectoryMakeup.asUncheckedMap(),
+              'trajectoryMakeup',
+              _countedMakeup(2),
+            ),
+      );
+    },
+  );
+
+  test('a trajectory started in a mission whose address the rule no longer '
+      'takes in records the makeup the mission started with', () {
     final channel = AddressInExternalSystem.parse('test:channel')!;
     MessageSaid said(String thread, String key) => MessageSaid(
       addressInExternalSystem: AddressInExternalSystem.parse(
@@ -150,13 +220,12 @@ void main() {
         text: 'hi',
       ),
     );
-    final rule = _Counting();
     final decided = DecidedSoFar();
     final first = decide(
       _hash('A'),
       said('t1', 'a'),
       decided,
-      missions: rule,
+      missions: _Counting(),
       turns: _All(),
     );
     decided.take(_hash('decision A'), first);
@@ -164,40 +233,21 @@ void main() {
       _hash('B'),
       said('t2', 'b'),
       decided,
-      missions: rule,
+      missions: _TakesNothingIn(),
       turns: _All(),
-    );
-    expect(rule.asked, 1);
-    expect(
-      first,
-      isA<SaidStartsTrajectory>().having(
-        (s) => s.mission,
-        'mission',
-        isA<StartsMission>(),
-      ),
     );
     expect(
       second,
-      isA<SaidStartsTrajectory>()
-          .having(
-            (s) => s.mission,
-            'mission',
-            isA<InMission>().having(
-              (j) => j.mission,
-              'mission',
-              MissionId.parse(_hash('decision A').hex),
-            ),
-          )
-          .having(
-            (s) => s.trajectoryMakeup.asUncheckedMap(),
-            'trajectoryMakeup',
-            _countedMakeup(1),
-          ),
+      isA<SaidStartsTrajectory>().having(
+        (s) => s.trajectoryMakeup.asUncheckedMap(),
+        'trajectoryMakeup',
+        _countedMakeup(1),
+      ),
     );
   });
 
   test('after a mission ends, its address starts a new trajectory in the '
-      'same mission, with the same makeup', () {
+      'same mission, with the makeup the rule gives it now', () {
     final channel = AddressInExternalSystem.parse('test:channel')!;
     MessageSaid said(String key) => MessageSaid(
       addressInExternalSystem: AddressInExternalSystem.parse(
@@ -245,11 +295,9 @@ void main() {
       again.mission,
       isA<InMission>().having((j) => j.mission, 'mission', mission),
     );
-    expect(
-      again.trajectoryMakeup.asUncheckedMap(),
-      first.trajectoryMakeup.asUncheckedMap(),
-    );
-    expect(rule.asked, 1);
+    expect(first.trajectoryMakeup.asUncheckedMap(), _countedMakeup(1));
+    expect(again.trajectoryMakeup.asUncheckedMap(), _countedMakeup(2));
+    expect(rule.asked, 2);
   });
 
   test('a close closes only its thread\'s trajectory; the thread\'s next '
@@ -411,8 +459,8 @@ void _joinsAndChanges() {
   );
 
   test('a join starts its mission, on no trajectory; a later join goes into '
-      'it, and something said in it starts a trajectory with the join\'s '
-      'makeup', () {
+      'it, and something said in it starts a trajectory with the makeup the '
+      'rule gives it now', () {
     final rule = _Counting();
     final decided = DecidedSoFar();
     AdmissionDecision step(String key, AddressedEvent translated) {
@@ -452,10 +500,12 @@ void _joinsAndChanges() {
           .having(
             (s) => s.trajectoryMakeup.asUncheckedMap(),
             'trajectoryMakeup',
-            _countedMakeup(1),
+            _countedMakeup(3),
           ),
     );
-    expect(rule.asked, 1);
+    // Asked for each: the join into the mission asks too, though a join
+    // starts no trajectory, so its makeup goes nowhere.
+    expect(rule.asked, 3);
   });
 
   test('a change goes on the trajectory its message went on, and a change to '
@@ -493,4 +543,10 @@ final class _Counting implements DecidesWhichAddressStartsAMission {
 
   @override
   TrajectoryMakeup takeIn(AdmissibleEvent first) => _makeup(['p${++asked}']);
+}
+
+/// Takes no address in: a makeup file that no longer lists it.
+final class _TakesNothingIn implements DecidesWhichAddressStartsAMission {
+  @override
+  TrajectoryMakeup? takeIn(AdmissibleEvent first) => null;
 }

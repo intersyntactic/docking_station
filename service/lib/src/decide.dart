@@ -23,7 +23,9 @@ import 'rules.dart';
 /// into its mission, on no trajectory, and something said on its address's
 /// trajectory, marked with whether the turn rule says it starts a turn, or
 /// on a new one when it does. A mission not yet started is started only when
-/// [missions] takes it in.
+/// [missions] takes it in. A new trajectory takes the makeup [missions] gives
+/// its mission's address now, so a changed makeup file reaches the next
+/// trajectory started after a restart.
 ///
 /// Every decision it makes is [DecidedBy.rules]: nothing here asks the
 /// person.
@@ -179,7 +181,8 @@ AdmissionDecision decide(
 /// The mission [first]'s address goes in, with its trajectory makeup: the
 /// mission of what it sits within (or of itself, when it sits within
 /// nothing) when that has started; a new one when [rule] starts one; null
-/// when it doesn't.
+/// when it doesn't. The makeup is the one [rule] gives now, or the one the
+/// mission started with when [rule] no longer takes its address in.
 (MissionPlacement, JsonObject)? _mission(
   AdmissibleEvent first,
   DecidedSoFar decided,
@@ -190,7 +193,10 @@ AdmissionDecision decide(
     containingAddress: first.containingAddress,
   ),
 )) {
-  final mission? => (InMission(mission), decided.makeupOf(mission)),
+  final mission? => (
+    InMission(mission),
+    rule.takeIn(first)?.toJson() ?? decided.makeupOf(mission),
+  ),
   null => switch (rule.takeIn(first)) {
     final makeup? => (const StartsMission(), makeup.toJson()),
     null => null,

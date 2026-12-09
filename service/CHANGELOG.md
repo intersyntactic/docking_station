@@ -1,5 +1,15 @@
-Each version is tagged `service-vX.Y.Z` on the commit it is built from, and a
-deploy names the tag.
+Each version is tagged `docking_station_service-vX.Y.Z` on the commit it is
+built from, and a deploy names the tag.
+
+## 0.14.4
+
+From 0.14.2, with its lock; 0.14.3 was never deployed. A new trajectory in
+a mission already started takes the makeup the makeup file gives the
+mission's address now, not the one the mission started with, so a tool
+added to the file reaches the next trajectory started after a restart.
+When the file no longer lists the address, the mission's own makeup is
+kept. A trajectory already open keeps its makeup, and a recorded decision
+is never decided again.
 
 ## 0.14.2
 

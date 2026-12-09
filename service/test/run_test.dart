@@ -11,7 +11,8 @@ import 'package:docking_station_service/docking_station_service.dart';
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart';
-import 'package:is_shapes/is_shapes.dart' show ActorId, DecidedBy, TrajectoryId;
+import 'package:is_shapes/is_shapes.dart'
+    show ActorId, DecidedBy, MissionId, TrajectoryId;
 import 'package:test/test.dart';
 
 final ann = ActorId.parse('teams:t/p')!;
@@ -266,11 +267,25 @@ final _makeup = TrajectoryMakeup.fromJson(
 );
 
 final class _TakesIn implements DecidesWhichAddressStartsAMission {
-  const _TakesIn();
+  const _TakesIn([this.makeup]);
+
+  /// The makeup it gives every address; [_makeup] when null.
+  final TrajectoryMakeup? makeup;
 
   @override
-  TrajectoryMakeup takeIn(AdmissibleEvent first) => _makeup;
+  TrajectoryMakeup takeIn(AdmissibleEvent first) => makeup ?? _makeup;
 }
+
+/// [_makeup] that may run [program] too: a makeup file changed since the
+/// mission started.
+TrajectoryMakeup _makeupGiving(String program) => TrajectoryMakeup.fromJson(
+  JsonObject.of({
+    'programsNetwork': 'noNetworkOfTheirOwn',
+    'programsItMayRun': [program],
+    'programsItNeeds': <String>[],
+    'givenTools': <Object?>[],
+  }),
+);
 
 final class _EverySaid implements TurnRule {
   const _EverySaid();
@@ -283,12 +298,13 @@ Future<void> _run(
   _Logbook logbook,
   _Translator translator, {
   List<String>? notes,
+  DecidesWhichAddressStartsAMission missions = const _TakesIn(),
 }) => runDockingStation(
   subscribe: logbook.subscribe,
   send: logbook.send,
   startKind: Kind.parse(_startKind)!,
   translators: [translator],
-  missions: const _TakesIn(),
+  missions: missions,
   turns: const _EverySaid(),
   note: (notes ?? <String>[]).add,
 );
@@ -325,6 +341,48 @@ SaidStartsTrajectory _startsChat(ObjectId event, String key) =>
     );
 
 void main() {
+  test('started again with a changed makeup file, it re-decides nothing '
+      'recorded, and the next trajectory in the mission takes the new '
+      'makeup', () async {
+    final logbook = _Logbook();
+    final a = logbook.recordEvent({'said': 'hello', 'key': 'a'});
+    logbook.decideElsewhere(_startsChat(a.id, 'a'));
+    final mission = MissionId.parse(logbook.decisionEntries.single.hex)!;
+    logbook.decideElsewhere(
+      TrajectoryClosedByOperator(
+        trajectory: TrajectoryId.parse(mission.hex)!,
+        mission: mission,
+        operator: OperatorName.parse('nick')!,
+        reason: 'new tools',
+      ),
+    );
+    final b = logbook.recordEvent({'said': 'again', 'key': 'b'});
+    final changed = _makeupGiving('new-tool');
+    final running = _run(logbook, _Translator(), missions: _TakesIn(changed));
+    await pumpEventQueue();
+    await logbook.close();
+    await running;
+
+    // One send: the recorded first start, decided elsewhere, is not decided
+    // again.
+    final [(_, decision)] = logbook.sent;
+    expect(
+      decision,
+      isA<SaidStartsTrajectory>()
+          .having((s) => s.event, 'event', b.id)
+          .having(
+            (s) => s.mission,
+            'mission',
+            isA<InMission>().having((m) => m.mission, 'mission', mission),
+          )
+          .having(
+            (s) => s.trajectoryMakeup.asUncheckedMap(),
+            'trajectoryMakeup',
+            changed.toJson().asUncheckedMap(),
+          ),
+    );
+  });
+
   test('once caught up, decides each waiting event, each naming the '
       'one before', () async {
     final logbook = _Logbook();
