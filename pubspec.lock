@@ -229,10 +229,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_logbook_format
-      sha256: "02607f5d9a48d95d6e65555f885437f7915b881ca323ddb086d47c1a296b7565"
+      sha256: "76a4bb28b868c49f51953760f20201733105c83f862ff93ce197897a90931dde"
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.0"
+    version: "0.5.2"
   is_model_vocabulary:
     dependency: "direct dev"
     description:
@@ -309,10 +309,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_teams_module
-      sha256: "2861b83080b4e0e0189e873b07a3b7a461771614d1bef20ec209b20c4888ba59"
+      sha256: "5690bf8f52fe746b8849b091674213f33fb81034da1e7816cb6a4ae8248ffe27"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0"
+    version: "0.1.2"
   is_tool_definition_vocabulary:
     dependency: transitive
     description:

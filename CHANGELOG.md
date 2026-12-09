@@ -3,6 +3,15 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.16.1
+
+For the dispatch cutover, on the release/0.16 branch from 0.16.0. On
+is_logbook_format ^0.5.2 and is_teams_module ^0.1.2, whose relay records
+Teams projection version 2;
+the Teams translator compiled in reads only that version. A Teams entry
+recorded by a 0.1.0 relay is not one this build reads, so it deploys with
+the 0.1.1 relay onto a fresh logbook. Nothing else changed.
+
 ## 0.16.0
 
 For the dispatch cutover: one fresh logbook, on is_logbook 0.10.0. The
