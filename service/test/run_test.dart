@@ -276,7 +276,7 @@ final class _TakesIn implements DecidesWhichAddressStartsAMission {
   TrajectoryMakeup takeIn(AdmissibleEvent first) => makeup ?? _makeup;
 }
 
-/// [_makeup] with [tool] given too: a makeup file changed since the
+/// [_makeup] that may run [program] too: a makeup file changed since the
 /// mission started.
 TrajectoryMakeup _makeupGiving(String program) => TrajectoryMakeup.fromJson(
   JsonObject.of({
