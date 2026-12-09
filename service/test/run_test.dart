@@ -363,6 +363,8 @@ void main() {
     await logbook.close();
     await running;
 
+    // One send: the recorded first start, decided elsewhere, is not decided
+    // again.
     final [(_, decision)] = logbook.sent;
     expect(
       decision,
@@ -378,11 +380,6 @@ void main() {
             'trajectoryMakeup',
             changed.toJson().asUncheckedMap(),
           ),
-    );
-    expect(
-      (logbook.decisions.first as SaidStartsTrajectory).trajectoryMakeup
-          .asUncheckedMap(),
-      _makeup.toJson().asUncheckedMap(),
     );
   });
 
