@@ -14,8 +14,9 @@ import 'rules.dart';
 
 /// What the docking station decides about the event recorded at [event],
 /// translated by its module's translator as [translated], given everything
-/// [decided] so far. [translated] is null when no translator takes the
-/// event's source, or its body is not what a relay records.
+/// [decided] so far. [translated] is null when the event can't be read:
+/// its envelope is not what a relay records, or its translator answered
+/// that no version of it reads the body.
 ///
 /// In order: an event whose key was decided already is a [DuplicateEvent]. A
 /// close closes its address's trajectory. A change goes where the message it
@@ -39,7 +40,7 @@ AdmissionDecision decide(
   final AddressedEvent addressed;
   switch (translated) {
     case null:
-      return NoTranslatorForSource(event, by: by);
+      return RelayedEventUnreadable(event, by: by);
     case NothingToAdmit():
       return TranslatorFoundNothing(event, by: by);
     case AddressedEvent():

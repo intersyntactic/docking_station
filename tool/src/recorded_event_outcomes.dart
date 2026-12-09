@@ -5,13 +5,13 @@ library;
 import 'dart:convert' show jsonEncode;
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_docking_station_service/is_docking_station_service.dart'
+    show TranslatorWithState;
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EventKey, RelayedEvent, RelayedEventSource;
+    show RelayedEvent, RelayedEventSource;
 
 /// The bound is_relayed_event_vocabulary 0.6.0 puts on an event key.
 final eventKeyBound = RegExp(r'^[\x21-\x7e]{1,600}$');
@@ -38,6 +38,20 @@ final class UnreadableEnvelopeOutcome extends Outcome {
   const UnreadableEnvelopeOutcome();
 }
 
+/// Its translator answered that no version of it reads the body.
+final class TranslatorUnreadableOutcome extends Outcome {
+  const TranslatorUnreadableOutcome();
+}
+
+/// It is on version [eventVersion] of its source's wire, newer than the
+/// [readsVersion] its translator reads: the docking station stops here.
+final class TranslatorBehindOutcome extends Outcome {
+  const TranslatorBehindOutcome(this.readsVersion, this.eventVersion);
+
+  final int readsVersion;
+  final int eventVersion;
+}
+
 /// The event at [entry], from [source], whether it came [afterStart], and
 /// its [outcome].
 final class RecordedEventOutcome {
@@ -62,13 +76,17 @@ final class RecordedEventOutcome {
       KeyOutcome(:final key) => 'key ${jsonEncode(key)}',
       NothingToAdmitOutcome() => 'nothing-to-admit',
       UnreadableEnvelopeOutcome() => 'unreadable-envelope',
+      TranslatorUnreadableOutcome() => 'translator-unreadable',
+      TranslatorBehindOutcome(:final readsVersion, :final eventVersion) =>
+        'translator-behind reads $readsVersion event $eventVersion',
     },
   ].join(' ');
 }
 
 /// What a run of [outcomes] shows: [OutsideTheBound] with every key outside
-/// [eventKeyBound]; or else [NothingChecked] when no event came after the
-/// start entry, or none from one of the [expected] sources; or else
+/// [eventKeyBound]; or else [TranslatorBehind] when a translator is behind
+/// its relay at an event; or else [NothingChecked] when no event came after
+/// the start entry, or none from one of the [expected] sources; or else
 /// [AllWithinTheBound].
 CheckVerdict verdictOf(
   List<RecordedEventOutcome> outcomes, {
@@ -81,6 +99,11 @@ CheckVerdict verdictOf(
         outcome,
   ];
   if (outside.isNotEmpty) return OutsideTheBound(outside);
+  for (final outcome in outcomes) {
+    if (outcome.outcome is TranslatorBehindOutcome) {
+      return TranslatorBehind(outcome);
+    }
+  }
   final checked = {
     for (final outcome in outcomes)
       if (outcome.afterStart) outcome.source,
@@ -108,6 +131,14 @@ final class OutsideTheBound extends CheckVerdict {
   final List<RecordedEventOutcome> outcomes;
 }
 
+/// [outcome]'s translator is behind its relay: this build stops there, so
+/// it can't check that logbook.
+final class TranslatorBehind extends CheckVerdict {
+  const TranslatorBehind(this.outcome);
+
+  final RecordedEventOutcome outcome;
+}
+
 /// No event came after the start entry, or none from each of [missing],
 /// the expected sources with nothing to check.
 final class NothingChecked extends CheckVerdict {
@@ -119,8 +150,9 @@ final class NothingChecked extends CheckVerdict {
 /// Every event of [translators]' sources up to the logbook's `caught-up`,
 /// in order, with what it came to; null when the subscription ends first.
 ///
-/// A translator's state is kept as the docking station keeps it: the state
-/// from an event at an address and key already seen is discarded.
+/// Each translator is stepped by a [TranslatorWithState], as the docking
+/// station steps it. At a [TranslatorBehindOutcome] it stops, as the docking
+/// station does, and that outcome is the last.
 Future<List<RecordedEventOutcome>?> recordedEventOutcomes({
   required Stream<Subscribed> Function(Set<Kind> kinds) subscribe,
   required Iterable<TranslatesRelayedEvents<Object?>> translators,
@@ -128,7 +160,7 @@ Future<List<RecordedEventOutcome>?> recordedEventOutcomes({
 }) async {
   final bySource = {
     for (final translator in translators)
-      translator.source: _Stepping(translator),
+      translator.source: TranslatorWithState(translator),
   };
   final kinds = {for (final source in bySource.keys) source.kind, startKind};
   final outcomes = <RecordedEventOutcome>[];
@@ -147,35 +179,19 @@ Future<List<RecordedEventOutcome>?> recordedEventOutcomes({
         final Outcome outcome = switch (event) {
           null => const UnreadableEnvelopeOutcome(),
           final event => switch (bySource[event.source]?.step(event)) {
-            AddressedEvent(:final key) => KeyOutcome(key.value),
-            NothingToAdmit() || null => const NothingToAdmitOutcome(),
+            EventTranslated(event: AddressedEvent(:final key)) => KeyOutcome(
+              key.value,
+            ),
+            EventTranslated(event: NothingToAdmit()) ||
+            null => const NothingToAdmitOutcome(),
+            EventUnreadable() => const TranslatorUnreadableOutcome(),
+            TranslatorBehindRelay(:final readsVersion, :final eventVersion) =>
+              TranslatorBehindOutcome(readsVersion, eventVersion),
           },
         };
         outcomes.add(RecordedEventOutcome(id, source, afterStart, outcome));
+        if (outcome is TranslatorBehindOutcome) return outcomes;
     }
   }
   return null;
-}
-
-/// One translator with its state, kept as run.dart's `_TranslatorWithState`
-/// keeps it.
-final class _Stepping {
-  _Stepping(this._translator) : _state = _translator.start;
-
-  final TranslatesRelayedEvents<Object?> _translator;
-  Object? _state;
-  final _seen = <(AddressInExternalSystem, EventKey)>{};
-
-  TranslatedEvent step(RelayedEvent event) {
-    final (state, translated) = _translator.step(_state, event);
-    final firstTime = switch (translated) {
-      AddressedEvent(:final addressInExternalSystem, :final key) => _seen.add((
-        addressInExternalSystem,
-        key,
-      )),
-      NothingToAdmit() => true,
-    };
-    if (firstTime) _state = state;
-    return translated;
-  }
 }

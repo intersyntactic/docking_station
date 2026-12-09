@@ -33,6 +33,7 @@ export 'src/decide.dart';
 export 'src/decided.dart';
 export 'src/rules.dart';
 export 'src/run.dart';
+export 'src/translator_with_state.dart';
 export 'src/write_rules_version.dart';
 
 /// The addresses in external systems whose missions come in, each under the
