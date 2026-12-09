@@ -231,9 +231,12 @@ final class _Logbook {
 /// Reads an event's bytes, `{"said": <text>, "key": <key>}`, as [ann]
 /// saying it in [chat], and `{"chose": <model>, "key": <key>}` as [ann]
 /// choosing [_settings] with that model in [chat]; anything else as nothing
-/// to admit. Keeps which events it was given, in order.
+/// to admit. `{"unreadable": true}` it answers unreadable, and
+/// `{"onVersion": <n>}` behind the relay, reading version 1. Keeps which
+/// events it was given, in order, and the state it was given with each.
 final class _Translator implements TranslatesRelayedEvents<int> {
   final given = <ObjectId>[];
+  final statesGiven = <int>[];
 
   @override
   RelayedEventSource get source => RelayedEventSource.parse('test')!;
@@ -242,14 +245,19 @@ final class _Translator implements TranslatesRelayedEvents<int> {
   int get start => 0;
 
   @override
-  (int, TranslatedEvent) step(int state, RelayedEvent event) {
+  StepTaken<int> step(int state, RelayedEvent event) {
     given.add(event.entry);
+    statesGiven.add(state);
     final what = jsonDecode(utf8.decode(event.bytes)) as Map<String, Object?>;
+    if (what case {'unreadable': true}) return const EventUnreadable();
+    if (what case {'onVersion': final int version}) {
+      return TranslatorBehindRelay.of(readsVersion: 1, eventVersion: version)!;
+    }
     if (what case {'chose': final String model, 'key': final String key}) {
-      return (state + 1, _chose(model, key));
+      return EventTranslated(state + 1, _chose(model, key));
     }
     if (what case {'said': final String text, 'key': final String key}) {
-      return (
+      return EventTranslated(
         state + 1,
         MessageSaid(
           addressInExternalSystem: chat,
@@ -267,7 +275,7 @@ final class _Translator implements TranslatesRelayedEvents<int> {
         ),
       );
     }
-    return (state + 1, const NothingToAdmit());
+    return EventTranslated(state + 1, const NothingToAdmit());
   }
 }
 
@@ -286,7 +294,7 @@ final class _LatestTextPerMessage
   Map<String, String> get start => const {};
 
   @override
-  (Map<String, String>, TranslatedEvent) step(
+  StepTaken<Map<String, String>> step(
     Map<String, String> state,
     RelayedEvent event,
   ) {
@@ -296,7 +304,7 @@ final class _LatestTextPerMessage
       'text': final String text,
       'key': final String key,
     }) {
-      return (
+      return EventTranslated(
         Map.unmodifiable({...state, message: text}),
         MessageSaid(
           addressInExternalSystem: chat,
@@ -314,7 +322,7 @@ final class _LatestTextPerMessage
         ),
       );
     }
-    return (state, const NothingToAdmit());
+    return EventTranslated(state, const NothingToAdmit());
   }
 }
 
@@ -605,12 +613,64 @@ void main() {
       ),
     );
     final translator = _Translator();
-    await _runToEnd(logbook, translator);
+    final notes = <String>[];
+    final running = _run(logbook, translator, notes: notes);
+    await pumpEventQueue();
+    await logbook.close();
+    await running;
 
     final [(_, decision)] = logbook.sent;
-    expect(decision, isA<NoTranslatorForSource>());
+    expect(decision, isA<RelayedEventUnreadable>());
     expect(decision.event, x.id);
     expect(translator.given, isEmpty);
+    expect(notes.where((n) => n.startsWith('ERROR')), [
+      'ERROR: ${x.id.hex}: the relayed event of kind test-event could not be '
+          'read; decided relayed-event-unreadable',
+    ]);
+  });
+
+  test('an event its translator answers unreadable is decided unreadable, '
+      'once, with an error line, and keeps the state', () async {
+    final logbook = _Logbook();
+    final translator = _Translator();
+    final a = logbook.recordEvent({'said': 'hello', 'key': 'a'});
+    final x = logbook.recordEvent({'unreadable': true});
+    logbook.recordEvent({'said': 'again', 'key': 'b'});
+    final notes = <String>[];
+    final running = _run(logbook, translator, notes: notes);
+    await pumpEventQueue();
+    await logbook.close();
+    await running;
+
+    final decisions = [for (final (_, d) in logbook.sent) d];
+    expect(decisions.map((d) => d.event), [a.id, x.id, isNot(x.id)]);
+    expect(decisions[1], isA<RelayedEventUnreadable>());
+    expect(translator.statesGiven, [0, 1, 1]);
+    expect(notes.where((n) => n.startsWith('ERROR')), [
+      'ERROR: ${x.id.hex}: the test translator answered unreadable; '
+          'decided relayed-event-unreadable',
+    ]);
+  });
+
+  test('an event on a newer wire than its translator reads stops it there, '
+      'deciding nothing, and keeps no state for it', () async {
+    final logbook = _Logbook();
+    final translator = _Translator();
+    logbook.recordEvent({'said': 'hello', 'key': 'a'});
+    final behind = logbook.recordEvent({'onVersion': 2});
+    logbook.recordEvent({'said': 'again', 'key': 'b'});
+
+    await expectLater(
+      _run(logbook, translator),
+      throwsA(
+        isA<TranslatorBehindRelayStop>()
+            .having((e) => e.event, 'event', behind.id)
+            .having((e) => e.readsVersion, 'readsVersion', 1)
+            .having((e) => e.eventVersion, 'eventVersion', 2),
+      ),
+    );
+    expect(logbook.sent, isEmpty);
+    expect(translator.given, hasLength(2));
   });
 
   test('an event before the start entry is read but never decided, and the '

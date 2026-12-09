@@ -7,8 +7,6 @@ import 'dart:io' show stderr;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show
         AlreadyRecorded,
@@ -23,7 +21,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         Written;
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EventKey, RelayedEvent, RelayedEventSource;
+    show RelayedEvent, RelayedEventSource;
 
 import 'decide.dart';
 import 'decided.dart';
@@ -31,6 +29,7 @@ import 'decided.dart';
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 
 import 'rules.dart';
+import 'translator_with_state.dart';
 
 /// Why [runDockingStation] stopped, when starting it again would stop it the
 /// same way: the logbook holds, or refuses, something no restart changes,
@@ -42,6 +41,47 @@ final class LogbookNoRestartChanges implements Exception {
 
   @override
   String toString() => 'LogbookNoRestartChanges: $why';
+}
+
+/// Why [runDockingStation] stopped at [event], from [source]: it is on
+/// version [eventVersion] of its source's wire, and the translator built in
+/// reads up to [readsVersion]. Only a build with a newer translator gets
+/// past it, so a restart of this one would stop here again.
+final class TranslatorBehindRelayStop implements Exception {
+  const TranslatorBehindRelayStop({
+    required this.event,
+    required this.source,
+    required this.readsVersion,
+    required this.eventVersion,
+  });
+
+  final ObjectId event;
+  final RelayedEventSource source;
+  final int readsVersion;
+  final int eventVersion;
+
+  @override
+  String toString() =>
+      'the ${source.value} translator reads up to version $readsVersion, '
+      'and the event ${event.hex} is on version $eventVersion';
+}
+
+/// An event read but not yet decided: translated, or unreadable, [why]
+/// saying whose reading failed.
+sealed class _Waiting {
+  const _Waiting();
+}
+
+final class _Translated extends _Waiting {
+  const _Translated(this.event);
+
+  final TranslatedEvent event;
+}
+
+final class _Unreadable extends _Waiting {
+  const _Unreadable(this.why);
+
+  final String why;
 }
 
 /// The kinds [runDockingStation] subscribes to, with translators for
@@ -116,7 +156,7 @@ Future<void> runDockingStation({
   required TurnRule turns,
   void Function(String line) note = writeLineToStderr,
 }) async {
-  final bySource = <RelayedEventSource, _TranslatorWithState<Object?>>{};
+  final bySource = <RelayedEventSource, TranslatorWithState<Object?>>{};
   for (final translator in translators) {
     if (bySource.containsKey(translator.source)) {
       throw ArgumentError.value(
@@ -125,7 +165,7 @@ Future<void> runDockingStation({
         'two translators for one source',
       );
     }
-    bySource[translator.source] = _TranslatorWithState(translator);
+    bySource[translator.source] = TranslatorWithState(translator);
   }
   // Only its translators' sources' events: the sender table lets one relay
   // write each kind, so no other kind can carry an event it should take.
@@ -150,7 +190,7 @@ Future<void> runDockingStation({
   ObjectId? start;
   // Each event after the start entry read but not yet decided, with its
   // translation, in the logbook's order.
-  final waiting = <ObjectId, TranslatedEvent?>{};
+  final waiting = <ObjectId, _Waiting>{};
 
   // Sends [body] after the decisions' tip, [what] naming it in a stop.
   // Null when another docking station has written first: what it wrote
@@ -188,10 +228,13 @@ Future<void> runDockingStation({
         continue;
       }
       if (waiting.isEmpty) return;
-      final MapEntry(key: event, value: translated) = waiting.entries.first;
+      final MapEntry(key: event, value: read) = waiting.entries.first;
       final decision = decide(
         event,
-        translated,
+        switch (read) {
+          _Translated(:final event) => event,
+          _Unreadable() => null,
+        },
         decided,
         missions: missions,
         turns: turns,
@@ -206,6 +249,10 @@ Future<void> runDockingStation({
       if (entry == null) return;
       decided.take(entry, decision);
       waiting.remove(event);
+      // Logged once, as decided: no relay of its source writes such bytes.
+      if (read case _Unreadable(:final why)) {
+        note('ERROR: ${event.hex}: $why; decided relayed-event-unreadable');
+      }
     }
   }
 
@@ -244,12 +291,36 @@ Future<void> runDockingStation({
       case Entry(:final id, :final kind) when eventKinds.contains(kind):
         // Translated whether or not it is decided, so a translator learns
         // from the events before the start entry too.
-        final event = RelayedEvent.read(id, kind, item.body);
-        final translated = switch (event) {
-          final event? => bySource[event.source]?.step(event),
-          null => null,
-        };
-        if (start != null) waiting[id] = translated;
+        // A stop at a translator behind the relay comes before any state is
+        // kept for its event, so the next build steps it from the same
+        // state.
+        final _Waiting read;
+        if (RelayedEvent.read(id, kind, item.body) case final event?) {
+          final translator =
+              bySource[event.source] ??
+              (throw StateError(
+                'no translator for ${event.source.value}, '
+                'whose kind $kind was subscribed to',
+              ));
+          read = switch (translator.step(event)) {
+            EventTranslated(:final event) => _Translated(event),
+            EventUnreadable() => _Unreadable(
+              'the ${event.source.value} translator answered unreadable',
+            ),
+            TranslatorBehindRelay(:final readsVersion, :final eventVersion) =>
+              throw TranslatorBehindRelayStop(
+                event: id,
+                source: event.source,
+                readsVersion: readsVersion,
+                eventVersion: eventVersion,
+              ),
+          };
+        } else {
+          read = _Unreadable(
+            'the relayed event of kind $kind could not be read',
+          );
+        }
+        if (start != null) waiting[id] = read;
       case Entry(:final id, :final kind) when kind == startKind:
         if (start != null) {
           throw LogbookNoRestartChanges(
@@ -286,33 +357,6 @@ Future<void> runDockingStation({
         );
       }
     }
-  }
-}
-
-/// One module's translator, with the state it returned last, which it is
-/// given with each event.
-///
-/// The state from an event translated to an address and key already seen
-/// is discarded: that event is a redelivery, and stepping a translator's
-/// state back to it would undo what came between, such as an edit.
-final class _TranslatorWithState<S> {
-  _TranslatorWithState(this._translator) : _state = _translator.start;
-
-  final TranslatesRelayedEvents<S> _translator;
-  S _state;
-  final _seen = <(AddressInExternalSystem, EventKey)>{};
-
-  TranslatedEvent step(RelayedEvent event) {
-    final (state, translated) = _translator.step(_state, event);
-    final firstTime = switch (translated) {
-      AddressedEvent(:final addressInExternalSystem, :final key) => _seen.add((
-        addressInExternalSystem,
-        key,
-      )),
-      NothingToAdmit() => true,
-    };
-    if (firstTime) _state = state;
-    return translated;
   }
 }
 

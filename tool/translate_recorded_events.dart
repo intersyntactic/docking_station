@@ -11,8 +11,10 @@
 ///
 /// Each line is the entry's hex, its source, `before-start` or
 /// `after-start`, and the outcome: `key` and the event key,
-/// `nothing-to-admit`, or `unreadable-envelope`. Run it under two builds of the service and
-/// diff the outputs to see which events a new build translates differently:
+/// `nothing-to-admit`, `unreadable-envelope`, `translator-unreadable`, or
+/// `translator-behind` with the versions the translator reads and the event
+/// is on, where it stops as the docking station does. Run it under two
+/// builds of the service and diff the outputs to see which events a new build translates differently:
 /// an event whose key changes would not be caught as a redelivery after a
 /// translator swap, and one that goes from a key to `nothing-to-admit`
 /// would be dropped. Standard error ends with the counts and every key
@@ -21,7 +23,8 @@
 /// It exits 0 when every key is within that bound and something was
 /// checked; 1 when a key is outside the bound; 2 when nothing was checked:
 /// no event came after the start entry, or none from an `--expect-source`;
-/// 64 for bad arguments; 65 when the subscription ended before it caught
+/// 3 when a translator is behind its relay, so this build can't check the
+/// logbook past that event; 64 for bad arguments; 65 when the subscription ended before it caught
 /// up.
 library;
 
@@ -99,6 +102,12 @@ Future<void> main(List<String> arguments) async {
         stderr.writeln('  ${outcome.line}');
       }
       exit(1);
+    case TranslatorBehind(:final outcome):
+      _exit(
+        'a translator is behind its relay, so nothing after it was '
+        'checked: ${outcome.line}',
+        3,
+      );
     case NothingChecked(:final missing):
       _exit(switch (missing) {
         _ when missing.isEmpty =>

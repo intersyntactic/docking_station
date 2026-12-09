@@ -143,7 +143,10 @@ final class DecidedSoFar {
         _forget({trajectory});
       case TrajectoryClosedByOperator(:final trajectory):
         _forget({trajectory});
-      case NoTranslatorForSource() || TranslatorFoundNothing():
+      case TranslatorFoundNothing() ||
+          RelayedEventUnreadable() ||
+          EventBeforeModuleStarted() ||
+          AnswerUnreadable():
         break;
     }
   }

@@ -56,11 +56,15 @@ final class _Translator implements TranslatesRelayedEvents<int> {
   int get start => 0;
 
   @override
-  (int, TranslatedEvent) step(int state, RelayedEvent event) {
+  StepTaken<int> step(int state, RelayedEvent event) {
     statesGiven.add(state);
     final what = jsonDecode(utf8.decode(event.bytes)) as Map<String, Object?>;
+    if (what case {'unreadable': true}) return const EventUnreadable();
+    if (what case {'onVersion': final int version}) {
+      return TranslatorBehindRelay.of(readsVersion: 1, eventVersion: version)!;
+    }
     if (what case {'key': final String key}) {
-      return (
+      return EventTranslated(
         state + 1,
         MessageSaid(
           addressInExternalSystem: _chat,
@@ -78,7 +82,7 @@ final class _Translator implements TranslatesRelayedEvents<int> {
         ),
       );
     }
-    return (state + 1, const NothingToAdmit());
+    return EventTranslated(state + 1, const NothingToAdmit());
   }
 }
 
@@ -124,6 +128,47 @@ void main() {
       expect(outcomes.single.outcome, isA<UnreadableEnvelopeOutcome>());
     },
   );
+
+  test('a body its translator answers unreadable keeps the state', () async {
+    final translator = _Translator();
+    final unreadable = _event({'unreadable': true});
+    final outcomes = (await _outcomes([
+      _event({'key': 'message:1'}),
+      unreadable,
+      _event({'key': 'message:2'}),
+    ], translator: translator))!;
+    expect(
+      outcomes[1].line,
+      '${unreadable.id.hex} test before-start translator-unreadable',
+    );
+    expect(translator.statesGiven, [0, 1, 1]);
+  });
+
+  test('a translator behind its relay stops the run there, as the station '
+      'does, and is the verdict', () async {
+    final translator = _Translator();
+    final start = _entry(_startKind, utf8.encode('{}'));
+    final behind = _event({'onVersion': 2});
+    final outcomes = (await _outcomes([
+      start,
+      _event({'key': 'message:1'}),
+      behind,
+      _event({'key': 'm' * 601}),
+    ], translator: translator))!;
+    expect(
+      outcomes.last.line,
+      '${behind.id.hex} test after-start translator-behind reads 1 event 2',
+    );
+    expect(outcomes, hasLength(2));
+    expect(
+      verdictOf(outcomes),
+      isA<TranslatorBehind>().having(
+        (v) => v.outcome.entry,
+        'entry',
+        behind.id,
+      ),
+    );
+  });
 
   test(
     'a redelivery keeps the state from before it, as the station does',

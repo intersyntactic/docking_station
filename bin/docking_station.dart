@@ -23,7 +23,9 @@
 /// what a restart can't change: 64 for bad arguments, 78 for a config or
 /// makeup file it can't read, 65 for a logbook it can't go on from (a second
 /// start entry, a decision before the first or one it can't read, a refused
-/// decision).
+/// decision), and 69 for an event on a newer version of its source's wire
+/// than the translator built in reads, which only a deploy of a newer build
+/// gets past. The service manager is told not to restart on 65 or 69.
 library;
 
 import 'dart:io';
@@ -75,8 +77,8 @@ Future<void> main(List<String> arguments) async {
     'docking station: ${addressesLetIn.addresses.length} addresses let in, '
     'start entry of kind $startKind',
   );
-  // A logbook no restart changes exits 65, which the service manager doesn't
-  // restart. Anything else is left uncaught, so the program exits 255 with
+  // A logbook no restart changes exits 65, and a translator behind its relay
+  // 69, neither of which the service manager restarts. Anything else is left uncaught, so the program exits 255 with
   // it printed and is started again: a [StateError] for a decision that may
   // or may not be in, a [ReadFailure] for the read socket gone.
   try {
@@ -90,6 +92,8 @@ Future<void> main(List<String> arguments) async {
     );
   } on LogbookNoRestartChanges catch (e) {
     _abort(e.why, 65);
+  } on TranslatorBehindRelayStop catch (e) {
+    _abort('stopped until a newer build is deployed: $e', 69);
   }
   _abort('stopped: the logbook\'s subscription ended', 1);
 }
