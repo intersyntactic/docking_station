@@ -3,6 +3,9 @@
 /// decisions.
 library;
 
+import 'dart:convert' show utf8;
+
+import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_logbook_client/is_logbook_client.dart'
@@ -65,20 +68,22 @@ final class OperatorCloseMayOrMayNotBeIn extends OperatorCloseOutcome {
 }
 
 /// The kinds [closeTrajectoryByOperator] subscribes to, with a start entry of
-/// [startKind]: the docking station's decisions and its start entry.
+/// [startKind]: the docking station's decisions, its settings choices and its
+/// start entry. The choices are read because the chain's tip may be one.
 Set<Kind> kindsAnOperatorCloseReads(Kind startKind) => {
   ...DockingStationEntryKind.decisions,
+  DockingStationEntryKind.callSettingsChosen,
   startKind,
 };
 
 /// Closes [trajectory] as [operator], for [reason].
 ///
-/// It reads the docking station's decisions from the logbook's start with
-/// [subscribe] until caught up, into a [DecidedSoFar], and takes the
-/// trajectory's mission from them, so nothing is closed that the docking
-/// station does not hold open. It then sends the close with [send], naming
-/// the last decision as previous, or the start entry, the one entry of
-/// [startKind], when there is none. So the close is one more link in the
+/// It reads the docking station's decisions and settings choices from the
+/// logbook's start with [subscribe] until caught up, into a [DecidedSoFar],
+/// and takes the trajectory's mission from them, so nothing is closed that
+/// the docking station does not hold open. It then sends the close with
+/// [send], naming the last decision or choice as previous, or the start
+/// entry, the one entry of [startKind], when there is none. So the close is one more link in the
 /// docking station's own chain, and the running docking station reads it
 /// back like any decision and forgets the trajectory.
 ///
@@ -103,9 +108,10 @@ Future<OperatorCloseOutcome> closeTrajectoryByOperator({
 }) async {
   for (var attempt = 0; attempt < attempts; attempt++) {
     final decided = DecidedSoFar();
-    // The start entry, and the first decision that couldn't be read: once
-    // there is one, nothing after it is taken.
-    const ({ObjectId? start, ObjectId? unreadable}) nothingRead = (
+    // The start entry, and the first decision or choice that couldn't be
+    // read, said as what it was: once there is one, nothing after it is
+    // taken.
+    const ({ObjectId? start, String? unreadable}) nothingRead = (
       start: null,
       unreadable: null,
     );
@@ -118,8 +124,25 @@ Future<OperatorCloseOutcome> closeTrajectoryByOperator({
         if (kind == startKind) {
           return (start: state.start ?? id, unreadable: null);
         }
+        if (kind == DockingStationEntryKind.callSettingsChosen) {
+          final CallSettingsChosen choice;
+          try {
+            choice = CallSettingsChosen.fromJson(
+              JsonObject.decode(utf8.decode(body)),
+            );
+          } on FormatException {
+            return (
+              start: state.start,
+              unreadable: 'the settings choice ${id.hex}',
+            );
+          }
+          decided.takeChoice(id, choice);
+          return state;
+        }
         final decision = decodeDecision(kind, body);
-        if (decision == null) return (start: state.start, unreadable: id);
+        if (decision == null) {
+          return (start: state.start, unreadable: 'the decision ${id.hex}');
+        }
         decided.take(id, decision);
         return state;
       },
@@ -129,8 +152,8 @@ Future<OperatorCloseOutcome> closeTrajectoryByOperator({
         'the logbook\'s subscription ended before it caught up',
       );
     }
-    if (read.unreadable case final id?) {
-      return OperatorCloseNotSent('cannot read the decision ${id.hex}');
+    if (read.unreadable case final what?) {
+      return OperatorCloseNotSent('cannot read $what');
     }
     final previous = decided.tip ?? read.start;
     if (previous == null) return const NoStartEntry();

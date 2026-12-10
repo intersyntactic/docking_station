@@ -860,6 +860,47 @@ void main() {
       expect(logbook.decisions.last, isA<TrajectoryClosedByOperator>());
     });
 
+    test('names a settings choice as previous when one is the tip', () async {
+      final logbook = _Logbook();
+      final said = logbook.recordEvent({'said': 'hi', 'key': 'a'});
+      final chose = logbook.recordEvent({'chose': 'gpt-6.2-sol', 'key': 'b'});
+      logbook.decideElsewhere(_startsChat(said.id, 'a'));
+      final started = TrajectoryId.parse(logbook.decisionEntries.first.hex)!;
+      logbook
+        ..decideElsewhere(
+          EventAboutEarlierMessageOnTrajectory(
+            chose.id,
+            by: DecidedBy.rules,
+            translatedEvent: _chose('gpt-6.2-sol', 'b'),
+            trajectory: started,
+          ),
+        )
+        ..chooseElsewhere(_choiceAt(chose.id, 'gpt-6.2-sol'));
+
+      expect(await close(logbook, started), isA<OperatorClosedTrajectory>());
+      final [(previous, _)] = logbook.sent;
+      expect(previous, logbook.choices.single.$1);
+      expect(logbook.decisions.last, isA<TrajectoryClosedByOperator>());
+    });
+
+    test('sends nothing after a settings choice it cannot read', () async {
+      final logbook = _Logbook();
+      final a = logbook.recordEvent({'said': 'hello', 'key': 'a'});
+      logbook.decideElsewhere(_startsChat(a.id, 'a'));
+      final started = TrajectoryId.parse(logbook.decisionEntries.single.hex)!;
+      logbook.chooseElsewhereRaw('{"not": "a choice"}');
+
+      expect(
+        await close(logbook, started),
+        isA<OperatorCloseNotSent>().having(
+          (n) => n.why,
+          'why',
+          startsWith('cannot read the settings choice'),
+        ),
+      );
+      expect(logbook.sent, isEmpty);
+    });
+
     test('closes nothing that is not open', () async {
       final logbook = _Logbook();
       final a = logbook.recordEvent({'said': 'hello', 'key': 'a'});
