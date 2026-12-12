@@ -208,16 +208,24 @@ broken. airlock-39, agent-loop-4c and docking-station all leaned (a).
 
 What it takes, each in its own repo:
 
-- **is_airlock_api:** `HopsSpent`, a new case of `DenialReason`.
+- **is_airlock_api:** `HopsSpent({spentAt})`, a new case of `DenialReason` (0.40.0). `spentAt`
+  is the entry where the count reached zero: the first entry recording 0 since the count was last
+  above 0. Later stamps that inherit 0, such as the question's own echo, don't move it.
 - **is_logbook:** the `attaches-as` sender-table line, letting the station's user write
   `ask-whether-to-go-on` as an attaching root on a trajectory, with the trajectory's open, closed
   and mission checks. A trust-boundary change.
 - **The airlock:** the count, the `HopsSpent` denial, and the grant rules in 3.
 - **flight_rules:** the question's template, with `{rounds}`. With no template in the rules
   table, the airlock denies the ask, so nobody is asked until an operator writes one.
-- **The station:** a `reads:` grant for `airlock-decision-on-action`; on a `HopsSpent` denial,
-  write the request; an ask owed across a restart is still written, as an owed
-  `call-settings-chosen` is.
+- **The station:** a `reads:` grant for `airlock-decision-on-action`. For the first `HopsSpent`
+  denial in logbook order with a given `spentAt`, it writes the request as an attaching root
+  whose parent is that denial, and whose body is that parent line and nothing else. The bytes are
+  the same every time, so after a crash the station writes it again and the logbook answers
+  `AlreadyRecorded`: nothing owed has to be remembered. A later denial against the same zero gets
+  no request. A new zero means a new denial, so a new request.
+
+One question per zero is checked twice: the station writes one request per `spentAt`, and the
+airlock grants a request only if no Allow already names a request for the same `spentAt`.
 
 **Who is asked:** the people in the conversation where the loop is, since that is the only reply
 endpoint the airlock holds. An operator elsewhere would need a new endpoint and a grant for it.
