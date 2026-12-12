@@ -234,3 +234,29 @@ question and the trajectory stays stopped. That is the safe failure.
 
 **What the agent sees:** the denial of its reply, with `HopsSpent` saying why. Under (b) it also
 sees its own request and the question's outcome on its trajectory.
+
+## 8. Open: a module that can't tell a person from a bot
+
+Only a person's message refills the count, and the station stamps `notKnown` like a bot. Some
+modules can never say: WhatsApp writes `notKnown` for every message, since neither Meta's Cloud
+webhook nor a linked-device sender carries a bot flag (whatsapp_module
+https://github.com/intersyntactic/whatsapp_module/pull/45). Teams may be the same until it is
+measured. There, a trajectory spends its hops, the person is asked, and their answer is `notKnown`
+too: no refill, and the trajectory is stopped for good.
+
+Ruled out: letting any answer to the question refill. A bot that repeats what it sees answers the
+question too, so the count refills to 10, is spent, and the question is asked again: a loop of 10
+replies and a question, forever. Letting only a `notKnown` answer refill fails the same way in a
+WhatsApp group, where a repeating bot is `notKnown` too.
+
+Two options, Nick's call:
+
+- **A per-conversation setting.** Where the platform can't tell, the station's config declares an
+  address's speakers to be people, beside `addressesLetIn`, and there the station stamps
+  `notKnown` like a person. It is explicit, and an operator owns it: a wrong declaration on a
+  conversation with a repeating bot gives the loop back, on that conversation only.
+- **Only the trajectory's opener refills.** An answer refills the count only when its author said
+  something in the trajectory before any agent did. A repeating bot only ever speaks after an
+  agent, so it never qualifies. Nothing to configure, and nothing new in the API, since the
+  station has `node.author`. Others in the conversation can't refill it, and neither can a bot
+  that opened the trajectory and later answers the question.
