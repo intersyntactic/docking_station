@@ -148,6 +148,8 @@ grants:
      so the logbook records exactly what text was allowed out.
    - **Only the conversation the loop is in.** The reply endpoint is the airlock's own record of
      the trajectory's admission. The request never supplies one.
+   - **Only at zero.** A request is denied unless the trajectory's latest count is 0, so it can't
+     buy an extra post while hops are left.
    - **One question per zero.** A second request on a trajectory is denied until a person's
      message has refilled its count.
    - **Not a hop.** The question is not counted and not refused at zero.
@@ -171,8 +173,12 @@ can't sit on the station's own chain either (logbook-3a, is_logbook 0.12.0's `_o
   today writes decisions and never a request to post.
 - **(b) The agent's loop writes it.** agent_loop reads the `HopsSpent` denial of its own reply and
   writes the request on its own trajectory, as it writes every proposal. No logbook change and no
-  station change. The loop can't let off its own brake this way, since a question never refills
-  the count (§1's reason for the loop carrying nothing still holds).
+  station change. Here the writer is the party the count binds, so an agent out of hops can ask
+  for itself. That is the intended outcome, not a way around the brake: what the count stops is
+  text an agent wrote going out, and the request carries none. All an agent can get is the fixed
+  question, at zero, once, with no refill (§1's reason for the loop carrying nothing still holds).
+  Under (a) the kind would also prove the station asked, which (b) gives up; nothing in rule 3
+  relies on it.
 
 The airlock's part is the same in both: `HopsSpent`, and the grant rules in 3.
 
