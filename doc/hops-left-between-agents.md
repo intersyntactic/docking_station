@@ -52,9 +52,13 @@ per trajectory: it names the reply endpoint and the platform's id, not the inbou
 answered (airlock `trajectory.dart:341,354`; grants keyed per trajectory, `decide_reach.dart:75,206`).
 That is enough: no per-message link and no new field.
 
-From the posted entry to its trajectory is one step: the posted entry's `previous` is the
+From the posted entry to its trajectory is one step today: the posted entry's `previous` is the
 airlock's decision on the action (airlock `airlock.dart:120,132-136`), whose body names the
 trajectory (`'trajectory'`, is_airlock_api `decision_entry.dart:47`, unchanged through 0.36.0).
+Once the airlock dispatches through the logbook (its step C), a reply driver posts and writes the
+outcome, and the chain is decision, then the driver's take, then the outcome. So the station walks
+back through `previous` until it reaches the decision, rather than one fixed step. The airlock and
+`airlock.dart` lines cited here are the shape before step C.
 
 **The echo can arrive before the posted record.** The platform's webhook can beat the API
 response into the logbook. The station waits for the posted record, up to a bound, before
@@ -129,10 +133,29 @@ go on ("we've gone 10 rounds on this; should we keep going?"). Their answer is a
 so it fills the count to 10 as any person's message does. Nothing new is needed for the refill.
 
 This is a first answer: when to involve a person is still an open question for Nick in general.
-The airlock is what refuses at zero, so this is worked out with the airlock. Open:
 
-- Who is asked, and on which platform: the people in the conversation where the loop is, or an
-  operator somewhere else.
-- Whether the question costs a hop. The proposal is that it doesn't: it is the airlock's own post,
-  not a reply an agent proposed, so no grant counts it.
-- Whether an agent can tell its question was asked, or only sees its reply refused.
+**Proposed shape (with airlock-39).** The airlock never posts on its own account: every post
+today is a granted reply someone proposed, and after step C the airlock posts nothing at all.
+Posting a question no rule granted would also move the trust boundary. So:
+
+1. At zero, the airlock denies the agent's reply with its own denial reason, `HopsSpent`.
+2. The station reads that denial and proposes a reply on the same trajectory carrying the
+   question. Talking to people about what comes in is the station's side.
+3. The airlock decides that proposal like any reply, under one rule: a reply the station proposed
+   is not a hop, so it is not counted and not refused at zero. The rule keys on who wrote the
+   proposal, which the logbook's sender table authenticates, so an agent can't pass its own reply
+   off as the station's.
+
+This is new for the station: today it writes decisions, never a proposed reply. It needs a
+sender-table grant for the station to write one, still to be checked with the logbook.
+
+**Who is asked:** the people in the conversation where the loop is. That trajectory's reply
+endpoint is the only place the airlock can reach; an operator elsewhere would need a new endpoint
+and a grant for it. When no person is in the conversation (two agents looping in an empty
+channel), nobody reads the question and the trajectory stays stopped. That is the safe failure.
+
+**Whether it costs a hop:** no, by rule 3.
+
+**What the agent sees:** the denial of its reply, with `HopsSpent` saying why. Whether it also sees
+the question depends on whether agent_loop shows the station's proposal from its trajectory's
+history.
