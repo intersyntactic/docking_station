@@ -12,8 +12,11 @@
 /// chat. What may leave the machine is not here: it is the newest
 /// `rules-version` entry's, which the airlock reads.
 ///
-/// Nothing outside this service imports it. What other repos share with the
-/// docking station is in is_docking_station_api.
+/// Its commands are functions that return an exit code, and the ones that
+/// read relayed events take the translators to read them with. The program
+/// that runs them, with its list of translators, is built outside this
+/// repo, the only place that imports this library. What other repos share
+/// with the docking station is in is_docking_station_api.
 library;
 
 import 'package:checked_json/checked_json.dart'
@@ -28,7 +31,11 @@ import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart
 import 'src/rules.dart';
 
 export 'src/close_by_operator.dart';
-export 'src/compiled_in_translators.dart';
+export 'src/commands/close_trajectory_command.dart';
+export 'src/commands/docking_station_command.dart';
+export 'src/commands/subscribed_kinds_command.dart';
+export 'src/commands/translate_recorded_events_command.dart';
+export 'src/commands/write_rules_version_command.dart';
 export 'src/decide.dart';
 export 'src/decided.dart';
 export 'src/rules.dart';

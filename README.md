@@ -16,16 +16,25 @@ effect, so the airlock decides that.
 ## This repo and its contract
 
 This repo is `is_docking_station_service`, never published: how the
-docking station decides, the rules it runs under, and its programs. Its
+docking station decides, the rules it runs under, and its commands. Its
 contract, what other repos import (the events a module translates, the
 decisions recorded, and their logbook encoding), is `is_docking_station_api`
 on pub.dev, in its own repo,
 [docking_station_api](https://github.com/intersyntactic/docking_station_api).
 
 A package other repos import never contains a service. So the service
-takes the contract from pub.dev like every other reader, and nothing
-imports the service. A deploy names an `is_docking_station_service-vX.Y.Z`
-tag. Every tag is `<package>-v<version>`, named for the package's pubspec
+takes the contract from pub.dev like every other reader. Each command is a
+function that returns an exit code (`runDockingStationCommand`,
+`printSubscribedKinds`, `runCloseTrajectoryCommand`,
+`runWriteRulesVersionCommand`, `runTranslateRecordedEventsCommand`), and the
+ones that read relayed events take the list of translators to read them
+with. The programs are built in infra, by the package
+`docking_station_with_translators`
+(`intersyntactic-docking-station/station_with_translators/`), which chooses
+the translators, depends on this repo by git at an
+`is_docking_station_service-vX.Y.Z` tag, and is the only thing that imports
+it. This repo has no `bin/`: `example/station_commands.dart` shows the
+wiring, and CI compiles it. Every tag is `<package>-v<version>`, named for the package's pubspec
 name: `docking_station_service-vX.Y.Z` for the service's versions up to
 0.15.4, built from the `service/` folder, and `is_docking_station-v0.1.0`
 to `v0.3.0` for the library this repo published before the engine moved
@@ -79,7 +88,7 @@ The start entry, `docking-station-set-up`, is written once at setup by
 infra's `logbook-setup` user, never by the docking station.
 
 An operator closes a trajectory from outside its conversation with
-`bin/close_trajectory.dart`, a command that runs once on the
+`close_trajectory` (`runCloseTrajectoryCommand`), a command that runs once on the
 docking station's machine. It reads the docking station's decisions, takes
 the trajectory's mission from them, and adds the close to the same chain,
 naming no event. It runs as its own user, which the logbook's sender table
@@ -90,7 +99,7 @@ chain's tip, reads the other's entry, and goes on.
 
 What may leave the machine is the newest `rules-version` entry, a version
 of flight_rules' rules table, which the airlock reads. An operator writes
-each with `bin/write_rules_version.dart --rules-table=PATH`, as its
+each with `write_rules_version --rules-table=PATH`, as its
 own user, `sets-rules-for-operator`, the only one the sender table lets send
 that kind. Each version names the one before as previous, so the versions
 are one chain. When a send's answer is lost, it is settled by resending

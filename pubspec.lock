@@ -41,14 +41,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.2"
-  characters:
-    dependency: transitive
-    description:
-      name: characters
-      sha256: faf38497bda5ead2a8c7615f4f7939df04333478bf32e4173fcb06d428b5716b
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.4.1"
   checked_json:
     dependency: "direct main"
     description:
@@ -161,14 +153,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.0"
-  is_airlock_api:
-    dependency: transitive
-    description:
-      name: is_airlock_api
-      sha256: ca7f75146a086aa04da6dea2b5097395da6b139e946538991c857c3bd6aad82f
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.38.0"
   is_annotation_shapes:
     dependency: transitive
     description:
@@ -197,18 +181,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_docking_station_api
-      sha256: ecdf641cff4ce444f458e09caa3347a71b65af68646834d25a11b0001e8bd85b
+      sha256: "888abdfd5aa17b8eebdf871d586fcd4c645b3f00ce970116c1ff8c4653353a38"
       url: "https://pub.dev"
     source: hosted
-    version: "0.26.0"
-  is_file_request_vocabulary:
-    dependency: transitive
-    description:
-      name: is_file_request_vocabulary
-      sha256: d1626ca1903df72958be403b04bda2adced7bb159c29cf0c379fef3213a0281c
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.6.0"
+    version: "0.27.0"
   is_flight_rules:
     dependency: "direct main"
     description:
@@ -249,14 +225,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.0"
-  is_pool_user_vocabulary:
-    dependency: transitive
-    description:
-      name: is_pool_user_vocabulary
-      sha256: "33b3e4ccb5c489ffa2e9d3f27cebe459cb099ccede51fbada4be543128d6f9dc"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.0"
   is_program_request_vocabulary:
     dependency: transitive
     description:
@@ -273,14 +241,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.2.1"
-  is_relay:
-    dependency: transitive
-    description:
-      name: is_relay
-      sha256: "82a14e779d2524def62a4ae4ed3ffcff5e98541e388cf27d31c0e447b5531b92"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.20.0"
   is_relayed_event_vocabulary:
     dependency: "direct main"
     description:
@@ -305,14 +265,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.1.4"
-  is_teams_module:
-    dependency: "direct main"
-    description:
-      name: is_teams_module
-      sha256: a533aaca06073364567576ecb6fe0c080be8a0f5501bf32e9a7b1a24682e6748
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.3.1"
   is_tool_definition_vocabulary:
     dependency: "direct main"
     description:
@@ -345,14 +297,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.0"
-  is_whatsapp_module:
-    dependency: "direct main"
-    description:
-      name: is_whatsapp_module
-      sha256: d7671b950beff50a3443d5a93db50a2bfe4affa6b0b01e130dbfe0030dad9ee7
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.3.0"
   lints:
     dependency: "direct dev"
     description:
@@ -417,14 +361,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.9.1"
-  pointycastle:
-    dependency: transitive
-    description:
-      name: pointycastle
-      sha256: "92aa3841d083cc4b0f4709b5c74fd6409a3e6ba833ffc7dc6a8fee096366acf5"
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.0.0"
   pool:
     dependency: transitive
     description:

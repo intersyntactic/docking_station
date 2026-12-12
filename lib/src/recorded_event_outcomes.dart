@@ -1,17 +1,17 @@
-/// What each relayed event a logbook holds comes to under the compiled-in
-/// translators, stepped as the docking station steps them.
+/// What each relayed event a logbook holds comes to under the translators
+/// passed in, stepped as the docking station steps them.
 library;
 
 import 'dart:convert' show jsonEncode;
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
-import 'package:is_docking_station_service/is_docking_station_service.dart'
-    show TranslatorWithState;
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show RelayedEvent, RelayedEventSource;
+
+import 'translator_with_state.dart';
 
 /// The bound is_relayed_event_vocabulary 0.6.0 puts on an event key.
 final eventKeyBound = RegExp(r'^[\x21-\x7e]{1,600}$');

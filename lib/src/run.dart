@@ -87,7 +87,7 @@ final class _Unreadable extends _Waiting {
 /// The kinds [runDockingStation] subscribes to, with translators for
 /// [sources] and a start entry of [startKind]. The logbook refuses a
 /// subscription naming any kind it doesn't let this reader see, so its grant
-/// must cover every one; bin/subscribed_kinds.dart prints them.
+/// must cover every one; [printSubscribedKinds] prints them.
 Set<Kind> kindsTheDockingStationReads({
   required Iterable<RelayedEventSource> sources,
   required Kind startKind,
