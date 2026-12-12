@@ -3,6 +3,29 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.19.0
+
+The translators move out of the service. Each command is a function that
+returns its exit code, and the programs are built in infra's
+`docking_station_with_translators`, which passes its list of translators
+in. Flags, exit codes and output are as they were.
+
+- `runDockingStationCommand(arguments, translators:)`,
+  `printSubscribedKinds(arguments, translators:)`,
+  `runCloseTrajectoryCommand(arguments)`,
+  `runWriteRulesVersionCommand(arguments)` and
+  `runTranslateRecordedEventsCommand(arguments, translators:)` replace
+  `bin/` and `tool/translate_recorded_events.dart`. A program runs one with
+  `exit(await ...)`. `example/station_commands.dart` runs all five with no
+  translators, and CI compiles it.
+- `compiledInTranslators` is gone, and with it the dependencies on
+  is_teams_module and is_whatsapp_module.
+- On is_docking_station_api ^0.27.0, which drops the decisions of the
+  retired translator-as-a-program design (`EventBeforeModuleStarted`,
+  `AnswerUnreadable`). That design's doc in this repo is deleted.
+- An operator's close reads `call-settings-chosen` entries, since the
+  chain's tip can be one: close_trajectory's reads grant needs that kind.
+
 ## 0.17.0
 
 For the checked_json 0.6 window, on the cutover's logbook. On checked_json

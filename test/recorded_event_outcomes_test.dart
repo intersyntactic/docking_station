@@ -13,7 +13,7 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
 import 'package:is_shapes/is_shapes.dart' show ActorId;
 import 'package:test/test.dart';
 
-import '../tool/src/recorded_event_outcomes.dart';
+import 'package:is_docking_station_service/src/recorded_event_outcomes.dart';
 
 final _ann = ActorId.parse('teams:t/p')!;
 final _chat = AddressInExternalSystem.parse('test:chat')!;
