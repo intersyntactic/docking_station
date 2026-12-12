@@ -5,7 +5,8 @@ agent-to-agent message carries a count of hops left, starting at 10; each hop ta
 at zero the reply is refused; whenever a person speaks the count is full again. It ships with
 agent messaging. This is how the docking station, the airlock and agent_loop carry it.
 
-Status: drafted by docking-station; agent_loop's and the airlock's claims checked against their source by agent-loop-4c and airlock-39. §5's questions decided by Nick; §7 is a first answer, open. Not yet tempered.
+Status: drafted by docking-station; agent_loop's and the airlock's claims checked against their source by agent-loop-4c and airlock-39. §5's questions and §7's writer decided by Nick; §7 is a first answer to when a person is asked.
+Not yet tempered.
 
 ## 1. One rule, read by two programs
 
@@ -162,7 +163,7 @@ With those rules, the most any writer of the request can get out is one fixed se
 into the conversation the trajectory already answers. Who writes the request then matters little,
 and that decides the choice below.
 
-**Who writes the request: Nick's call.** The logbook keeps nothing of who wrote an entry, only its
+**Who writes the request: the station, (a) below (Nick, 12 Dec).** The logbook keeps nothing of who wrote an entry, only its
 kind, and only the trajectory's loop user may write on the trajectory (`not-owner` otherwise). An
 airlock Allow must name an entry inside a trajectory (`parent-unowned` otherwise), so the request
 can't sit on the station's own chain either (logbook-3a, is_logbook 0.12.0's `_ownership`,
@@ -202,11 +203,20 @@ Ruled out: the airlock writing the request itself. That is the airlock approving
 proposal, so every check would rest on its own word with no second writer, and after step C the
 airlock writes only decisions.
 
-Leans: airlock-39 (a), having first leaned (b) for its simpler trust path. agent-loop-4c (a), for
-liveness.
-docking-station (a): first (b), until the liveness point. logbook-3a raised that (b) lets the
-braked party write its own exemption. The rules in 3 contain that, but it is the same shape as
-the liveness point.
+(a) was chosen for liveness: a person is asked even when the agent's loop is the thing that is
+broken. airlock-39, agent-loop-4c and docking-station all leaned (a).
+
+What it takes, each in its own repo:
+
+- **is_airlock_api:** `HopsSpent`, a new case of `DenialReason`.
+- **is_logbook:** the `attaches-as` sender-table line, letting the station's user write
+  `ask-whether-to-go-on` as an attaching root on a trajectory, with the trajectory's open, closed
+  and mission checks. A trust-boundary change.
+- **The airlock:** the count, the `HopsSpent` denial, and the grant rules in 3.
+- **flight_rules:** the question's template, with `{rounds}`.
+- **The station:** a `reads:` grant for `airlock-decision-on-action`; on a `HopsSpent` denial,
+  write the request; an ask owed across a restart is still written, as an owed
+  `call-settings-chosen` is.
 
 **Who is asked:** the people in the conversation where the loop is, since that is the only reply
 endpoint the airlock holds. An operator elsewhere would need a new endpoint and a grant for it.
