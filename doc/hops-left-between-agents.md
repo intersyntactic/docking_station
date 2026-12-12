@@ -184,18 +184,18 @@ can't sit on the station's own chain either (logbook-3a, is_logbook 0.12.0's `_o
   trajectory from the logbook as for any proposal, with no trajectory read from a body. If
   agent_loop never asks, nobody is asked and the trajectory stays stopped: the safe failure.
 
-  Its cost (agent-loop-4c, agent_loop at 3bb74d3): the loop learns of a refused reply only as an
-  outcome whose reason is free text, so it would also need the reason typed in
-  is_outcome_vocabulary, or to read the airlock's decision under a new `reads:` grant. It would
-  also need a new kind it writes, with restart handling for an ask owed across a crash. And its
-  liveness: whether a person is asked depends on the braked program working. A crashed,
+  Its cost (agent-loop-4c, agent_loop at 3bb74d3): the loop reads a refused reply only as an
+  outcome whose reason is words. The airlock's decision already carries a typed reason (the sealed
+  `DenialReason`, is_airlock_api 0.39.0 `action.dart:724`), so the loop needs a `reads:` grant for
+  `airlock-decision-on-action`, and a new kind it writes, with restart handling for an ask owed
+  across a crash. And its liveness: whether a person is asked depends on the braked program working. A crashed,
   wedged or buggy loop is when a person is most wanted, and exactly when (b) stays silent. (b) is
   safe, but it isn't live.
 
 The airlock's part is the same in both: `HopsSpent`, and the grant rules in 3. Either way,
-`HopsSpent` is first a typed denial reason in is_airlock_api, since whoever writes the request has
-to recognise that denial. The station under (a) also needs a `reads:` grant for the airlock's
-decisions, and its own restart handling for an ask owed across a crash, as it already has for an
+`HopsSpent` is a new case of is_airlock_api's sealed `DenialReason`, which whoever writes the
+request reads from the airlock's decision. The station under (a) also needs a `reads:` grant for
+the airlock's decisions, and its own restart handling for an ask owed across a crash, as it already has for an
 owed `call-settings-chosen`.
 
 Ruled out: the airlock writing the request itself. That is the airlock approving its own
