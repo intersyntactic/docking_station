@@ -167,7 +167,10 @@ trajectory from the question's body.
   trajectory's admission. The station never supplies one.
 - **No text from the station.** The question names the trajectory and the round count, and nothing
   else. The wording is a fixed template in the airlock's rules, so a station bug can't turn into
-  an arbitrary post.
+  an arbitrary post. That template is a new field in flight_rules' rules table: plain text with one
+  placeholder, `{rounds}`, and no platform markup, since it goes through the same per-platform
+  reply writers as an agent's reply. Changing the wording is then a new rules version, so the
+  logbook records exactly what text was allowed out.
 - **One question per zero.** The airlock denies a second `station-question` on a trajectory until
   a person's message has refilled its count, so a bug can't flood the room.
 - **It can't restart the loop.** The question's echo comes back as a bot message placed by its
