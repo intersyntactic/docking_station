@@ -240,8 +240,10 @@ sees its own request and the question's outcome on its trajectory.
 Only a person's message refills the count, and the station stamps `notKnown` like a bot. Some
 modules can never say: WhatsApp writes `notKnown` for every message, since neither Meta's Cloud
 webhook nor a linked-device sender carries a bot flag (whatsapp_module
-https://github.com/intersyntactic/whatsapp_module/pull/45). Teams may be the same until it is
-measured. There, a trajectory spends its hops, the person is asked, and their answer is `notKnown`
+https://github.com/intersyntactic/whatsapp_module/pull/45). Teams can tell: on syd's logbook every
+message from a person (18 of 18, 7 to 11 Dec) came from a `29:` id with an Azure AD object id, so
+teams_module marks that a person, a `28:` id a bot, and anything else `notKnown`. No group chat
+has been seen yet. There, a trajectory spends its hops, the person is asked, and their answer is `notKnown`
 too: no refill, and the trajectory is stopped for good.
 
 Ruled out: letting any answer to the question refill. A bot that repeats what it sees answers the
