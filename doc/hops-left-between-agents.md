@@ -134,62 +134,52 @@ so it fills the count to 10 as any person's message does. Nothing new is needed 
 
 This is a first answer: when to involve a person is still an open question for Nick in general.
 
-**Proposed shape (with airlock-39).** The airlock never posts on its own account: every post
-today is a granted reply someone proposed, and after step C the airlock posts nothing at all.
-Posting a question no rule granted would also move the trust boundary. So:
+**The shape (with airlock-39 and logbook-3a).** The airlock never posts on its own account: every
+post today is a granted reply someone proposed, and after step C the airlock posts nothing at all.
+So the question is a request, of a kind of its own, `ask-whether-to-go-on`, that the airlock
+grants:
 
 1. At zero, the airlock denies the agent's reply with its own denial reason, `HopsSpent`.
-2. The station reads that denial and proposes a reply on the same trajectory carrying the
-   question. Talking to people about what comes in is the station's side.
-3. The airlock decides that proposal like any reply, under one rule: the station's question is
-   not a hop, so it is not counted and not refused at zero.
+2. A request to ask is written on the trajectory, naming nothing but the round count.
+3. The airlock grants it under rules of its own, and those rules are what make it safe:
+   - **No text in the request.** The wording is a template in flight_rules' rules table: plain
+     text with one placeholder, `{rounds}`, and no platform markup, since it goes through the same
+     per-platform reply writers as an agent's reply. Changing the wording is a new rules version,
+     so the logbook records exactly what text was allowed out.
+   - **Only the conversation the loop is in.** The reply endpoint is the airlock's own record of
+     the trajectory's admission. The request never supplies one.
+   - **One question per zero.** A second request on a trajectory is denied until a person's
+     message has refilled its count.
+   - **Not a hop.** The question is not counted and not refused at zero.
+   - **It can't restart the loop.** Its echo comes back as a bot message placed by its decision,
+     so it inherits the trajectory's latest count, 0. Only a person's answer refills it.
 
-The rule can't key on who wrote the entry: the logbook checks the writer's user against its
-sender table at write time and keeps nothing of it. It keys on the kind instead. A kind of its own,
-`station-question`, that the sender table lets only the station's user send, so the kind proves
-the writer. This is new for the station: today it writes decisions, never a proposed reply.
+With those rules, the most any writer of the request can get out is one fixed sentence per zero,
+into the conversation the trajectory already answers. Who writes the request then matters little,
+and that decides the choice below.
 
-Where the entry sits needs a choice (logbook-3a, is_logbook 0.12.0):
+**Who writes the request: Nick's call.** The logbook keeps nothing of who wrote an entry, only its
+kind, and only the trajectory's loop user may write on the trajectory (`not-owner` otherwise). An
+airlock Allow must name an entry inside a trajectory (`parent-unowned` otherwise), so the request
+can't sit on the station's own chain either (logbook-3a, is_logbook 0.12.0's `_ownership`,
+`_refuseDecision`).
 
-- **On the trajectory's chain.** Only the trajectory's loop user may extend a chain the trajectory
-  owns (`not-owner` otherwise, whatever the sender table grants), so this needs a new logbook
-  ownership rule for `station-question`, as `decision-on-action` and `driver-process-serving`
-  have. A logbook design change.
-- **On the station's own chain, naming the trajectory**, as an operator's close already does. No
-  ownership change. airlock-39 leans this way; see below.
+- **(a) The station writes it.** It reads the `HopsSpent` denial and writes the request as an
+  attaching root on the trajectory. This needs a new logbook rule, a sender-table line such as
+  `attaches-as: ask-whether-to-go-on <station uid>`, letting a second user write into a
+  trajectory: a trust-boundary change in the logbook. It is also a new act for the station, which
+  today writes decisions and never a request to post.
+- **(b) The agent's loop writes it.** agent_loop reads the `HopsSpent` denial of its own reply and
+  writes the request on its own trajectory, as it writes every proposal. No logbook change and no
+  station change. The loop can't let off its own brake this way, since a question never refills
+  the count (§1's reason for the loop carrying nothing still holds).
 
-**The station's chain, in detail (with airlock-39).** The airlock reads `station-question` by kind,
-as it reads `trajectory-closed`, and its decision attaches to the question as if to a proposal:
-question, then decision, then a driver's take, then the posted outcome. The decision names the
-trajectory from the question's body.
+The airlock's part is the same in both: `HopsSpent`, and the grant rules in 3.
 
-- **Only the conversation the loop is in.** The reply endpoint is the airlock's own record of the
-  trajectory's admission. The station never supplies one.
-- **No text from the station.** The question names the trajectory and the round count, and nothing
-  else. The wording is a fixed template in the airlock's rules, so a station bug can't turn into
-  an arbitrary post. That template is a new field in flight_rules' rules table: plain text with one
-  placeholder, `{rounds}`, and no platform markup, since it goes through the same per-platform
-  reply writers as an agent's reply. Changing the wording is then a new rules version, so the
-  logbook records exactly what text was allowed out.
-- **One question per zero.** The airlock denies a second `station-question` on a trajectory until
-  a person's message has refilled its count, so a bug can't flood the room.
-- **It can't restart the loop.** The question's echo comes back as a bot message placed by its
-  decision, so it inherits the trajectory's latest count, 0. Only a person's answer refills it.
-- **A trust-boundary change in the airlock.** Today a proposal's trajectory comes from the
-  logbook, never from an entry's body. Here it comes from the body of a kind only the station may
-  send. That is sound, since the station is what admits messages to trajectories, but the
-  airlock's PR is labelled `trust-boundary` and goes through `/cage-match`.
-- **Open, for the logbook:** whether an airlock decision may attach to an entry that isn't a
-  proposal, on a chain the station owns. If not, this needs a small logbook change, still smaller
-  than an ownership rule on the trajectory's chain.
+**Who is asked:** the people in the conversation where the loop is, since that is the only reply
+endpoint the airlock holds. An operator elsewhere would need a new endpoint and a grant for it.
+When no person is in the conversation (two agents looping in an empty channel), nobody reads the
+question and the trajectory stays stopped. That is the safe failure.
 
-**Who is asked:** the people in the conversation where the loop is. That trajectory's reply
-endpoint is the only place the airlock can reach; an operator elsewhere would need a new endpoint
-and a grant for it. When no person is in the conversation (two agents looping in an empty
-channel), nobody reads the question and the trajectory stays stopped. That is the safe failure.
-
-**Whether it costs a hop:** no, by rule 3.
-
-**What the agent sees:** the denial of its reply, with `HopsSpent` saying why. Whether it also sees
-the question depends on whether agent_loop shows the station's proposal from its trajectory's
-history.
+**What the agent sees:** the denial of its reply, with `HopsSpent` saying why. Under (b) it also
+sees its own request and the question's outcome on its trajectory.
