@@ -5,7 +5,8 @@ agent-to-agent message carries a count of hops left, starting at 10; each hop ta
 at zero the reply is refused; whenever a person speaks the count is full again. It ships with
 agent messaging. This is how the docking station, the airlock and agent_loop carry it.
 
-Status: drafted by docking-station; agent_loop's and the airlock's claims checked against their source by agent-loop-4c and airlock-39. §5's questions decided by Nick; §7 is a first answer, open. Not yet tempered.
+Status: drafted by docking-station; agent_loop's and the airlock's claims checked against their source by agent-loop-4c and airlock-39. §5's questions and §7's writer decided by Nick; §7 is a first answer to when a person is asked.
+Not yet tempered.
 
 ## 1. One rule, read by two programs
 
@@ -162,7 +163,7 @@ With those rules, the most any writer of the request can get out is one fixed se
 into the conversation the trajectory already answers. Who writes the request then matters little,
 and that decides the choice below.
 
-**Who writes the request: Nick's call.** The logbook keeps nothing of who wrote an entry, only its
+**Who writes the request: the station, (a) below (Nick, 12 Dec).** The logbook keeps nothing of who wrote an entry, only its
 kind, and only the trajectory's loop user may write on the trajectory (`not-owner` otherwise). An
 airlock Allow must name an entry inside a trajectory (`parent-unowned` otherwise), so the request
 can't sit on the station's own chain either (logbook-3a, is_logbook 0.12.0's `_ownership`,
@@ -202,11 +203,29 @@ Ruled out: the airlock writing the request itself. That is the airlock approving
 proposal, so every check would rest on its own word with no second writer, and after step C the
 airlock writes only decisions.
 
-Leans: airlock-39 (a), having first leaned (b) for its simpler trust path. agent-loop-4c (a), for
-liveness.
-docking-station (a): first (b), until the liveness point. logbook-3a raised that (b) lets the
-braked party write its own exemption. The rules in 3 contain that, but it is the same shape as
-the liveness point.
+(a) was chosen for liveness: a person is asked even when the agent's loop is the thing that is
+broken. airlock-39, agent-loop-4c and docking-station all leaned (a).
+
+What it takes, each in its own repo:
+
+- **is_airlock_api:** `HopsSpent({spentAt})`, a new case of `DenialReason` (0.40.0). `spentAt`
+  is the entry where the count reached zero: the first entry recording 0 since the count was last
+  above 0. Later stamps that inherit 0, such as the question's own echo, don't move it.
+- **is_logbook:** the `attaches-as` sender-table line, letting the station's user write
+  `ask-whether-to-go-on` as an attaching root on a trajectory, with the trajectory's open, closed
+  and mission checks. A trust-boundary change.
+- **The airlock:** the count, the `HopsSpent` denial, and the grant rules in 3.
+- **flight_rules:** the question's template, with `{rounds}`. With no template in the rules
+  table, the airlock denies the ask, so nobody is asked until an operator writes one.
+- **The station:** a `reads:` grant for `airlock-decision-on-action`. For the first `HopsSpent`
+  denial in logbook order with a given `spentAt`, it writes the request as an attaching root
+  whose parent is that denial, and whose body is that parent line and nothing else. The bytes are
+  the same every time, so after a crash the station writes it again and the logbook answers
+  `AlreadyRecorded`: nothing owed has to be remembered. A later denial against the same zero gets
+  no request. A new zero means a new denial, so a new request.
+
+One question per zero is checked twice: the station writes one request per `spentAt`, and the
+airlock grants a request only if no Allow already names a request for the same `spentAt`.
 
 **Who is asked:** the people in the conversation where the loop is, since that is the only reply
 endpoint the airlock holds. An operator elsewhere would need a new endpoint and a grant for it.
@@ -215,3 +234,37 @@ question and the trajectory stays stopped. That is the safe failure.
 
 **What the agent sees:** the denial of its reply, with `HopsSpent` saying why. Under (b) it also
 sees its own request and the question's outcome on its trajectory.
+
+## 8. Open: a module that can't tell a person from a bot
+
+Only a person's message refills the count, and the station stamps `notKnown` like a bot. Some
+modules can never say: WhatsApp writes `notKnown` for every message, since neither Meta's Cloud
+webhook nor a linked-device sender carries a bot flag (whatsapp_module
+https://github.com/intersyntactic/whatsapp_module/pull/45). Teams can tell: on syd's logbook every
+message from a person (18 of 18, 7 to 11 Dec) came from a `29:` id with an Azure AD object id, so
+teams_module marks that a person, a `28:` id a bot, and anything else `notKnown`. No group chat
+has been seen yet. There, a trajectory spends its hops, the person is asked, and their answer is `notKnown`
+too: no refill, and the trajectory is stopped for good.
+
+Ruled out: letting any answer to the question refill. A bot that repeats what it sees answers the
+question too, so the count refills to 10, is spent, and the question is asked again: a loop of 10
+replies and a question, forever. Letting only a `notKnown` answer refill fails the same way in a
+WhatsApp group, where a repeating bot is `notKnown` too.
+
+Two options, Nick's call:
+
+- **A per-conversation setting.** Where the platform can't tell, the station's config declares an
+  address's speakers to be people, beside `addressesLetIn`, and there the station stamps
+  `notKnown` like a person. It is explicit, and an operator owns it: a wrong declaration on a
+  conversation with a repeating bot gives the loop back, on that conversation only.
+- **Only the trajectory's opener refills.** An answer refills the count only when its author said
+  something in the trajectory before any agent did. A repeating bot only ever speaks after an
+  agent, so it never qualifies. Nothing to configure, and nothing new in the API, since the
+  station has `node.author`. Others in the conversation can't refill it. It fails where it is
+  needed most: on WhatsApp the opener is `notKnown` like everyone else, so a bot that speaks first
+  (another agent's number in a group, an auto-responder, a scheduled post) qualifies, and its
+  answer refills the count and gives the loop back. Only an opener marked `saidByABot` is excluded,
+  and WhatsApp marks none.
+
+So on a module that can't tell, only the per-conversation setting holds: a person who knows the
+conversation is what tells the station its speakers are people.
