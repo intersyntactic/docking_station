@@ -3,6 +3,16 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.20.0
+
+On is_docking_station_api ^0.28.0, where a `MessageSaid` says whether a
+person or a bot said it (`byAPerson`), and an entry missing it,
+`conversationKind` or `forTheAgent` is refused rather than read as not
+known. The station reads its own admissions back on restart, so this
+version can't go on from a logbook holding admissions written before
+0.20.0: it deploys only on a fresh logbook lifetime. Nothing reads
+`byAPerson` yet; the hop stamps will, stamping `notKnown` like a bot.
+
 ## 0.19.0
 
 The translators move out of the service. Each command is a function that
