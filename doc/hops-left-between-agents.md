@@ -140,18 +140,20 @@ So the question is a request, of a kind of its own, `ask-whether-to-go-on`, that
 grants:
 
 1. At zero, the airlock denies the agent's reply with its own denial reason, `HopsSpent`.
-2. A request to ask is written on the trajectory, naming nothing but the round count.
+2. A request to ask is written on the trajectory. It carries nothing, not even the round count.
 3. The airlock grants it under rules of its own, and those rules are what make it safe:
    - **No text in the request.** The wording is a template in flight_rules' rules table: plain
-     text with one placeholder, `{rounds}`, and no platform markup, since it goes through the same
+     text with one placeholder, `{rounds}`, which the airlock fills from its own record of the
+     stamp the count started from (10 after a person, 1 for a bot that opened the trajectory),
+     never from the request. No platform markup, since it goes through the same
      per-platform reply writers as an agent's reply. Changing the wording is a new rules version,
      so the logbook records exactly what text was allowed out.
    - **Only the conversation the loop is in.** The reply endpoint is the airlock's own record of
      the trajectory's admission. The request never supplies one.
-   - **Only at zero.** A request is denied unless the trajectory's latest count is 0, so it can't
-     buy an extra post while hops are left.
-   - **One question per zero.** A second request on a trajectory is denied until a person's
-     message has refilled its count.
+   - **Only at zero, once.** A request is granted only when the airlock's own record shows a
+     `HopsSpent` denial on this trajectory with no granted request and no person's stamp since. So
+     it can't buy a post while hops are left, or a second one at the same zero. All of that is
+     state the airlock wrote or the station stamped; none of it comes from the request.
    - **Not a hop.** The question is not counted and not refused at zero.
    - **It can't restart the loop.** Its echo comes back as a bot message placed by its decision,
      so it inherits the trajectory's latest count, 0. Only a person's answer refills it.
@@ -176,9 +178,11 @@ can't sit on the station's own chain either (logbook-3a, is_logbook 0.12.0's `_o
   station change. Here the writer is the party the count binds, so an agent out of hops can ask
   for itself. That is the intended outcome, not a way around the brake: what the count stops is
   text an agent wrote going out, and the request carries none. All an agent can get is the fixed
-  question, at zero, once, with no refill (§1's reason for the loop carrying nothing still holds).
+  question, at zero, once, with no refill, (§1's reason for the loop carrying nothing still holds).
   Under (a) the kind would also prove the station asked, which (b) gives up; nothing in rule 3
-  relies on it.
+  relies on it. The request sits on the trajectory's own chain, so the airlock takes the
+  trajectory from the logbook as for any proposal, with no trajectory read from a body. If
+  agent_loop never asks, nobody is asked and the trajectory stays stopped: the safe failure.
 
 The airlock's part is the same in both: `HopsSpent`, and the grant rules in 3.
 
