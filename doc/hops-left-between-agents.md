@@ -141,13 +141,23 @@ Posting a question no rule granted would also move the trust boundary. So:
 1. At zero, the airlock denies the agent's reply with its own denial reason, `HopsSpent`.
 2. The station reads that denial and proposes a reply on the same trajectory carrying the
    question. Talking to people about what comes in is the station's side.
-3. The airlock decides that proposal like any reply, under one rule: a reply the station proposed
-   is not a hop, so it is not counted and not refused at zero. The rule keys on who wrote the
-   proposal, which the logbook's sender table authenticates, so an agent can't pass its own reply
-   off as the station's.
+3. The airlock decides that proposal like any reply, under one rule: the station's question is
+   not a hop, so it is not counted and not refused at zero.
 
-This is new for the station: today it writes decisions, never a proposed reply. It needs a
-sender-table grant for the station to write one, still to be checked with the logbook.
+The rule can't key on who wrote the entry: the logbook checks the writer's user against its
+sender table at write time and keeps nothing of it. It keys on the kind instead. A kind of its own,
+`station-question`, that the sender table lets only the station's user send, so the kind proves
+the writer. This is new for the station: today it writes decisions, never a proposed reply.
+
+Where the entry sits needs a choice (logbook-3a, is_logbook 0.12.0):
+
+- **On the trajectory's chain.** Only the trajectory's loop user may extend a chain the trajectory
+  owns (`not-owner` otherwise, whatever the sender table grants), so this needs a new logbook
+  ownership rule for `station-question`, as `decision-on-action` and `driver-process-serving`
+  have. A logbook design change.
+- **On the station's own chain, naming the trajectory**, as an operator's close already does. No
+  ownership change, but the airlock then reads the station's chain and grants a reply to a
+  trajectory from an entry outside it. Whether its grant can sit there is the airlock's question.
 
 **Who is asked:** the people in the conversation where the loop is. That trajectory's reply
 endpoint is the only place the airlock can reach; an operator elsewhere would need a new endpoint
