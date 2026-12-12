@@ -5,7 +5,7 @@ agent-to-agent message carries a count of hops left, starting at 10; each hop ta
 at zero the reply is refused; whenever a person speaks the count is full again. It ships with
 agent messaging. This is how the docking station, the airlock and agent_loop carry it.
 
-Status: drafted by docking-station; agent_loop's and the airlock's claims checked against their source by agent-loop-4c and airlock-39. §5's questions and §7's writer decided by Nick; §7 is a first answer to when a person is asked.
+Status: drafted by docking-station; agent_loop's and the airlock's claims checked against their source by agent-loop-4c and airlock-39. §5's questions, §7's writer and §8's setting decided by Nick; §7 is a first answer to when a person is asked.
 Not yet tempered.
 
 ## 1. One rule, read by two programs
@@ -38,6 +38,7 @@ module's translator.
 | The message | Its stamp |
 |---|---|
 | From a person, as its module marks it | 10 |
+| Not known, on an address the config declares people-only (§8) | 10 |
 | From a bot, and its id matches a message one of our trajectories posted | that trajectory's latest count, as of the posted entry |
 | From a bot we can't place, on a trajectory already open | this trajectory's latest count |
 | From a bot we can't place, opening a trajectory | 1 |
@@ -235,7 +236,7 @@ question and the trajectory stays stopped. That is the safe failure.
 **What the agent sees:** the denial of its reply, with `HopsSpent` saying why. Under (b) it also
 sees its own request and the question's outcome on its trajectory.
 
-## 8. Open: a module that can't tell a person from a bot
+## 8. A module that can't tell a person from a bot (decided: Nick, 12 Dec)
 
 Only a person's message refills the count, and the station stamps `notKnown` like a bot. Some
 modules can never say: WhatsApp writes `notKnown` for every message, since neither Meta's Cloud
@@ -251,12 +252,29 @@ question too, so the count refills to 10, is spent, and the question is asked ag
 replies and a question, forever. Letting only a `notKnown` answer refill fails the same way in a
 WhatsApp group, where a repeating bot is `notKnown` too.
 
-Two options, Nick's call:
+**Adopted: a per-conversation setting.** Where the platform can't tell, the station's config
+declares an address's speakers to be people, beside `addressesLetIn`, and there the station stamps
+`notKnown` like a person, 10. It is explicit, and an operator owns it: a wrong declaration on a
+conversation with a repeating bot gives the loop back, on that conversation only.
 
-- **A per-conversation setting.** Where the platform can't tell, the station's config declares an
-  address's speakers to be people, beside `addressesLetIn`, and there the station stamps
-  `notKnown` like a person. It is explicit, and an operator owns it: a wrong declaration on a
-  conversation with a repeating bot gives the loop back, on that conversation only.
+```json
+"addressesLetIn": ["whatsapp:chat:<phone id>:<user>"],
+"addressesWhoseSpeakersArePeople": ["whatsapp:chat:<phone id>:<user>"]
+```
+
+- It changes only `notKnown`. A message its module marks as a bot is stamped as a bot on a listed
+  address too, so a platform that can tell keeps the last word.
+- It is matched on the admitted event's address, exactly as `addressesLetIn` is. WhatsApp's two
+  routes write different address forms (the Cloud route `whatsapp:chat:…` and `whatsapp:group:…`,
+  the linked route `LinkedChat.address()`), so whoever fills it in for a deployment takes the exact
+  addresses from whatsapp_module, never types them from memory.
+- An address listed here but not in `addressesLetIn` does nothing, since its messages are never
+  admitted. The station refuses such a config at start rather than leave a line that looks like it
+  works.
+- With no entry, a `notKnown` speaker never refills: the safe failure.
+
+Ruled out, with the reason:
+
 - **Only the trajectory's opener refills.** An answer refills the count only when its author said
   something in the trajectory before any agent did. A repeating bot only ever speaks after an
   agent, so it never qualifies. Nothing to configure, and nothing new in the API, since the
@@ -267,4 +285,5 @@ Two options, Nick's call:
   and WhatsApp marks none.
 
 So on a module that can't tell, only the per-conversation setting holds: a person who knows the
-conversation is what tells the station its speakers are people.
+conversation is what tells the station its speakers are people. Nothing changes in any module:
+is_whatsapp_module 0.6.0 writes `notKnown` on both routes, and the setting lives in the station.
