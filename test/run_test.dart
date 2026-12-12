@@ -266,6 +266,7 @@ final class _Translator implements TranslatesRelayedEvents<int> {
           replyEndpoint: null,
           conversationKind: ConversationKind.notKnown,
           forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+          byAPerson: WhetherSaidByAPerson.saidByAPerson,
           key: EventKey.parse(key)!,
           node: UserSaid(
             author: ann,
@@ -313,6 +314,7 @@ final class _LatestTextPerMessage
           replyEndpoint: null,
           conversationKind: ConversationKind.notKnown,
           forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+          byAPerson: WhetherSaidByAPerson.saidByAPerson,
           key: EventKey.parse(key)!,
           node: UserSaid(
             author: ann,
@@ -413,6 +415,7 @@ SaidStartsTrajectory _startsChat(ObjectId event, String key) =>
         replyEndpoint: null,
         conversationKind: ConversationKind.notKnown,
         forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+        byAPerson: WhetherSaidByAPerson.saidByAPerson,
         key: EventKey.parse(key)!,
         node: UserSaid(
           author: ann,

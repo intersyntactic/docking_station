@@ -73,6 +73,7 @@ final class _Translator implements TranslatesRelayedEvents<int> {
           replyEndpoint: null,
           conversationKind: ConversationKind.notKnown,
           forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+          byAPerson: WhetherSaidByAPerson.saidByAPerson,
           key: EventKey.parse(key)!,
           node: UserSaid(
             author: _ann,

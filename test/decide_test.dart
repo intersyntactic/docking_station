@@ -69,6 +69,7 @@ void main() {
       replyEndpoint: null,
       conversationKind: ConversationKind.notKnown,
       forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+      byAPerson: WhetherSaidByAPerson.saidByAPerson,
       key: EventKey.parse('message:1')!,
       node: UserSaid(
         author: ActorId.parse('teams:t/p')!,
@@ -109,6 +110,7 @@ void main() {
           replyEndpoint: null,
           conversationKind: ConversationKind.notKnown,
           forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+          byAPerson: WhetherSaidByAPerson.saidByAPerson,
           key: EventKey.parse(key)!,
           node: UserSaid(
             author: ActorId.parse('teams:t/p')!,
@@ -150,6 +152,7 @@ void main() {
       replyEndpoint: null,
       conversationKind: ConversationKind.notKnown,
       forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+      byAPerson: WhetherSaidByAPerson.saidByAPerson,
       key: EventKey.parse(key)!,
       node: UserSaid(
         author: ActorId.parse('teams:t/p')!,
@@ -215,6 +218,7 @@ void main() {
       replyEndpoint: null,
       conversationKind: ConversationKind.notKnown,
       forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+      byAPerson: WhetherSaidByAPerson.saidByAPerson,
       key: EventKey.parse(key)!,
       node: UserSaid(
         author: ActorId.parse('teams:t/p')!,
@@ -287,6 +291,7 @@ void main() {
         replyEndpoint: null,
         conversationKind: ConversationKind.notKnown,
         forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+        byAPerson: WhetherSaidByAPerson.saidByAPerson,
         key: EventKey.parse(key)!,
         node: UserSaid(
           author: ActorId.parse('teams:t/p')!,
@@ -400,6 +405,7 @@ void _joinsAndChanges() {
     replyEndpoint: null,
     conversationKind: ConversationKind.notKnown,
     forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+    byAPerson: WhetherSaidByAPerson.saidByAPerson,
     key: EventKey.parse(key)!,
     node: UserSaid(
       author: ActorId.parse('teams:t/p')!,

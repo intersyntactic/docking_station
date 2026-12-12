@@ -65,6 +65,7 @@ MessageSaid _said(
   replyEndpoint: null,
   conversationKind: ConversationKind.notKnown,
   forTheAgent: forTheAgent,
+  byAPerson: WhetherSaidByAPerson.saidByAPerson,
   key: EventKey.parse('message:1')!,
   node: UserSaid(
     author: ActorId.parse('teams:t/p')!,
