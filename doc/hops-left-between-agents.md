@@ -5,7 +5,7 @@ agent-to-agent message carries a count of hops left, starting at 10; each hop ta
 at zero the reply is refused; whenever a person speaks the count is full again. It ships with
 agent messaging. This is how the docking station, the airlock and agent_loop carry it.
 
-Status: drafted by docking-station; agent_loop's and the airlock's claims checked against their source by agent-loop-4c and airlock-39. Not yet tempered.
+Status: drafted by docking-station; agent_loop's and the airlock's claims checked against their source by agent-loop-4c and airlock-39. §5's questions decided by Nick; §7 is a first answer, open. Not yet tempered.
 
 ## 1. One rule, read by two programs
 
@@ -84,12 +84,43 @@ platform messages its reply becomes. A refused grant posts nothing and records n
 - A third-party bot that repeats whatever is said: our reply carries 9, its repeat inherits 9, our
   next reply carries 8, and so on to 0.
 
-## 5. For Nick
+## 5. Decided (Nick, 12 Dec)
 
-1. **A bot we can't place inherits the latest count rather than getting 0.** Stamping 0 would mean
-   our agents can never answer a foreign bot (a CI bot's "build failed", a GitHub relay), which is
-   a product rule nobody has made. With inheriting, the loop still ends.
-2. **A CI bot gets one answer per trajectory until a person speaks.** That follows from the 1 that
-   an unplaced bot message opening a trajectory gets.
-3. **A reply to a person carries 9, not 10.** Minus one every time, so one message from a person
-   allows exactly 10 granted replies.
+1. **Accepted: a bot we can't place inherits the latest count rather than getting 0.** Stamping 0
+   would mean our agents can never answer a foreign bot (a CI bot's "build failed", a GitHub
+   relay), which is a product rule nobody has made. With inheriting, the loop still ends.
+2. **Held at 1 for now: an unplaced bot message opening a trajectory gets one answer.** So a CI
+   bot gets one answer per trajectory until a person speaks. This is expected to move: answering
+   CI failures is a use Nick wants. The likely route is a starting count per bot, set in the
+   station's config, rather than a higher default for every bot we can't place. It stays at 1
+   until §6 (an agent can choose not to answer) and §7 (a person is asked at zero) exist.
+3. **Accepted: a reply to a person carries 9, not 10.** Minus one every time, so one message from
+   a person allows exactly 10 granted replies.
+
+Still open for 2: whether a module's bot posts (each failure in a CI channel, say) each open their
+own trajectory or share one. If each opens its own, 1 means one answer per failure. If they share
+one, it means one answer until a person speaks. That depends on the address each module's
+translator gives a bot's post (a thread of its own, or the channel), so slack-module is asked.
+
+## 6. The count is a fuse, not the main control
+
+What should stop two agents answering each other is the agents' own judgment: an agent that has
+nothing to add doesn't answer. Today it can't do that, since agent_loop posts at the end of every
+turn. agent_loop will let an agent end a turn without posting
+(https://github.com/intersyntactic/agent_loop/issues/118), and a turn that posts nothing costs no
+hop (§3). The count is what stops a loop the agents' judgment didn't stop.
+
+## 7. At zero, a person is asked
+
+When a trajectory's count runs out, the reply is refused as now, and a person is asked whether to
+go on ("we've gone 10 rounds on this; should we keep going?"). Their answer is a person's message,
+so it fills the count to 10 as any person's message does. Nothing new is needed for the refill.
+
+This is a first answer: when to involve a person is still an open question for Nick in general.
+The airlock is what refuses at zero, so this is worked out with the airlock. Open:
+
+- Who is asked, and on which platform: the people in the conversation where the loop is, or an
+  operator somewhere else.
+- Whether the question costs a hop. The proposal is that it doesn't: it is the airlock's own post,
+  not a reply an agent proposed, so no grant counts it.
+- Whether an agent can tell its question was asked, or only sees its reply refused.
