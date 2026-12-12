@@ -97,10 +97,22 @@ platform messages its reply becomes. A refused grant posts nothing and records n
 3. **Accepted: a reply to a person carries 9, not 10.** Minus one every time, so one message from
    a person allows exactly 10 granted replies.
 
-Still open for 2: whether a module's bot posts (each failure in a CI channel, say) each open their
-own trajectory or share one. If each opens its own, 1 means one answer per failure. If they share
-one, it means one answer until a person speaks. That depends on the address each module's
-translator gives a bot's post (a thread of its own, or the channel), so slack-module is asked.
+What 1 means in Slack: one answer per failure, and only for a post that is for the agent.
+
+- Slack gives each top-level post its own thread address, `slack:<channel>/<ts>`, inside the
+  channel (slack_module's `_SlackPlace.of`; is_slack_relay's `thread_ts` falls back to the post's
+  own `ts`). The station looks up a trajectory by that address, so each "build failed" post opens
+  its own trajectory, with its own count of 1.
+- A message opens a trajectory only when it starts a turn (`decide.dart`, `SaidStartsTrajectory`),
+  and under the current turn rule that means it mentions our agent, replies to it, or is in a
+  conversation where every message is for the agent. A CI post that does none of these opens
+  nothing and gets no answer at all, whatever its count.
+- A Slack post with a `bot_id` and no named recipient is dropped by the translator, since it could
+  be our own bot's.
+
+So the per-bot starting count only matters once a CI bot's posts start turns: a CI bot that
+mentions our agent each time, or a per-conversation setting that every message in a CI channel is
+for the agent.
 
 ## 6. The count is a fuse, not the main control
 
