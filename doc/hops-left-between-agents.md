@@ -184,7 +184,25 @@ can't sit on the station's own chain either (logbook-3a, is_logbook 0.12.0's `_o
   trajectory from the logbook as for any proposal, with no trajectory read from a body. If
   agent_loop never asks, nobody is asked and the trajectory stays stopped: the safe failure.
 
+  Its cost (agent-loop-4c, agent_loop at 3bb74d3): the loop can't tell `HopsSpent` today. It
+  learns of a refused reply only as an outcome whose reason is free text, so it would first need a
+  typed denial reason (in is_outcome_vocabulary, or by reading the airlock's decision under a new
+  `reads:` grant), plus a new kind it writes with restart handling for an ask owed across a crash.
+  And its liveness: whether a person is asked depends on the braked program working. A crashed,
+  wedged or buggy loop is when a person is most wanted, and exactly when (b) stays silent. (b) is
+  safe, but it isn't live.
+
 The airlock's part is the same in both: `HopsSpent`, and the grant rules in 3.
+
+Not explored: (c) the airlock writes the request itself when it denies at zero. airlock-39 has
+ruled out the airlock posting on its own account, but this would only be writing the request
+entry, which it then grants like any other. Whether an airlock-written entry can sit inside the
+trajectory, given the logbook's ownership rules, is unchecked.
+
+Leans: airlock-39 (b), for its simpler trust path. agent-loop-4c (a), for liveness.
+docking-station (a): first (b), until the liveness point. logbook-3a raised that (b) lets the
+braked party write its own exemption. The rules in 3 contain that, but it is the same shape as
+the liveness point.
 
 **Who is asked:** the people in the conversation where the loop is, since that is the only reply
 endpoint the airlock holds. An operator elsewhere would need a new endpoint and a grant for it.
