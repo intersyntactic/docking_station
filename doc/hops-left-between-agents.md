@@ -213,7 +213,8 @@ What it takes, each in its own repo:
   `ask-whether-to-go-on` as an attaching root on a trajectory, with the trajectory's open, closed
   and mission checks. A trust-boundary change.
 - **The airlock:** the count, the `HopsSpent` denial, and the grant rules in 3.
-- **flight_rules:** the question's template, with `{rounds}`.
+- **flight_rules:** the question's template, with `{rounds}`. With no template in the rules
+  table, the airlock denies the ask, so nobody is asked until an operator writes one.
 - **The station:** a `reads:` grant for `airlock-decision-on-action`; on a `HopsSpent` denial,
   write the request; an ask owed across a restart is still written, as an owed
   `call-settings-chosen` is.
