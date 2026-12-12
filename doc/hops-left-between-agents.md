@@ -156,8 +156,29 @@ Where the entry sits needs a choice (logbook-3a, is_logbook 0.12.0):
   ownership rule for `station-question`, as `decision-on-action` and `driver-process-serving`
   have. A logbook design change.
 - **On the station's own chain, naming the trajectory**, as an operator's close already does. No
-  ownership change, but the airlock then reads the station's chain and grants a reply to a
-  trajectory from an entry outside it. Whether its grant can sit there is the airlock's question.
+  ownership change. airlock-39 leans this way; see below.
+
+**The station's chain, in detail (with airlock-39).** The airlock reads `station-question` by kind,
+as it reads `trajectory-closed`, and its decision attaches to the question as if to a proposal:
+question, then decision, then a driver's take, then the posted outcome. The decision names the
+trajectory from the question's body.
+
+- **Only the conversation the loop is in.** The reply endpoint is the airlock's own record of the
+  trajectory's admission. The station never supplies one.
+- **No text from the station.** The question names the trajectory and the round count, and nothing
+  else. The wording is a fixed template in the airlock's rules, so a station bug can't turn into
+  an arbitrary post.
+- **One question per zero.** The airlock denies a second `station-question` on a trajectory until
+  a person's message has refilled its count, so a bug can't flood the room.
+- **It can't restart the loop.** The question's echo comes back as a bot message placed by its
+  decision, so it inherits the trajectory's latest count, 0. Only a person's answer refills it.
+- **A trust-boundary change in the airlock.** Today a proposal's trajectory comes from the
+  logbook, never from an entry's body. Here it comes from the body of a kind only the station may
+  send. That is sound, since the station is what admits messages to trajectories, but the
+  airlock's PR is labelled `trust-boundary` and goes through `/cage-match`.
+- **Open, for the logbook:** whether an airlock decision may attach to an entry that isn't a
+  proposal, on a chain the station owns. If not, this needs a small logbook change, still smaller
+  than an ownership rule on the trajectory's chain.
 
 **Who is asked:** the people in the conversation where the loop is. That trajectory's reply
 endpoint is the only place the airlock can reach; an operator elsewhere would need a new endpoint
