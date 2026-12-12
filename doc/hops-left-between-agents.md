@@ -258,5 +258,11 @@ Two options, Nick's call:
 - **Only the trajectory's opener refills.** An answer refills the count only when its author said
   something in the trajectory before any agent did. A repeating bot only ever speaks after an
   agent, so it never qualifies. Nothing to configure, and nothing new in the API, since the
-  station has `node.author`. Others in the conversation can't refill it, and neither can a bot
-  that opened the trajectory and later answers the question.
+  station has `node.author`. Others in the conversation can't refill it. It fails where it is
+  needed most: on WhatsApp the opener is `notKnown` like everyone else, so a bot that speaks first
+  (another agent's number in a group, an auto-responder, a scheduled post) qualifies, and its
+  answer refills the count and gives the loop back. Only an opener marked `saidByABot` is excluded,
+  and WhatsApp marks none.
+
+So on a module that can't tell, only the per-conversation setting holds: a person who knows the
+conversation is what tells the station its speakers are people.
