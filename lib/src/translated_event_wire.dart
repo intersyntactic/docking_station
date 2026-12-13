@@ -153,7 +153,7 @@ AddressedEvent decodeTranslatedEvent(JsonObject json) {
   final replyEndpoint = json.has('replyEndpoint')
       ? replacingForeignRefusal(
           RefusedPart.replyEndpoint,
-          () => decodeReplyEndpoint(json.raw('replyEndpoint'), 'replyEndpoint'),
+          () => decodeReplyEndpoint(json.value('replyEndpoint')),
         )
       : null;
   final key = parsedOrRefused(json, RefusedPart.key, EventKey.parse);

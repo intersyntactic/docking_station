@@ -553,10 +553,7 @@ ReplyEndpoint? _replyEndpoint(JsonObject json) =>
           JsonObject.parse(json.raw('translatedEvent')) ??
           (throw refused(RefusedPart.translatedEvent));
       if (!event.has('replyEndpoint')) return null;
-      return decodeReplyEndpoint(
-        event.raw('replyEndpoint'),
-        'translatedEvent.replyEndpoint',
-      );
+      return decodeReplyEndpoint(event.value('replyEndpoint'));
     });
 
 /// The two addresses [json]'s `translatedEvent` holds as plain strings,

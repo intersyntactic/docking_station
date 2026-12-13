@@ -2,6 +2,20 @@ Each version is tagged `is_docking_station_api-vX.Y.Z` on the commit it is
 published from. Versions up to 0.3.0 were published as
 `is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
 
+## 0.30.0
+
+On is_conversation_vocabulary ^0.11.0 (from ^0.10.0). It can be held only
+beside packages that are on conversation ^0.11.0.
+
+- Breaking only in that range: this package's types and wire are
+  unchanged. Reply endpoints are now read by literal key and handed to
+  `decodeReplyEndpoint` as a `JsonValue`, so the vocabulary's refusal path
+  starts at a key this package chose. Every refusal from the vocabulary is
+  still replaced by this package's own, which names no sent text.
+- An `AddressInExternalSystem` whose source isn't `teams`, `slack`,
+  `whatsapp`, `whatsapp-linked` or `github` no longer parses, so an
+  event or decision holding one is refused.
+
 ## 0.29.0
 
 On is_conversation_vocabulary ^0.10.0 (from ^0.9.0), is_logbook_format

@@ -241,7 +241,7 @@ void main() {
       'decodeDecision does', () {
     for (final endpoint in <ReplyEndpoint>[
       RepliesThroughDriverToAddress(
-        AddressInExternalSystem.parse('whatsapp-group:120363@g.us')!,
+        AddressInExternalSystem.parse('whatsapp-linked:120363@g.us')!,
       ),
       pinned('https://slack.com', '/api/chat.postMessage', {
         'channel': 'C0123ABCD',
