@@ -2,7 +2,7 @@ name: is_docking_station_service
 description: >-
   The docking station run as a service: it reads the logbook through its
   read socket and sends each decision through its write socket.
-version: 0.18.0
+version: 0.18.1
 repository: https://github.com/intersyntactic/docking_station
 publish_to: none
 
@@ -24,10 +24,10 @@ dependencies:
   # doesn't re-export.
   is_relayed_event_vocabulary: ^0.6.0
   is_shapes: ^0.8.0
-  is_teams_module: ^0.3.1
+  is_teams_module: ^0.3.2
   # ProposalCheck, which is_flight_rules' TrajectoryMakeup.fromJson takes.
   is_tool_definition_vocabulary: ^0.11.0
-  is_whatsapp_module: ^0.3.0
+  is_whatsapp_module: ^0.4.0
 
 dev_dependencies:
   # Tests build a settings choice's model, sign-in and effort.
