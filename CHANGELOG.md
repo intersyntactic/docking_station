@@ -3,6 +3,13 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.18.1
+
+For window r2's amended pins: is_whatsapp_module ^0.4.0 and is_teams_module
+^0.3.2, which bring is_airlock_api 0.39.0. Neither module's `lib/` changed
+beyond that range, and the station calls nothing in is_airlock_api, so the
+station's own behaviour is unchanged.
+
 ## 0.17.0
 
 For the checked_json 0.6 window, on the cutover's logbook. On checked_json
