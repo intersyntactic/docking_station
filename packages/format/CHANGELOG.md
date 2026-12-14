@@ -4,6 +4,30 @@ published from. Versions 0.3.0 to 0.30.0 were published as
 the docking_station_api repo; versions up to 0.3.0 were published as
 `is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
 
+## 0.33.0
+
+Breaking: a relay now records one entry per delivery, with a list of
+translations, one for each event the delivery held
+(is_relayed_event_vocabulary ^0.9.0, on is_logbook_format ^0.9.0). So an
+event the docking station decides is named by its entry and its position in
+that list.
+
+- `DeliveryItem`: an entry's hash and a position from 0.
+  `DeliveryItem(entry, position)` throws for a negative position,
+  `DeliveryItem.first(entry)` is position 0, and `fromJson` and
+  `readFields` return null for anything else.
+- Every decision at an event (`DecidedAtEvent` and its cases),
+  `DuplicateEvent.of`, `CallSettingsChosen.event`, and the follower
+  reader's `TrajectoryStarts`, `EventGoesOnTrajectory` and
+  `EventJoinsMission` name a `DeliveryItem` where they named an `ObjectId`.
+  On the wire a decision writes `"event": <hex>, "position": <n>`, and
+  `DuplicateEvent`'s `of` is `{"event": <hex>, "position": <n>}`.
+- Decision format 3 and settings-choice format 2: both readers refuse the
+  earlier formats, as a fresh logbook lifetime holds none of them.
+- `encodeDecision` returns the entry's kind as a `SenderWritableKind`, as
+  is_logbook_client 0.14's writer takes it.
+- `DockingStationPart.choiceFields` and `choiceEvent` name `position`.
+
 ## 0.32.0
 
 Breaking: the translated event leaves this package for

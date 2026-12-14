@@ -5,8 +5,10 @@
 ///   docking_station
 ///     --read-socket=PATH                   the logbook's read socket
 ///     --write-socket=PATH                  the logbook's write socket
-///     --config=/etc/.../config.json        the addresses let in, as
-///                                          [AddressesLetIn] reads them
+///     --config=/etc/.../config.json        the sources read and the
+///                                          addresses let in, as
+///                                          [relayedEventSourcesIn] and
+///                                          [AddressesLetIn] read them
 ///     --trajectory-makeup=/etc/.../trajectory-makeup.json
 ///                                          the trajectory makeup each
 ///                                          mission starts with, read as
@@ -20,7 +22,6 @@ library;
 
 import 'dart:io';
 
-import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 
@@ -28,7 +29,8 @@ import '../../is_docking_station_service.dart'
     show
         AddressesLetIn,
         StartsATurnWhenForTheAgent,
-        TrajectoryMakeupByMissionAddress;
+        TrajectoryMakeupByMissionAddress,
+        relayedEventSourcesIn;
 import '../run.dart';
 
 const _options = {
@@ -39,26 +41,23 @@ const _options = {
   'start-kind',
 };
 
-/// Runs the docking station with [translators], one per event source, under
-/// [arguments], and returns the exit code it stops with; it writes what it
-/// says to [standardError], stderr unless given.
+/// Runs the docking station under [arguments], and returns the exit code it
+/// stops with; it writes what it says to [standardError], stderr unless
+/// given.
 ///
 /// It returns non-zero whenever the docking station stops: it should run
 /// for as long as the logbook does, so the service manager starts it again,
 /// and it reads back whatever got in. Except for what a restart can't
 /// change: 64 for bad arguments, 78 for a config or makeup file it can't
 /// read, 65 for a logbook it can't go on from (a second start entry, a
-/// decision before the first or one it can't read, a refused decision), and
-/// 69 for an event on a newer version of its source's wire than its
-/// translator reads, which only a deploy of a newer build gets past. The
-/// service manager is told not to restart on 65 or 69.
+/// decision before the first or one it can't read, a refused decision). The
+/// service manager is told not to restart on 65.
 ///
 /// Anything else it throws, to be left uncaught so the program exits 255
 /// with it printed and is started again: a [StateError] for a decision that
 /// may or may not be in, a [ReadFailure] for the read socket gone.
 Future<int> runDockingStationCommand(
   List<String> arguments, {
-  required List<TranslatesRelayedEvents<Object?>> translators,
   StringSink? standardError,
 }) async {
   final err = standardError ?? stderr;
@@ -92,6 +91,13 @@ Future<int> runDockingStationCommand(
     abort,
   );
   if (makeups == null) return 78;
+  final sources = await _read(
+    given['config']!,
+    'the config',
+    relayedEventSourcesIn,
+    abort,
+  );
+  if (sources == null) return 78;
   final addressesLetIn = await _read(
     given['config']!,
     'the config',
@@ -103,7 +109,8 @@ Future<int> runDockingStationCommand(
   final reader = LogbookReader(given['read-socket']!);
   final writer = LogbookWriter(given['write-socket']!);
   err.writeln(
-    'docking station: ${addressesLetIn.addresses.length} addresses let in, '
+    'docking station: reading ${sources.map((s) => s.value).join(', ')}; '
+    '${addressesLetIn.addresses.length} addresses let in, '
     'start entry of kind $startKind',
   );
   try {
@@ -111,14 +118,12 @@ Future<int> runDockingStationCommand(
       subscribe: (kinds) => reader.subscribe(kinds: kinds),
       send: writer.write,
       startKind: startKind,
-      translators: translators,
+      sources: sources,
       missions: addressesLetIn,
       turns: const StartsATurnWhenForTheAgent(),
     );
   } on LogbookNoRestartChanges catch (e) {
     return abort(e.why, 65);
-  } on TranslatorBehindRelayStop catch (e) {
-    return abort('stopped until a newer build is deployed: $e', 69);
   }
   return abort('stopped: the logbook\'s subscription ended', 1);
 }

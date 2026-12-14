@@ -51,7 +51,7 @@ Uint8List _raw(String kind, Map<String, Object?> json) =>
 
 /// A decision entry of [kind] in the format the docking station writes.
 Uint8List _decision(String kind, Map<String, Object?> json) =>
-    _raw(kind, {'decisionFormat': 2, ...json});
+    _raw(kind, {'decisionFormat': 3, ...json});
 
 DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
   Uint8List entry,
@@ -165,14 +165,14 @@ void main() {
     expect(everyDecisionTrajectory, TrajectoryId.parse(_c));
   });
 
-  test('both readers read an entry in format 2, and refuse format 1, no '
-      'format and every other format, in every kind', () {
+  test('both readers read an entry in format 3, and refuse formats 1 and 2, '
+      'no format and every other format, in every kind', () {
     for (final decision in everyDecision(DecidedBy.rules)) {
       final (kind, body) = encodeDecision(decision);
       final written = jsonDecode(
         utf8.decode(body),
       ) as Map<String, Object?>; // cast-ok: test
-      expect(written['decisionFormat'], 2);
+      expect(written['decisionFormat'], 3);
       bool bothRead(Map<String, Object?> json) {
         final full = decodeDecision(
           kind,
@@ -189,7 +189,7 @@ void main() {
 
       expect(bothRead(written), isTrue);
       expect(bothRead({...written}..remove('decisionFormat')), isFalse);
-      for (final other in <Object?>[0, 1, 3, '2', 2.5, null]) {
+      for (final other in <Object?>[0, 1, 2, 4, '3', 2.5, null]) {
         expect(
           bothRead({...written, 'decisionFormat': other}),
           isFalse,
@@ -400,6 +400,7 @@ void main() {
     };
     final good = {
       'event': 'a' * 64,
+      'position': 0,
       'by': 'rules',
       'translatedEvent': saidAt,
       'startsTrajectory': true,
@@ -453,6 +454,7 @@ void main() {
     final ended = {'event': 'a' * 64, 'by': 'rules', 'mission': _b};
     final closed = {
       'event': 'a' * 64,
+      'position': 0,
       'by': 'person',
       'translatedEvent': {'case': 'person-asked-to-close-trajectory'},
       'trajectory': _c,

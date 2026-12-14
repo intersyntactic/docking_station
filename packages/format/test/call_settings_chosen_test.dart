@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 final _a = 'a' * 64, _b = 'b' * 64, _c = 'c' * 64;
 
 final _choice = CallSettingsChosen(
-  event: ObjectId.parse(_a)!,
+  event: DeliveryItem.first(ObjectId.parse(_a)!),
   chooser: ActorId.parse('teams:t/p')!,
   settings: ModelAndSignIn(
     signIn: ModelSignInName.parse('anthropic-api')!,
@@ -42,8 +42,9 @@ DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
 void main() {
   test('is written as agreed with the airlock', () {
     expect(_choice.toJson(), {
-      'choiceFormat': 1,
+      'choiceFormat': 2,
       'event': _a,
+      'position': 0,
       'chooser': 'teams:t/p',
       'settings': {
         'signIn': 'anthropic-api',
@@ -110,7 +111,7 @@ void main() {
     final bad = <Object?, String>{
       good.without(const {'choiceFormat'}):
           '`choiceFormat` is not a format this reads',
-      good.withFields({'choiceFormat': 2}):
+      good.withFields({'choiceFormat': 1}):
           '`choiceFormat` is not a format this reads',
       good.withFields({'decisionFormat': 2}): 'not exactly',
       good.withFields({'extra': 1}): 'not exactly',

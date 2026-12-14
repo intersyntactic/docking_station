@@ -3,6 +3,37 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.23.0
+
+The docking station runs no translator. Each relay translates what it
+receives and records one entry per delivery: its translations, then what
+its translator learnt, then the evidence. The docking station reads only
+the translations (is_relayed_event_vocabulary's `RelayedTranslation`) and
+never the evidence, so no outsider's bytes are parsed here. Deploys only on
+a fresh logbook lifetime.
+
+On is_docking_station_format ^0.33.0, is_relayed_event_vocabulary ^0.9.0,
+is_logbook_format ^0.9.0 and is_logbook_client ^0.14.0.
+
+- Each translation in a delivery is decided on its own, in order, named by
+  its entry and position: a translated event is admitted or declined as
+  before, `nothing-to-admit` is `TranslatorFoundNothing`, and `unreadable`
+  is `RelayedEventUnreadable`. A delivery whose translations can't be read
+  at all is one `RelayedEventUnreadable` at position 0, noted once.
+- The config file names the sources the docking station reads, beside the
+  addresses let in: `{"sources": ["teams", ...], "addressesLetIn": [...]}`.
+  An empty list, a source named twice, or a name that isn't a source's
+  stops it at start (78). Adding a source is a config line, a sender-table
+  line for its relay and a `reads:` grant, and no release.
+- The programs are in `bin/` again: `docking_station`, `subscribed_kinds`,
+  `close_trajectory` and `write_rules_version`, each running its command.
+  `subscribed_kinds` takes `--config=PATH` beside `--start-kind`, and
+  prints the docking station's kinds for the config's sources.
+- Gone: the `translators:` parameters, `TranslatorWithState`, the exit 69
+  for a translator behind its relay, and the replay command
+  (`runTranslateRecordedEventsCommand`), since a recorded translation is
+  final.
+
 ## 0.22.0
 
 On is_docking_station_format ^0.32.0 and is_relayed_event_vocabulary

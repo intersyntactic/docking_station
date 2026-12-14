@@ -41,6 +41,7 @@ import 'package:is_conversation_vocabulary/reply_endpoint.dart'
     show AddressInExternalSystem, ReplyEndpoint, decodeReplyEndpoint;
 
 import 'call_settings_chosen.dart';
+import 'delivery_item.dart';
 import 'decision_format.dart';
 import 'operator_name.dart';
 import 'refusal.dart';
@@ -83,8 +84,8 @@ final class TrajectoryStarts<M, T>
     required this.replyEndpoint,
   });
 
-  /// The event admitted, by its entry's hash.
-  final ObjectId event;
+  /// The event admitted: its delivery entry and its position there.
+  final DeliveryItem event;
   final DecidedBy by;
   final TrajectoryId trajectory;
   final MissionId mission;
@@ -113,7 +114,7 @@ final class EventGoesOnTrajectory<M, T>
     required this.trajectory,
   });
 
-  final ObjectId event;
+  final DeliveryItem event;
   final DecidedBy by;
   final TrajectoryId trajectory;
 }
@@ -128,13 +129,13 @@ final class EventJoinsMission<M, T>
     required this.mission,
   });
 
-  final ObjectId event;
+  final DeliveryItem event;
   final DecidedBy by;
   final MissionId mission;
 }
 
 /// An `event-not-admitted-to-mission` entry: nothing came of its event.
-/// Only its format, `event` and `by` are checked.
+/// Only its format, `event`, `position` and `by` are checked.
 final class EventNotAdmittedRead<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
   const EventNotAdmittedRead();
@@ -283,11 +284,10 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
     return _closedByOperator(by, json) ??
         unreadable('not a close by an operator');
   }
-  final event = switch (json.raw('event')) {
-    final String hex => ObjectId.parse(hex),
-    _ => null,
-  };
-  if (event == null) return unreadable('`event` is not an entry hash');
+  final event = DeliveryItem.readFields(json);
+  if (event == null) {
+    return unreadable('`event` and `position` are not a delivery item');
+  }
 
   return switch (kind) {
     // Returned above, before the fields only a decision has.
@@ -311,10 +311,12 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
       'mission',
       MissionId.parse,
     )) {
-      final mission? when json.keys.length == 3 => MissionEndedRead(
+      final mission? when json.keys.length == 4 => MissionEndedRead(
         mission: mission,
       ),
-      _ => unreadable('not a mission ended: `event`, `by`, `mission`'),
+      _ => unreadable(
+        'not a mission ended: `event`, `position`, `by`, `mission`',
+      ),
     },
     DecisionKindForTrajectoryFollowers.trajectoryClosed =>
       _closedBecausePersonAsked(json) ??
@@ -346,7 +348,7 @@ TrajectoryClosedRead<M, T>? _closedBecausePersonAsked<M, T>(JsonObject json) {
       eventCase == null ||
       TranslatedEventCase.parse(eventCase) !=
           TranslatedEventCase.personAskedToCloseTrajectory ||
-      json.keys.length != 5) {
+      json.keys.length != 6) {
     return null;
   }
   return TrajectoryClosedRead(trajectory: trajectory, mission: mission);
@@ -374,7 +376,7 @@ TrajectoryClosedRead<M, T>? _closedByOperator<M, T>(
 
 DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
   EntryId entry,
-  ObjectId event,
+  DeliveryItem event,
   DecidedBy by,
   JsonObject json,
   M Function(JsonObject json) trajectoryMakeup,
@@ -382,10 +384,10 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
   UnreadableForTrajectoryFollowers<M, T> unreadable(String why) =>
       UnreadableForTrajectoryFollowers(why);
 
-  // The case's own fields are these, beside `event`, `by` and
+  // The case's own fields are these, beside `event`, `position`, `by` and
   // `translatedEvent`, as decodeDecision reads each case.
   UnreadableForTrajectoryFollowers<M, T>? unlessExactly(Set<String> fields) {
-    if (json.keys.length == 3 + fields.length && fields.every(json.has)) {
+    if (json.keys.length == 4 + fields.length && fields.every(json.has)) {
       return null;
     }
     // no-sent-text: [fields] is this file's field names, never a value read.
@@ -552,14 +554,16 @@ M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) =>
 /// when the module named none. Throws a [RefusalHoldingNoSentText] for one
 /// that isn't an endpoint, or a translated event that isn't an object, and
 /// nothing else.
-ReplyEndpoint? _replyEndpoint(JsonObject json) =>
-    replacingForeignRefusal(DockingStationPart.translatedEventReplyEndpoint, () {
-      final event =
-          JsonObject.parse(json.raw('translatedEvent')) ??
-          (throw refused(DockingStationPart.translatedEvent));
-      if (!event.has('replyEndpoint')) return null;
-      return decodeReplyEndpoint(event.value('replyEndpoint'));
-    });
+ReplyEndpoint? _replyEndpoint(JsonObject json) => replacingForeignRefusal(
+  DockingStationPart.translatedEventReplyEndpoint,
+  () {
+    final event =
+        JsonObject.parse(json.raw('translatedEvent')) ??
+        (throw refused(DockingStationPart.translatedEvent));
+    if (!event.has('replyEndpoint')) return null;
+    return decodeReplyEndpoint(event.value('replyEndpoint'));
+  },
+);
 
 /// The two addresses [json]'s `translatedEvent` holds as plain strings,
 /// read without decoding anything else in it; null when either is there but

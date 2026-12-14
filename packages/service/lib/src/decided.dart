@@ -17,11 +17,11 @@ import 'package:is_docking_station_format/is_docking_station_format.dart';
 ///
 /// How it is used: the docking station subscribes to the logbook's events,
 /// its own decisions and its own `call-settings-chosen` entries from the
-/// logbook's start. It gives each event to its module's translator, [take]s
+/// logbook's start. It reads each relayed delivery's translations, [take]s
 /// each decision and [takeChoice]s each choice entry. At `caught-up` it
 /// writes each owed choice ([firstOwedChoice]) and decides, in order, each
-/// event that has no decision. Those are only ever the last few, because it
-/// records each before deciding the next. Then it decides each new event as
+/// delivery item that has no decision. Those are only ever the last few,
+/// because it records each before deciding the next. Then it decides each new event as
 /// it comes. Each decision or choice is sent naming [tip] as previous, so
 /// [tip] may be a choice entry. A `not-tip` refusal means another docking
 /// station wrote first, and what it wrote comes on the logbook to be taken
@@ -29,8 +29,8 @@ import 'package:is_docking_station_format/is_docking_station_format.dart';
 final class DecidedSoFar {
   ObjectId? _tip;
   final _taken = <ObjectId>{};
-  final _decidedEvents = <ObjectId>{};
-  final _events = <(AddressInExternalSystem, EventKey), ObjectId>{};
+  final _decidedEvents = <DeliveryItem>{};
+  final _events = <(AddressInExternalSystem, EventKey), DeliveryItem>{};
   final _trajectories = <AddressInExternalSystem, TrajectoryId>{};
   final _trajectoryMissions = <TrajectoryId, MissionId>{};
   final _missions = <AddressInExternalSystem, MissionId>{};
@@ -39,7 +39,7 @@ final class DecidedSoFar {
       <(AddressInExternalSystem, SourceMessageId), TrajectoryId>{};
   // Choices admitted with no `call-settings-chosen` entry yet, by event, in
   // the order they were admitted.
-  final _owedChoices = <ObjectId, CallSettingsChosen>{};
+  final _owedChoices = <DeliveryItem, CallSettingsChosen>{};
 
   /// The last decision or settings choice: what the next one names as
   /// previous. Null before the first.
@@ -55,11 +55,11 @@ final class DecidedSoFar {
   CallSettingsChosen? get firstOwedChoice => _owedChoices.values.firstOrNull;
 
   /// Whether [event] has been decided.
-  bool has(ObjectId event) => _decidedEvents.contains(event);
+  bool has(DeliveryItem event) => _decidedEvents.contains(event);
 
   /// The event that [key] in [addressInExternalSystem] was decided at,
   /// whichever way it went. Null when no event with that key has been decided.
-  ObjectId? decidedAt(
+  DeliveryItem? decidedAt(
     AddressInExternalSystem addressInExternalSystem,
     EventKey key,
   ) => _events[(addressInExternalSystem, key)];

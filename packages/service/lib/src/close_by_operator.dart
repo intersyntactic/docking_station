@@ -19,7 +19,8 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         WriteRefused,
         WriteResult,
         Written;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_format/is_logbook_format.dart'
+    show Kind, SenderWritableKind;
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 
 import 'decided.dart';
@@ -95,7 +96,7 @@ Set<Kind> kindsAnOperatorCloseReads(Kind startKind) => {
 Future<OperatorCloseOutcome> closeTrajectoryByOperator({
   required Stream<Subscribed> Function(Set<Kind> kinds) subscribe,
   required Future<WriteResult> Function(
-    Kind kind,
+    SenderWritableKind kind,
     List<int> body, {
     ObjectId? previous,
   })

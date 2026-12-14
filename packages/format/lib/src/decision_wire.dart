@@ -8,22 +8,23 @@ import 'dart:typed_data';
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, SourceMessageId;
-import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_format/is_logbook_format.dart'
+    show Kind, SenderWritableKind;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_shapes/is_shapes.dart'
     show DecidedBy, MissionId, TrajectoryId;
 
 import 'decision.dart';
+import 'delivery_item.dart';
 import 'decision_format.dart';
 import 'operator_name.dart';
 import 'refusal.dart';
 
 /// [decision] as the entry the docking station sends: its kind, and its body.
-(Kind, Uint8List) encodeDecision(AdmissionDecision decision) {
+(SenderWritableKind, Uint8List) encodeDecision(AdmissionDecision decision) {
   final json = <String, Object?>{
     decisionFormatField: decisionFormatWritten,
-    if (decision case DecidedAtEvent(:final event)) 'event': event.hex,
+    if (decision case DecidedAtEvent(:final event)) ...event.toFields(),
     'by': decision.by.name,
   };
   switch (decision) {
@@ -83,7 +84,7 @@ import 'refusal.dart';
       }
       switch (decision) {
         case DuplicateEvent(:final of):
-          json['of'] = of.hex;
+          json['of'] = of.toJson();
         case ChangeToUnadmittedMessage(:final message):
           json['message'] = message.value;
         case TranslatorFoundNothing() ||
@@ -173,7 +174,7 @@ AdmissionDecision? decodeDecision(Kind kind, Uint8List body) {
   if (kind == DockingStationEntryKind.trajectoryClosed && !json.has('event')) {
     return _closedByOperator(by, json);
   }
-  final event = _read(json.raw('event'), ObjectId.parse);
+  final event = DeliveryItem.readFields(json);
   if (event == null) return null;
   if (kind == DockingStationEntryKind.eventAdmittedToMission) {
     return _admitted(event, by, json);
@@ -183,7 +184,7 @@ AdmissionDecision? decodeDecision(Kind kind, Uint8List body) {
   }
   if (kind == DockingStationEntryKind.missionEnded) {
     final mission = _read(json.raw('mission'), MissionId.parse);
-    if (mission == null || json.keys.length != 3) return null;
+    if (mission == null || json.keys.length != 4) return null;
     return MissionEnded(event, by: by, mission: mission);
   }
   if (kind == DockingStationEntryKind.trajectoryClosed) {
@@ -193,7 +194,7 @@ AdmissionDecision? decodeDecision(Kind kind, Uint8List body) {
 }
 
 TrajectoryClosedBecausePersonAsked? _closed(
-  ObjectId event,
+  DeliveryItem event,
   DecidedBy by,
   JsonObject json,
 ) {
@@ -203,7 +204,7 @@ TrajectoryClosedBecausePersonAsked? _closed(
   if (translatedEvent is! PersonAskedToCloseTrajectory ||
       trajectory == null ||
       mission == null ||
-      json.keys.length != 5) {
+      json.keys.length != 6) {
     return null;
   }
   return TrajectoryClosedBecausePersonAsked(
@@ -256,14 +257,14 @@ DecidedBy? _decidedBy(String name) => DecidedBy.values.asNameMap()[name];
 /// The admission [json] writes: each case's fields, and only those, for the
 /// one kind of event that case holds. Any other combination is null.
 EventAdmittedToMission? _admitted(
-  ObjectId event,
+  DeliveryItem event,
   DecidedBy by,
   JsonObject json,
 ) {
-  // The case's own fields are these, beside `event`, `by` and
+  // The case's own fields are these, beside `event`, `position`, `by` and
   // `translatedEvent`.
   bool exactly(Set<String> fields) =>
-      json.keys.length == 3 + fields.length && fields.every(json.has);
+      json.keys.length == 4 + fields.length && fields.every(json.has);
   final trajectory = _read(json.raw('trajectory'), TrajectoryId.parse);
   final trajectoryMakeup = JsonObject.parse(json.raw('trajectoryMakeup'));
   final startsTurn = json.raw('startsTurn');
@@ -350,7 +351,7 @@ EventAdmittedToMission? _admitted(
 }
 
 EventNotAdmittedToMission? _notAdmitted(
-  ObjectId event,
+  DeliveryItem event,
   DecidedBy by,
   JsonObject json,
 ) {
@@ -369,7 +370,7 @@ EventNotAdmittedToMission? _notAdmitted(
     _NotAdmittedWhy.changeToUnadmittedMessage => null,
   };
   if (unaddressed != null) {
-    return json.keys.length == 3 ? unaddressed(event, by: by) : null;
+    return json.keys.length == 4 ? unaddressed(event, by: by) : null;
   }
   final addressInExternalSystem = _read(
     json.raw('addressInExternalSystem'),
@@ -382,8 +383,8 @@ EventNotAdmittedToMission? _notAdmitted(
         _NotAdmittedWhy.relayedEventUnreadable:
       return null;
     case _NotAdmittedWhy.duplicateEvent:
-      final of = _read(json.raw('of'), ObjectId.parse);
-      if (of == null || json.keys.length != 6) return null;
+      final of = DeliveryItem.fromJson(json.raw('of'));
+      if (of == null || json.keys.length != 7) return null;
       return DuplicateEvent(
         event,
         by: by,
@@ -393,7 +394,7 @@ EventNotAdmittedToMission? _notAdmitted(
       );
     case _NotAdmittedWhy.changeToUnadmittedMessage:
       final message = _read(json.raw('message'), SourceMessageId.parse);
-      if (message == null || json.keys.length != 6) return null;
+      if (message == null || json.keys.length != 7) return null;
       return ChangeToUnadmittedMessage(
         event,
         by: by,
@@ -402,7 +403,7 @@ EventNotAdmittedToMission? _notAdmitted(
         message: message,
       );
     case _NotAdmittedWhy.addressNotAdmittedToMission:
-      if (json.keys.length != 5) return null;
+      if (json.keys.length != 6) return null;
       return AddressNotAdmittedToMission(
         event,
         by: by,
@@ -410,7 +411,7 @@ EventNotAdmittedToMission? _notAdmitted(
         key: key,
       );
     case _NotAdmittedWhy.saidStartsNoTurn:
-      if (json.keys.length != 5) return null;
+      if (json.keys.length != 6) return null;
       return SaidStartsNoTurn(
         event,
         by: by,
@@ -418,7 +419,7 @@ EventNotAdmittedToMission? _notAdmitted(
         key: key,
       );
     case _NotAdmittedWhy.judgedMessageHasNoTrajectory:
-      if (json.keys.length != 5) return null;
+      if (json.keys.length != 6) return null;
       return JudgedMessageHasNoTrajectory(
         event,
         by: by,
@@ -426,7 +427,7 @@ EventNotAdmittedToMission? _notAdmitted(
         key: key,
       );
     case _NotAdmittedWhy.settingsChoiceHasNoTrajectory:
-      if (json.keys.length != 5) return null;
+      if (json.keys.length != 6) return null;
       return SettingsChoiceHasNoTrajectory(
         event,
         by: by,
@@ -434,7 +435,7 @@ EventNotAdmittedToMission? _notAdmitted(
         key: key,
       );
     case _NotAdmittedWhy.closeAskedForTrajectoryNotOpenAtAddress:
-      if (json.keys.length != 5) return null;
+      if (json.keys.length != 6) return null;
       return CloseAskedForTrajectoryNotOpenAtAddress(
         event,
         by: by,

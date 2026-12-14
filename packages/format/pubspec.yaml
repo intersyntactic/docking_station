@@ -2,7 +2,7 @@ name: is_docking_station_format
 description: >-
   The format of the logbook entries the docking station writes: its
   admission decisions and settings choices, and how each is encoded.
-version: 0.32.0
+version: 0.33.0
 repository: https://github.com/intersyntactic/docking_station
 issue_tracker: https://github.com/intersyntactic/docking_station/issues
 
@@ -18,14 +18,14 @@ dependencies:
   # Addresses and where replies go, declared there alone, so every package
   # shares one type.
   is_conversation_vocabulary: ^0.11.0
-  is_logbook_format: ^0.6.0
+  is_logbook_format: ^0.9.0
   # A settings choice's model, sign-in and effort, spelled as the airlock
   # and flight_rules spell them.
   is_model_vocabulary: ^0.7.0
   # The translated event an admission carries, a settings choice's parts and
   # the refusal types. Not re-exported: a package that names these types
   # depends on the vocabulary itself.
-  is_relayed_event_vocabulary: ^0.8.0
+  is_relayed_event_vocabulary: ^0.9.0
   is_shapes: ^0.8.0
 
 dev_dependencies:
