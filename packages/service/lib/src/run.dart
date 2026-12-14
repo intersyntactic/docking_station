@@ -44,9 +44,9 @@ final class LogbookNoRestartChanges implements Exception {
 }
 
 /// The kinds [runDockingStation] subscribes to, reading the relayed
-/// deliveries of [sources] with a start entry of [startKind]. The logbook refuses a
-/// subscription naming any kind it doesn't let this reader see, so its grant
-/// must cover every one; [printSubscribedKinds] prints them.
+/// deliveries of [sources] with a start entry of [startKind]. The logbook
+/// refuses a subscription naming any kind it doesn't let this reader see, so
+/// its grant must cover every one; [printSubscribedKinds] prints them.
 Set<Kind> kindsTheDockingStationReads({
   required Iterable<RelayedEventSource> sources,
   required Kind startKind,
@@ -88,8 +88,8 @@ Set<Kind> kindsTheDockingStationReads({
 /// station up, never by the docking station: two of them starting at once
 /// would each write one. A delivery before it is never decided. A delivery
 /// whose translations can't be read is decided as one
-/// [RelayedEventUnreadable] at position 0, and noted. With no start entry yet, nothing is
-/// decided until one comes. A second start entry, or a decision before the
+/// [RelayedEventUnreadable] at position 0, and noted. With no start entry
+/// yet, nothing is decided until one comes. A second start entry, or a decision before the
 /// first, stops it: there is one start entry, and nothing resets what was
 /// decided.
 ///

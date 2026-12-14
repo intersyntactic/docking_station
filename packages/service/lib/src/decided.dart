@@ -20,8 +20,8 @@ import 'package:is_docking_station_format/is_docking_station_format.dart';
 /// logbook's start. It reads each relayed delivery's translations, [take]s
 /// each decision and [takeChoice]s each choice entry. At `caught-up` it
 /// writes each owed choice ([firstOwedChoice]) and decides, in order, each
-/// delivery item that has no decision. Those are only ever the last few, because it
-/// records each before deciding the next. Then it decides each new event as
+/// delivery item that has no decision. Those are only ever the last few,
+/// because it records each before deciding the next. Then it decides each new event as
 /// it comes. Each decision or choice is sent naming [tip] as previous, so
 /// [tip] may be a choice entry. A `not-tip` refusal means another docking
 /// station wrote first, and what it wrote comes on the logbook to be taken

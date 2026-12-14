@@ -192,7 +192,6 @@ final class StartsATurnWhenForTheAgent implements TurnRule {
       };
 }
 
-/// [text] as a JSON object, refusing one that names a key twice.
 /// The keys the config file may have: [relayedEventSourcesIn] reads one,
 /// [AddressesLetIn.parse] the other.
 const _configKeys = {'sources', 'addressesLetIn'};
@@ -227,6 +226,7 @@ Set<RelayedEventSource> relayedEventSourcesIn(String config) {
   return Set.unmodifiable(sources);
 }
 
+/// [text] as a JSON object, refusing one that names a key twice.
 JsonObject _object(String text, String what) {
   try {
     return JsonObject.decode(text);

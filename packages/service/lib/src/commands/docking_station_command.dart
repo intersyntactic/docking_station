@@ -41,8 +41,9 @@ const _options = {
   'start-kind',
 };
 
-/// Runs the docking station under [arguments], and returns the exit code it stops with; it writes what it
-/// says to [standardError], stderr unless given.
+/// Runs the docking station under [arguments], and returns the exit code it
+/// stops with; it writes what it says to [standardError], stderr unless
+/// given.
 ///
 /// It returns non-zero whenever the docking station stops: it should run
 /// for as long as the logbook does, so the service manager starts it again,
