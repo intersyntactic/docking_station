@@ -146,7 +146,7 @@ whatsapp_module's own linked program isn't built. It joins this design only once
 (client, entry writer and translator) exists.
 
 **Memory is a fold over the log.** A translator's interface splits in two:
-`translate(state, evidence)` gives the delivery's translations and what it learnt from them, and
+`translate(state, evidence)` gives the delivery's translations and what it learnt from the delivery, and
 `remember(state, learnt)` gives the next state. is_relay owns the rest for every relay. It opens one
 subscription to its own kind at start and keeps it for the process's life. It steps the memory
 with `remember` only over the entries that subscription hands back, in logbook order, and opens
