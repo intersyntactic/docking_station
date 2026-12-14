@@ -1,0 +1,304 @@
+// What the service's config file lets in, and the trajectory makeup each
+// mission it lets in starts with: which files it reads, which it refuses to
+// start with, and what the list then takes in.
+import 'dart:convert';
+
+import 'package:is_docking_station_service/is_docking_station_service.dart';
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show AddressInExternalSystem, ConversationKind, SourceMessageId, UserSaid;
+import 'package:is_docking_station_format/is_docking_station_format.dart';
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show EventKey;
+import 'package:is_shapes/is_shapes.dart' show ActorId;
+import 'package:test/test.dart';
+
+const _channel = 'teams:19:channel@thread.tacv2';
+const _chat = 'teams:19:chat@thread.v2';
+
+/// A makeup whose programs have [network], that may run [mayRun] and needs
+/// [needs], given no tools.
+Map<String, Object?> _makeup(
+  String network, {
+  List<String> mayRun = const [],
+  List<String> needs = const [],
+}) => {
+  'programsNetwork': network,
+  'programsItMayRun': mayRun,
+  'programsItNeeds': needs,
+  'givenTools': <Object?>[],
+};
+
+final _closed = _makeup('noNetworkOfTheirOwn');
+final _open = _makeup('sharesThisMachinesNetwork', mayRun: ['git']);
+
+/// A makeup file: [_closed] by default, [_open] for [_chat].
+final _makeupFile = {
+  'default': _closed,
+  'byMissionAddress': {_chat: _open},
+};
+
+TrajectoryMakeupByMissionAddress _readMakeups(Object? json) =>
+    TrajectoryMakeupByMissionAddress.parse(jsonEncode(json));
+
+final _makeups = _readMakeups(_makeupFile);
+
+String _config(Object? addressesLetIn) =>
+    jsonEncode({'addressesLetIn': addressesLetIn});
+
+AddressesLetIn _parse(
+  String config, {
+  TrajectoryMakeupByMissionAddress? makeups,
+}) => AddressesLetIn.parse(config, makeups: makeups ?? _makeups);
+
+/// Something said at [address], in [containing], [forTheAgent] or not.
+MessageSaid _said(
+  String address, {
+  String? containing,
+  WhetherForTheAgent forTheAgent =
+      WhetherForTheAgent.everyMessageHereIsForTheAgent,
+}) => MessageSaid(
+  addressInExternalSystem: AddressInExternalSystem.parse(address)!,
+  containingAddress: containing == null
+      ? null
+      : AddressInExternalSystem.parse(containing)!,
+  addressedTo: null,
+  replyEndpoint: null,
+  conversationKind: ConversationKind.notKnown,
+  forTheAgent: forTheAgent,
+  byAPerson: WhetherSaidByAPerson.saidByAPerson,
+  key: EventKey.parse('message:1')!,
+  node: UserSaid(
+    author: ActorId.parse('teams:t/p')!,
+    source: SourceMessageId.parse('$address|1')!,
+    text: 'hello',
+  ),
+);
+
+/// [json] as it would read back from the logbook.
+Object? _asWritten(Object? json) => jsonDecode(jsonEncode(json));
+
+void main() {
+  final list = _parse(_config([_channel, _chat]));
+
+  group('takes in, with the makeup for its mission address', () {
+    test('a thread of a channel the makeup file names no address for, with '
+        'the default', () {
+      expect(
+        _asWritten(
+          list.takeIn(_said('$_channel;messageid=1', containing: _channel)),
+        ),
+        _closed,
+      );
+    });
+
+    test('a chat the makeup file names, with its own', () {
+      expect(_asWritten(list.takeIn(_said(_chat))), _open);
+    });
+
+    test(
+      'a thread of a channel the makeup file names, with the channel\'s',
+      () {
+        final byChannel = _parse(
+          _config([_channel]),
+          makeups: _readMakeups({
+            'default': _closed,
+            'byMissionAddress': {_channel: _open},
+          }),
+        );
+        expect(
+          _asWritten(
+            byChannel.takeIn(
+              _said('$_channel;messageid=1', containing: _channel),
+            ),
+          ),
+          _open,
+        );
+      },
+    );
+
+    test('nothing off the list: another chat, or a thread of another '
+        'channel', () {
+      expect(list.takeIn(_said('teams:19:other@thread.v2')), isNull);
+      expect(
+        list.takeIn(
+          _said(
+            'teams:19:other@thread.tacv2;messageid=1',
+            containing: 'teams:19:other@thread.tacv2',
+          ),
+        ),
+        isNull,
+      );
+    });
+
+    test('a thread by its own address alone, when its channel is not on '
+        'the list', () {
+      // Only the address a thread sits in is asked about.
+      final threadOnly = _parse(
+        _config(['$_channel;messageid=1']),
+        makeups: _readMakeups({
+          'default': _closed,
+          'byMissionAddress': <String, Object?>{},
+        }),
+      );
+      expect(
+        threadOnly.takeIn(_said('$_channel;messageid=1', containing: _channel)),
+        isNull,
+      );
+    });
+  });
+
+  group('refuses a config with', () {
+    void refuses(String text) =>
+        expect(() => _parse(text), throwsA(isA<FormatException>()));
+
+    test('a key it does not take', () {
+      refuses(
+        jsonEncode({
+          'addressesLetIn': [_chat],
+          'extra': true,
+        }),
+      );
+    });
+
+    test('an address that is not one', () {
+      for (final address in ['19:chat@thread.v2', 'Teams:x', 'teams:', '']) {
+        refuses(_config([address]));
+      }
+      refuses(
+        _config([
+          {'addressInExternalSystem': _chat},
+        ]),
+      );
+    });
+
+    test('an address named twice', () {
+      refuses(_config([_chat, _chat]));
+    });
+
+    test('a key named twice, even with the same value both times', () {
+      final list = jsonEncode([_chat]);
+      refuses('{"addressesLetIn": $list, "addressesLetIn": $list}');
+    });
+
+    test('no address at all', () {
+      refuses(_config([]));
+      refuses(jsonEncode(<String, Object?>{}));
+    });
+
+    test('something that is not a JSON object', () {
+      refuses('[]');
+      refuses('not json');
+    });
+
+    test('a makeup for an address it does not let in', () {
+      // The makeup file names _chat; this list lets in only the channel.
+      refuses(_config([_channel]));
+    });
+  });
+
+  group('refuses a makeup file with', () {
+    void refuses(Object? json) =>
+        expect(() => _readMakeups(json), throwsA(isA<FormatException>()));
+
+    test('a key it does not know, at the top or inside a makeup', () {
+      refuses({..._makeupFile, 'note': 'x'});
+      refuses({
+        'default': {..._closed, 'note': 'x'},
+        'byMissionAddress': <String, Object?>{},
+      });
+      refuses({
+        'default': _closed,
+        'byMissionAddress': {
+          _chat: {..._open, 'note': 'x'},
+        },
+      });
+    });
+
+    test('no default, or no byMissionAddress', () {
+      refuses({..._makeupFile}..remove('default'));
+      refuses({..._makeupFile}..remove('byMissionAddress'));
+    });
+
+    test('a makeup that needs a program it may not run', () {
+      refuses({
+        'default': _makeup('noNetworkOfTheirOwn', needs: ['git']),
+        'byMissionAddress': <String, Object?>{},
+      });
+    });
+
+    test('a network that is not one', () {
+      refuses({
+        'default': _makeup('someNetwork'),
+        'byMissionAddress': <String, Object?>{},
+      });
+    });
+
+    test('a key that is not an address', () {
+      refuses({
+        'default': _closed,
+        'byMissionAddress': {'19:chat@thread.v2': _open},
+      });
+    });
+
+    test(
+      'a key that is not an address, named by its position, not its text',
+      () {
+        expect(
+          () => _readMakeups({
+            'default': _closed,
+            'byMissionAddress': {_chat: _open, 'not-an-address': _open},
+          }),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('byMissionAddress{1}'), isNot(contains('not-an'))),
+            ),
+          ),
+        );
+      },
+    );
+
+    test('byMissionAddress as a list', () {
+      refuses({
+        'default': _closed,
+        'byMissionAddress': [
+          {'address': _chat, 'makeup': _open},
+        ],
+      });
+    });
+
+    test('something that is not a JSON object', () {
+      refuses([_makeupFile]);
+    });
+
+    test('an address named twice, even with the same makeup both times', () {
+      final makeup = jsonEncode(_open);
+      expect(
+        () => TrajectoryMakeupByMissionAddress.parse(
+          '{"default": ${jsonEncode(_closed)}, "byMissionAddress": '
+          '{"$_chat": $makeup, "$_chat": $makeup}}',
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    });
+  });
+
+  test('a message starts a turn when its module says it is for the agent, '
+      'and no other', () {
+    final startsTurn = {
+      for (final forTheAgent in WhetherForTheAgent.values)
+        forTheAgent: const StartsATurnWhenForTheAgent().startsTurn(
+          _said(_chat, forTheAgent: forTheAgent),
+          const SaidWouldStartTrajectory(StartsMission()),
+        ),
+    };
+    expect(startsTurn, {
+      WhetherForTheAgent.everyMessageHereIsForTheAgent: true,
+      WhetherForTheAgent.mentionsTheAgent: true,
+      WhetherForTheAgent.repliesToTheAgent: true,
+      WhetherForTheAgent.neitherMentionsNorRepliesToTheAgent: false,
+      WhetherForTheAgent.notKnown: false,
+    });
+  });
+}

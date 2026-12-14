@@ -1,0 +1,210 @@
+/// The docking station: how it decides each event ([decide], under the rules
+/// passed in, [DecidesWhichAddressStartsAMission] and [TurnRule];
+/// [DecidedSoFar], what its decisions add up to when read back;
+/// [runDockingStation], which reads the logbook and sends each decision to
+/// it), and the rules it runs under for now: a list of the addresses in
+/// external systems let in, the trajectory makeup each mission they start
+/// begins with, and a message starting a turn when it is for the agent.
+///
+/// The list and the turn rule stand in for calls still open, where a new
+/// chat or channel comes in by a rule rather than by a person's yes. Which
+/// makeup a mission gets is chosen by the address it is: a channel or a
+/// chat. What may leave the machine is not here: it is the newest
+/// `rules-version` entry's, which the airlock reads.
+///
+/// Its commands are functions that return an exit code, and the ones that
+/// read relayed events take the translators to read them with. The program
+/// that runs them, with its list of translators, is built outside this
+/// repo, the only place that imports this library. What other repos share
+/// with the docking station is in is_docking_station_format.
+library;
+
+import 'package:checked_json/checked_json.dart'
+    show JsonFieldException, JsonObject;
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show AddressInExternalSystem, missionAddress;
+import 'package:is_docking_station_format/is_docking_station_format.dart';
+import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
+import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
+    show ProposalCheck;
+
+import 'src/rules.dart';
+
+export 'src/close_by_operator.dart';
+export 'src/commands/close_trajectory_command.dart';
+export 'src/commands/docking_station_command.dart';
+export 'src/commands/subscribed_kinds_command.dart';
+export 'src/commands/translate_recorded_events_command.dart';
+export 'src/commands/write_rules_version_command.dart';
+export 'src/decide.dart';
+export 'src/decided.dart';
+export 'src/rules.dart';
+export 'src/run.dart';
+export 'src/translator_with_state.dart';
+export 'src/write_rules_version.dart';
+
+/// The addresses in external systems whose missions come in, each under the
+/// trajectory makeup [makeups] gives its address. A channel on the list lets
+/// in each of its threads, as the mission they sit in; a chat on the list
+/// lets itself in. Anything else is not taken in.
+///
+/// The list is read from the service's config file, a JSON object:
+///
+///     {"addressesLetIn": ["teams:19:abc@thread.tacv2", ...]}
+///
+/// Read strictly: an unknown key, an address that isn't one, an address
+/// named twice, or an empty list refuses the whole file, since a service
+/// that started with half a list would turn away missions nobody meant to.
+final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
+  AddressesLetIn._(this.addresses, this.makeups);
+
+  /// The list in [config], the config file's contents, with [makeups] for
+  /// the missions it lets in. Throws a [FormatException] naming what is
+  /// wrong, including a makeup given for an address not on the list, which
+  /// no mission could ever start with.
+  factory AddressesLetIn.parse(
+    String config, {
+    required TrajectoryMakeupByMissionAddress makeups,
+  }) {
+    final json = _object(config, 'the config');
+    _onlyKeys(json, const {'addressesLetIn'}, 'the config');
+    final addresses = <AddressInExternalSystem>{};
+    for (final (i, text) in json.strings('addressesLetIn').indexed) {
+      final address =
+          AddressInExternalSystem.parse(text) ??
+          (throw JsonFieldException.at(
+            json.path.named('addressesLetIn').element(i),
+            'addresses: a system, a colon and its id, such as '
+            'teams:19:abc@thread.v2',
+          ));
+      if (!addresses.add(address)) {
+        throw FormatException('$address is named twice');
+      }
+    }
+    if (addresses.isEmpty) {
+      throw const FormatException('addressesLetIn names no address');
+    }
+    for (final address in makeups.byMissionAddress.keys) {
+      if (!addresses.contains(address)) {
+        throw FormatException(
+          'the makeup file gives a makeup for $address, which '
+          'addressesLetIn does not let in',
+        );
+      }
+    }
+    return AddressesLetIn._(Set.unmodifiable(addresses), makeups);
+  }
+
+  /// The addresses on the list.
+  final Set<AddressInExternalSystem> addresses;
+
+  /// The trajectory makeup each mission the list takes in starts with.
+  final TrajectoryMakeupByMissionAddress makeups;
+
+  @override
+  TrajectoryMakeup? takeIn(AdmissibleEvent first) {
+    final mission = missionAddress(
+      address: first.addressInExternalSystem,
+      containingAddress: first.containingAddress,
+    );
+    return addresses.contains(mission) ? makeups.forMission(mission) : null;
+  }
+}
+
+/// The makeup file: the trajectory makeup a mission starts with, by the
+/// address it is, and the one every other mission gets.
+///
+///     {"default": <makeup>,
+///      "byMissionAddress": {"teams:...": <makeup>, ...}}
+///
+/// `<makeup>` is what flight_rules' [TrajectoryMakeup.fromJson] reads. Read
+/// strictly: an unknown key at the top, a missing default, a key that isn't
+/// an address or is named twice, or a makeup that isn't one throws a
+/// [FormatException] naming the part, so a typo stops the service before
+/// any mission starts with it.
+final class TrajectoryMakeupByMissionAddress {
+  TrajectoryMakeupByMissionAddress._(this.defaultMakeup, this.byMissionAddress);
+
+  /// The makeup file's contents, [text], read strictly.
+  factory TrajectoryMakeupByMissionAddress.parse(String text) {
+    final json = _object(text, 'the makeup file');
+    _onlyKeys(json, const {'default', 'byMissionAddress'}, 'the makeup file');
+    // Each given tool's proposal is checked by the airlock when it is called;
+    // no published package evaluates a tool's fixed input here yet.
+    const check = ProposalCheck.none;
+    final defaultMakeup = TrajectoryMakeup.fromJson(
+      json.object('default'),
+      check: check,
+      field: 'default',
+    );
+    final byMissionAddress = <AddressInExternalSystem, TrajectoryMakeup>{};
+    for (final (:where, :key, value: makeup)
+        in json
+            .object('byMissionAddress')
+            .decodedFields((value) => value.asObject())) {
+      final address =
+          AddressInExternalSystem.parse(key) ??
+          (throw JsonFieldException.at(
+            where,
+            'keyed by an address: a system, a colon and its id',
+          ));
+      if (byMissionAddress.containsKey(address)) {
+        throw JsonFieldException.at(where, 'an address not named before');
+      }
+      byMissionAddress[address] = TrajectoryMakeup.fromJson(
+        makeup,
+        check: check,
+        field: '$where',
+      );
+    }
+    return TrajectoryMakeupByMissionAddress._(
+      defaultMakeup,
+      Map.unmodifiable(byMissionAddress),
+    );
+  }
+
+  /// The makeup for a mission the file names no address for.
+  final TrajectoryMakeup defaultMakeup;
+
+  /// The makeup for each mission address the file names.
+  final Map<AddressInExternalSystem, TrajectoryMakeup> byMissionAddress;
+
+  /// The makeup the mission [address] starts with.
+  TrajectoryMakeup forMission(AddressInExternalSystem address) =>
+      byMissionAddress[address] ?? defaultMakeup;
+}
+
+/// A message starts a turn when its module says it is for the agent: said
+/// where every message is, mentioning the agent, or replying to it. One
+/// that does none of these, or whose module can't tell, is admitted and
+/// read but starts no turn.
+final class StartsATurnWhenForTheAgent implements TurnRule {
+  const StartsATurnWhenForTheAgent();
+
+  @override
+  bool startsTurn(MessageSaid said, WhereSaidGoes where) =>
+      switch (said.forTheAgent) {
+        WhetherForTheAgent.everyMessageHereIsForTheAgent ||
+        WhetherForTheAgent.mentionsTheAgent ||
+        WhetherForTheAgent.repliesToTheAgent => true,
+        WhetherForTheAgent.neitherMentionsNorRepliesToTheAgent ||
+        WhetherForTheAgent.notKnown => false,
+      };
+}
+
+/// [text] as a JSON object, refusing one that names a key twice.
+JsonObject _object(String text, String what) {
+  try {
+    return JsonObject.decode(text);
+  } on FormatException catch (e) {
+    throw FormatException('$what: ${e.message}');
+  }
+}
+
+void _onlyKeys(JsonObject json, Set<String> allowed, String what) {
+  for (final key in json.keys) {
+    if (!allowed.contains(key)) {
+      throw FormatException('$what has a key it does not take: $key');
+    }
+  }
+}
