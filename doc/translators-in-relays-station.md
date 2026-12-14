@@ -5,7 +5,7 @@ the event it came from. The station stops running translators and reads translat
 direction: "translators in the relays, I'm thinking that's the way forward." This is the
 station's half; the relay half is is_relay's.
 
-Status: proposal, not built. Not tempered. The relay half has no lead yet (§9).
+Status: proposal, not built. Not tempered. relay-a2 leads the relay half; docking-station leads the design.
 
 ## 1. Why: hostile bytes are parsed at the edge
 
@@ -22,6 +22,17 @@ What this does not change is authority. A compromised relay can already write an
 likes, since the relay is what checks the platform's signature and the station believes the
 logbook. Moving the translator doesn't make a forged event harder or easier. The gain is where
 a parser's failure lands, nothing more.
+
+**A throw is recorded, not refused.** A translator that throws on a delivery makes the relay
+record it as `unreadable`, with its evidence, and answer the platform as for any recorded
+delivery. Answering 500 instead would have the platform retry the same bytes, which would never
+be recorded.
+
+**Known limit: a loop or a memory blow-up.** A translator that loops or eats memory kills its
+relay, the platform retries the same bytes after the restart, and the relay dies again: a crash
+loop with nothing recorded, confined to that one source. A time limit is possible later, by
+translating in a separate isolate and killing it before the platform's answer deadline. A memory
+limit isn't, since Dart has no per-isolate heap cap. Neither is in r4.
 
 ## 2. Why the earlier translator-as-a-program design doesn't apply
 
@@ -43,6 +54,33 @@ The relay records **one** entry per delivery, holding both the evidence (the byt
 or their projection) and the translation. Its format is is_relayed_event_vocabulary's (Nick: no
 separate translation vocabulary), owned by relayed-event-vocabulary-0a. The station decodes only
 the translation part.
+
+The proposed wire (is_relayed_event_vocabulary 0.9.0): the kind stays `<source>-event`, and the
+body is one strict JSON head line, a second line holding what the translator learnt (§7), then
+the evidence bytes unparsed:
+
+```
+{"receivedAt":"<the relay's clock>","translations":[<translated event> | "nothing-to-admit" | "unreadable", ...]}
+{<what the translator learnt>}
+<evidence bytes>
+```
+
+The station splits at the first newline (compact JSON never holds a raw one) and never parses
+the evidence. A head with an unknown or missing key, a raw newline inside it, or a second value
+on its line is refused, and decided as `RelayedEventUnreadable`. `receivedAt` is the relay's
+own clock; the station never reads it and decides by logbook order.
+
+**A list, because one delivery can hold several events.** WhatsApp's Cloud webhook delivers
+several items in one POST and signs the whole POST. One entry per item would either copy the
+whole evidence into each entry, or keep a projection the signature can't check, and several
+writes per delivery are the some-recorded-some-not state this section exists to rule out. So
+`translations` is a list: length 1 for Slack and GitHub, `["unreadable"]` when the envelope
+can't be read. A station decision names the entry and the position in its list, so
+is_docking_station_format's decisions and settings choices gain a position. (relay-a2's
+proposal; Nick's call, relay-a2's task 47, https://github.com/intersyntactic/whatsapp_module/issues/26.)
+
+How each translation is decided: a translated event is admitted or declined as now,
+`nothing-to-admit` is `TranslatorFoundNothing`, and `unreadable` is `RelayedEventUnreadable`.
 
 Two entries, one for the event and one for its translation, would bring back the state the old
 design had to handle: an event recorded with no translation yet. The station would have to
@@ -100,15 +138,59 @@ Some translators remember earlier events:
 | Teams | Teams id to Entra id (quotes and joins carry only the Teams id) |
 | Slack | the bot's own messages and the threads it posted in (reaction verdicts, unmentioned replies in bot threads) |
 | WhatsApp | message id to author (quoted authors) |
-| GitHub, WhatsApp linked | nothing |
+| GitHub | nothing |
 
-A relay rebuilds this on start by replaying its own kind, and catches up before it opens its
-port. Slack allows about 3 s for an answer and GitHub about 10 s, so the port must not open
-first. Measured on enspyr-syd: one lifetime of 190 entries and 835 KB of bodies, and one of 131
-entries and 67 KB. Replaying either takes milliseconds.
+WhatsApp's linked route has no relay today: the linked relay was deleted from
+whatsapp_linked_device (https://github.com/intersyntactic/whatsapp_linked_device/pull/35), and
+whatsapp_module's own linked program isn't built. It joins this design only once that program
+(client, entry writer and translator) exists.
 
-A relay reading its own kind needs a `reads:` grant on that kind only (logbook-3a's sender
-table).
+**Memory is a fold over the log.** A translator's interface splits in two:
+`translate(state, evidence)` gives the delivery's translations and what it learnt from the delivery, and
+`remember(state, learnt)` gives the next state. is_relay owns the rest for every relay. It opens one
+subscription to its own kind at start and keeps it for the process's life. It steps the memory
+with `remember` only over the entries that subscription hands back, in logbook order, and opens
+its port on the client's existing caught-up marker. Catching up and running live are then the
+same code, and memory after a restart is what it was before it.
+
+Stepping memory on a write's own answer would break twice: many deliveries in flight would step
+one state in an order the log needn't match, and a write answered "unknown" may or may not be in
+the log. The cost of the fold: a delivery taken a few milliseconds after another may not yet see
+its memory. Platforms promise no order anyway.
+
+**Hostile bytes are parsed once, here too.** What a translator remembers is often not in its
+translation: Slack learns from its bot's own echoes, which translate to `nothing-to-admit`, and
+Teams likewise. If `remember` read the recorded evidence, every relay start would parse the
+lifetime's hostile bytes again, and an entry that a later build's parser throws or loops on
+would keep the relay from ever catching up, so its port would never open again in that lifetime.
+That is worse than §1's crash loop, which ends when the platform stops retrying. So `translate`
+also returns what it learnt, the relay records it as a translator-owned JSON line
+of its own between the head and the evidence (which the station never reaches, since it stops at
+the first newline), and `remember` reads only that, the relay's own
+JSON, never the evidence. Each translator writes its facts' `toJson` and `fromJson`: Teams id to
+Entra id, Slack bot message and thread, WhatsApp message id to author. (relay-a2's fix.)
+
+The interface, in is_relayed_event_vocabulary: `TranslatesRelayedEvents<S, L>` with `source`,
+`start`, `translate(S, evidence) -> (translations, L)`, `remember(S, L) -> S`,
+`learntFromJson(JsonObject) -> L?` and `learntToJson(L)`. The learnt line is `{}` when nothing
+was learnt, and is compact JSON read strictly, as the head is.
+
+The same hazard moves to `learnt`'s own shape. A build that changes what a translator's
+`learntFromJson` reads can't catch up on a lifetime the previous build wrote. So a change to a
+translator's `learnt` shape deploys only into a fresh lifetime, as any wire change does here.
+If one slips through anyway, is_relay doesn't skip the line it can't read, which would hide a
+broken rule: during catch-up it exits non-zero naming the entry, before opening its port. A
+deploy must treat a relay that exits before opening its port as failed, and keep the old build
+running, never restart the new one forever.
+
+Slack allows about 3 s for an answer and GitHub about 10 s, so the port opens only once caught
+up. Measured on enspyr-syd: one lifetime of 190 entries and 835 KB of bodies, and one of 131
+entries and 67 KB. Catching up on either takes milliseconds. WhatsApp's author map is copied once
+per message today, so its catch-up is quadratic (whatsapp_module's task 62): nothing at this
+size, but it now runs on every relay start.
+
+A relay reading its own kind needs a `reads:` grant on that kind (logbook-3a's sender table),
+live before the relay starts, or it never catches up and never opens its port.
 
 ## 8. Versions
 
@@ -148,10 +230,15 @@ Not the airlock or agent_loop: neither reads relayed events.
 
 ## Open
 
-- **Slack's reads.** If the Slack translator learns the threads the bot posted in from another
-  program's posted-message records rather than from the bot's own echoes arriving at its relay,
-  the Slack relay needs a `reads:` grant on that program's kind, not just its own. For
-  slack-module-14.
-- **Who leads the relay half.** relay-a2 is proposed.
-- **Where the catch-up rule lives.** Whether is_relay owns "replay before opening the port"
-  for every relay, or each relay does it itself.
+- **One entry per delivery with a list, or one entry per item.** Nick's call (§3).
+- **WhatsApp in r4.** Its Cloud relay is hand-rolled, not on is_relay
+  (https://github.com/intersyntactic/whatsapp_module/issues/26), and its linked route has no
+  relay (§7). relay-a2 and whatsapp-module-f8.
+
+Settled: relay-a2 leads the relay half, and is_relay owns the catch-up (§7). A relay reading its own kind
+needs only the sender-table line `reads: <relay-user> <source>-event`, no is_logbook change; a
+subscription naming an ungranted kind is refused whole, so the line goes live first (logbook-3a).
+The isolate time limit (§1) is relay-a2's task 58, after r4. Slack learns the
+threads its bot posted in from the bot's own echoes, so its relay reads only its own kind
+(slack-module-14). A bot thread from before a fresh lifetime is known only once the bot posts
+there again; closing that would need a `reads:` grant on the airlock's posted-message records.
