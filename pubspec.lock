@@ -237,10 +237,10 @@ packages:
     dependency: transitive
     description:
       name: is_relayed_event_vocabulary
-      sha256: a972f01facb0775af1622335f3be72b17362bbba859ab7fedcd5b34f0c13687f
+      sha256: "176d4f557b5657535f085aca437797643f9b18a99c207f628f66ca00229411b8"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.0"
+    version: "0.8.0"
   is_shapes:
     dependency: transitive
     description:
