@@ -4,6 +4,33 @@ published from. Versions 0.3.0 to 0.30.0 were published as
 the docking_station_api repo; versions up to 0.3.0 were published as
 `is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
 
+## 0.32.0
+
+Breaking: the translated event leaves this package for
+is_relayed_event_vocabulary ^0.8.0, since the docking station doesn't write
+it; a relay's module does. This package now holds only what the station
+writes. A dependent imports the moved names from
+`package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart`,
+with no change to any name, type or wire:
+
+- `TranslatesRelayedEvents`, `StepTaken` and its cases, `TranslatedEvent`
+  and every case of it, `encodeTranslatedEvent`, `decodeTranslatedEvent`,
+  `TranslatedEventCase`, `WhetherForTheAgent` and `WhetherSaidByAPerson`.
+- `HowCallSettingsWereChosen` and its cases, `encodeCallSettings` and
+  `decodeCallSettings`; `CallSettingsChosen` stays here.
+- `RefusalHoldingNoSentText`. Its `part` is now a `RefusablePart`, an
+  interface only an enum can implement: this package's own parts are
+  `DockingStationPart`, which replaces `RefusedPart`, and the translated
+  event's are the vocabulary's `TranslatedEventPart`. The unused
+  `answer…` parts of the retired translator answer are gone.
+
+`trajectory_followers.dart` reaches the vocabulary only through its narrow
+libraries (`translated_event_case.dart`, `call_settings.dart`,
+`refusal.dart`), none of which decodes the translated event, and its import
+test now holds that too. A follower that catches `RefusalHoldingNoSentText`
+imports it from `package:is_relayed_event_vocabulary/refusal.dart`.
+is_annotation_shapes becomes a dev dependency.
+
 ## 0.31.0
 
 `is_docking_station_api` renamed to `is_docking_station_format`, and moved

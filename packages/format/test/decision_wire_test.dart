@@ -22,8 +22,7 @@ import 'package:is_docking_station_format/is_docking_station_format.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
-import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EventKey;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_shapes/is_shapes.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'

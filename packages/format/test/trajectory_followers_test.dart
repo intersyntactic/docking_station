@@ -18,6 +18,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         encodeReplyEndpoint;
 
 import 'package:is_docking_station_format/is_docking_station_format.dart';
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_docking_station_format/trajectory_followers.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_shapes/is_shapes.dart'

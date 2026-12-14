@@ -26,6 +26,18 @@ const _allowed = {
   'is_web_address_vocabulary',
   'is_model_vocabulary',
   'is_outcome_vocabulary',
+  'is_relayed_event_vocabulary',
+};
+
+/// is_relayed_event_vocabulary holds the translated event and its decoder,
+/// which reads what strangers sent; trajectory_followers.dart may reach only
+/// its three narrow libraries and their sources: a translated event's case
+/// names, which import nothing, a settings choice's parts, and the refusal
+/// types. None of them decodes the translated event.
+const _allowedRelayedEventVocabularyFiles = {
+  'translated_event_case.dart',
+  'call_settings.dart',
+  'refusal.dart',
 };
 
 /// is_conversation_vocabulary also holds what people said, decoded from
@@ -49,13 +61,12 @@ const _allowedConversationVocabularyFiles = {
 };
 
 /// The files of this package trajectory_followers.dart may reach: itself,
-/// the translated event's case names and the operator's name, which import
-/// nothing, the decision format, which imports only checked_json, and the
-/// settings choice, which imports only packages allowed above.
+/// the operator's name, which imports nothing, the decision format, which
+/// imports only checked_json, the settings choice and this package's
+/// refusable parts, which import only what is allowed above.
 const _allowedOwnFiles = {
   'trajectory_followers.dart',
   'call_settings_chosen.dart',
-  'translated_event_case.dart',
   'operator_name.dart',
   'decision_format.dart',
   'refusal.dart',
@@ -150,6 +161,15 @@ void main() {
       conversation.difference(_allowedConversationVocabularyFiles),
       isEmpty,
       reason: '$conversation',
+    );
+    final relayedEvent = seen
+        .where((f) => packageOf(f) == 'is_relayed_event_vocabulary')
+        .map((f) => f.pathSegments.last)
+        .toSet();
+    expect(
+      relayedEvent.difference(_allowedRelayedEventVocabularyFiles),
+      isEmpty,
+      reason: '$relayedEvent',
     );
   });
 }

@@ -14,55 +14,18 @@ It lives in the docking_station repo, in `packages/format`, beside the
 service that writes these entries.
 
 The docking station reads events from the logbook in order and decides, for
-each, whether it comes into a mission and on which trajectory. Two sides
-need its words without needing its engine:
+each, whether it comes into a mission and on which trajectory. A reader of
+the logbook, such as trajectory_runner, agent_loop or the airlock, reads the
+decisions it recorded, without needing its engine. So this package holds
+exactly what the station writes and its encoding in the logbook. How the
+docking station decides (`decide`, what it has decided so far, its rules,
+and the loop that runs it) lives in the docking station service, which
+nothing else imports.
 
-- **A module**, such as the Teams module, describes each event its relay
-  recorded. It implements `TranslatesRelayedEvents`, which turns each
-  `RelayedEvent` into a `TranslatedEvent` in the docking station's terms.
-  `RelayedEvent`, `RelayedEventSource` and `EventKey` come from
-  is_relayed_event_vocabulary, which a module depends on directly; this
-  package uses them but does not export them.
-- **A reader of the logbook**, such as trajectory_runner, agent_loop or the
-  airlock, reads the decisions the docking station recorded.
-
-So this package holds exactly those words and their encoding in the logbook.
-How the docking station decides (`decide`, what it has decided so far, its
-rules, and the loop that runs it) lives in the docking station service,
-which nothing else imports.
-
-## Translated events in
-
-For each event a module's translator names the address it belongs to, what that
-address sits within (the channel a thread is in, or nothing), who it comes
-from, the bot it was sent to as the external system verified it
-(`addressedTo`), its event key (what "never decided twice" compares), and
-what it is:
-
-| Case | What it is |
-|---|---|
-| `MessageSaid` | Something said, with the `UserSaid` node the trajectory appends |
-| `MessageChanged` | An edit, delete or restore of an earlier message |
-| `ActorsJoinedAddress` | People or the agent joined an address |
-| `ShownMessageJudged` | A person's verdict on something the agent showed them |
-| `PersonChoseCallSettings` | A person's choice of the sign-in, model and effort the trajectory's model calls go out as, made on a message |
-| `PersonAskedToCloseTrajectory` | A person asked to close the trajectory at an address |
-| `NothingToAdmit` | Anything the module doesn't carry |
-
-`encodeTranslatedEvent` and `decodeTranslatedEvent` write and read a
-translated event as the decision entries carry it, under `translatedEvent`,
-strictly.
-
-A translator's `step` gives one `StepTaken` per event:
-
-| Case | What it means |
-|---|---|
-| `EventTranslated` | The event as a translated event above, and the state after it |
-| `EventUnreadable` | A body this translator's version of the wire doesn't read; decided once, not admitted, with the state unchanged and no reason kept |
-| `TranslatorBehindRelay` | The event is a newer version of the wire than this translator reads; nothing decides it until a translator that reads it is deployed |
-
-A throw from `step` is a bug, never how a translator says it can't read
-something.
+The translated event an admission carries, the cases it can be, and the
+`TranslatesRelayedEvents` interface a module implements to make one, are
+is_relayed_event_vocabulary's: a module writes them, not the station.
+This package uses them but does not export them.
 
 ## Decisions out
 

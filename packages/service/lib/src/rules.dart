@@ -19,6 +19,7 @@ import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 
 import 'package:is_docking_station_format/is_docking_station_format.dart';
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 
 /// Whether an address in an external system with no mission yet starts one,
 /// and the trajectory makeup it starts with. Asked about the outermost

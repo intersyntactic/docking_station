@@ -3,6 +3,14 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.22.0
+
+On is_docking_station_format ^0.32.0 and is_relayed_event_vocabulary
+^0.8.0: the translated event and the translator interface are now the
+vocabulary's, and imported from there. Nothing the service reads, decides
+or writes changes; a translator given to the commands implements the
+vocabulary's `TranslatesRelayedEvents`.
+
 ## 0.21.0
 
 The service moves to `packages/service`, in a pub workspace beside

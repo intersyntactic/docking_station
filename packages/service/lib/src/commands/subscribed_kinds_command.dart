@@ -10,8 +10,7 @@ library;
 
 import 'dart:io';
 
-import 'package:is_docking_station_format/is_docking_station_format.dart'
-    show TranslatesRelayedEvents;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 
 import '../close_by_operator.dart' show kindsAnOperatorCloseReads;

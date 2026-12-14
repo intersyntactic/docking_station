@@ -22,12 +22,9 @@ library;
 
 import 'dart:io';
 
-import 'package:is_docking_station_format/is_docking_station_format.dart'
-    show TranslatesRelayedEvents;
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
-import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show RelayedEventSource;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 
 import '../recorded_event_outcomes.dart';
 
