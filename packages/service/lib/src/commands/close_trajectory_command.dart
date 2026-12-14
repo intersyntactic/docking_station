@@ -17,7 +17,7 @@ library;
 
 import 'dart:io';
 
-import 'package:is_docking_station_api/is_docking_station_api.dart'
+import 'package:is_docking_station_format/is_docking_station_format.dart'
     show OperatorName, TrajectoryClosedByOperator;
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;

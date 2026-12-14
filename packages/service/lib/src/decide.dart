@@ -7,7 +7,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show missionAddress;
 import 'package:is_shapes/is_shapes.dart' show DecidedBy;
 
-import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_docking_station_format/is_docking_station_format.dart';
 
 import 'decided.dart';
 import 'rules.dart';

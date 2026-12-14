@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, ConversationKind, SourceMessageId, UserSaid;
-import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_docking_station_format/is_docking_station_format.dart';
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
@@ -16,7 +16,7 @@ import 'package:test/test.dart';
 import 'package:is_docking_station_service/src/recorded_event_outcomes.dart';
 
 final _ann = ActorId.parse('teams:t/p')!;
-final _chat = AddressInExternalSystem.parse('test:chat')!;
+final _chat = AddressInExternalSystem.parse('teams:chat')!;
 final _source = RelayedEventSource.parse('test')!;
 final _startKind = Kind.parse('test-start')!;
 

@@ -5,7 +5,7 @@ library;
 import 'dart:convert';
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_docking_station_api/is_docking_station_api.dart'
+import 'package:is_docking_station_format/is_docking_station_format.dart'
     show DockingStationEntryKind;
 import 'package:is_flight_rules/is_flight_rules.dart' show RulesTable;
 import 'package:is_logbook_client/is_logbook_client.dart'

@@ -3,6 +3,26 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.21.0
+
+The service moves to `packages/service`, in a pub workspace beside
+`packages/format`, which is `is_docking_station_api` renamed to
+`is_docking_station_format` (0.31.0, the same code as 0.30.0). One
+`pubspec.lock` at the repo root resolves both. infra builds the service
+from `packages/service` and reads the lock at the root.
+
+On is_docking_station_format ^0.31.0, is_conversation_vocabulary ^0.11.0,
+is_flight_rules ^0.25.0, is_logbook_client ^0.13.0, is_logbook_format
+^0.6.0 and is_relayed_event_vocabulary ^0.7.0. Deploys only on a fresh
+logbook lifetime, as 0.20.0 does.
+
+- An address now parses only from one of five sources: teams, slack,
+  whatsapp, whatsapp-linked or github. An `addressesLetIn` entry or a
+  `byMissionAddress` key in the makeup file from any other source stops the
+  service at start, and an `inMission` or `atTrajectoryAddress` address
+  from any other source in a rules file is refused by the
+  write-rules-version command.
+
 ## 0.20.0
 
 On is_docking_station_api ^0.28.0, where a `MessageSaid` says whether a

@@ -11,7 +11,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         SourceMessageId,
         UserSaid;
 import 'package:is_docking_station_service/is_docking_station_service.dart';
-import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_docking_station_format/is_docking_station_format.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
@@ -63,7 +63,7 @@ void main() {
   test('every duplicate names the first event with its key, not the copy '
       'before it', () {
     final said = MessageSaid(
-      addressInExternalSystem: AddressInExternalSystem.parse('test:chat')!,
+      addressInExternalSystem: AddressInExternalSystem.parse('teams:chat')!,
       containingAddress: null,
       addressedTo: null,
       replyEndpoint: null,
@@ -98,7 +98,7 @@ void main() {
 
   test('something said that starts no turn is context on a trajectory already '
       'started, and never starts one', () {
-    final chat = AddressInExternalSystem.parse('test:chat')!;
+    final chat = AddressInExternalSystem.parse('teams:chat')!;
     final decided = DecidedSoFar();
     AdmissionDecision step(String key, String text) {
       final decision = decide(
@@ -142,10 +142,10 @@ void main() {
 
   test('a trajectory started in a mission already admitted records the makeup '
       'the mission started with, without asking the rule again', () {
-    final channel = AddressInExternalSystem.parse('test:channel')!;
+    final channel = AddressInExternalSystem.parse('teams:channel')!;
     MessageSaid said(String thread, String key) => MessageSaid(
       addressInExternalSystem: AddressInExternalSystem.parse(
-        'test:channel;$thread',
+        'teams:channel;$thread',
       )!,
       containingAddress: channel,
       addressedTo: null,
@@ -208,10 +208,10 @@ void main() {
 
   test('after a mission ends, its address goes back to the mission rule, '
       'which starts a new mission with its own makeup', () {
-    final channel = AddressInExternalSystem.parse('test:channel')!;
+    final channel = AddressInExternalSystem.parse('teams:channel')!;
     MessageSaid said(String key) => MessageSaid(
       addressInExternalSystem: AddressInExternalSystem.parse(
-        'test:channel;t1',
+        'teams:channel;t1',
       )!,
       containingAddress: channel,
       addressedTo: null,
@@ -266,9 +266,9 @@ void main() {
 
   test('a close closes only its thread\'s trajectory; the thread\'s next '
       'message starts a new one in the same mission', () {
-    final channel = AddressInExternalSystem.parse('test:channel')!;
+    final channel = AddressInExternalSystem.parse('teams:channel')!;
     AddressInExternalSystem thread(String t) =>
-        AddressInExternalSystem.parse('test:channel;$t')!;
+        AddressInExternalSystem.parse('teams:channel;$t')!;
     final decided = DecidedSoFar();
     AdmissionDecision step(String key, AddressedEvent translated) {
       final decision = decide(
@@ -387,8 +387,8 @@ void main() {
 }
 
 void _joinsAndChanges() {
-  final channel = AddressInExternalSystem.parse('test:channel')!;
-  final thread = AddressInExternalSystem.parse('test:channel;t1')!;
+  final channel = AddressInExternalSystem.parse('teams:channel')!;
+  final thread = AddressInExternalSystem.parse('teams:channel;t1')!;
   ActorsJoinedAddress join(String key) => ActorsJoinedAddress.of(
     addressInExternalSystem: channel,
     containingAddress: null,

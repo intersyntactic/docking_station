@@ -4,7 +4,7 @@ library;
 
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
-import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_docking_station_format/is_docking_station_format.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show EventKey, RelayedEvent, RelayedEventSource;
 

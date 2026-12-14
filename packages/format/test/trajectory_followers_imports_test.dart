@@ -6,6 +6,7 @@
 // graph, so it is a check and not a hope.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:test/test.dart';
 
@@ -18,7 +19,7 @@ import 'package:test/test.dart';
 /// conversation.
 const _allowed = {
   'checked_json',
-  'is_docking_station_api',
+  'is_docking_station_format',
   'is_shapes',
   'is_content_id',
   'is_conversation_vocabulary',
@@ -75,10 +76,12 @@ void main() {
   test('trajectory_followers.dart reaches no package that decodes what '
       'strangers '
       'sent', () {
+    // The package config this test runs under: at the workspace root, not
+    // beside this package.
+    final configUri = Isolate.packageConfigSync!;
     final config = jsonDecode(
-      File('.dart_tool/package_config.json').readAsStringSync(),
+      File.fromUri(configUri).readAsStringSync(),
     ) as Map<String, Object?>;
-    final configUri = File('.dart_tool/package_config.json').absolute.uri;
     final libs = {
       for (final p in (config['packages'] as List).cast<Map<String, Object?>>())
         // A root has no trailing `/`, so resolving against it as it is
@@ -102,7 +105,7 @@ void main() {
       return null;
     }
 
-    final start = libs['is_docking_station_api']!.resolve(
+    final start = libs['is_docking_station_format']!.resolve(
       'trajectory_followers.dart',
     );
     final seen = <Uri>{};
@@ -135,7 +138,7 @@ void main() {
     expect(reached.difference(_allowed), isEmpty, reason: '$reached');
     // And within this package, only the files allowed above.
     final own = seen
-        .where((f) => packageOf(f) == 'is_docking_station_api')
+        .where((f) => packageOf(f) == 'is_docking_station_format')
         .map((f) => f.pathSegments.last)
         .toSet();
     expect(own.difference(_allowedOwnFiles), isEmpty, reason: '$own');

@@ -17,8 +17,8 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         RepliesWithPinnedBodyFields,
         encodeReplyEndpoint;
 
-import 'package:is_docking_station_api/is_docking_station_api.dart';
-import 'package:is_docking_station_api/trajectory_followers.dart';
+import 'package:is_docking_station_format/is_docking_station_format.dart';
+import 'package:is_docking_station_format/trajectory_followers.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_shapes/is_shapes.dart'
     show DecidedBy, EntryId, MissionId, TrajectoryId;

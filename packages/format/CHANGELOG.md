@@ -1,6 +1,17 @@
-Each version is tagged `is_docking_station_api-vX.Y.Z` on the commit it is
-published from. Versions up to 0.3.0 were published as
+Each version is tagged `is_docking_station_format-vX.Y.Z` on the commit it is
+published from. Versions 0.3.0 to 0.30.0 were published as
+`is_docking_station_api` and are tagged `is_docking_station_api-vX.Y.Z` in
+the docking_station_api repo; versions up to 0.3.0 were published as
 `is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
+
+## 0.31.0
+
+`is_docking_station_api` renamed to `is_docking_station_format`, and moved
+into the docking_station repo as `packages/format`. The code is 0.30.0's:
+no type, name or wire changed. A dependent changes the package name in its
+pubspec and `package:is_docking_station_api/` to
+`package:is_docking_station_format/` in its imports, with the main library
+now `is_docking_station_format.dart`.
 
 ## 0.30.0
 

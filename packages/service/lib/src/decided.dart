@@ -12,7 +12,7 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show EventKey;
 import 'package:is_shapes/is_shapes.dart' show MissionId, TrajectoryId;
 
-import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_docking_station_format/is_docking_station_format.dart';
 
 /// Every decision so far, as the questions deciding the next event asks.
 ///

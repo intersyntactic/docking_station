@@ -16,14 +16,14 @@
 /// read relayed events take the translators to read them with. The program
 /// that runs them, with its list of translators, is built outside this
 /// repo, the only place that imports this library. What other repos share
-/// with the docking station is in is_docking_station_api.
+/// with the docking station is in is_docking_station_format.
 library;
 
 import 'package:checked_json/checked_json.dart'
     show JsonFieldException, JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, missionAddress;
-import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_docking_station_format/is_docking_station_format.dart';
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show ProposalCheck;

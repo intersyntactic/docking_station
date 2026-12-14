@@ -2,7 +2,7 @@
 // printSubscribedKinds prints for the translators passed in.
 import 'dart:io';
 
-import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_docking_station_format/is_docking_station_format.dart';
 import 'package:is_docking_station_service/is_docking_station_service.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show RelayedEvent, RelayedEventSource;

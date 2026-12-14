@@ -26,7 +26,7 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
 import 'decide.dart';
 import 'decided.dart';
 
-import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_docking_station_format/is_docking_station_format.dart';
 
 import 'rules.dart';
 import 'translator_with_state.dart';

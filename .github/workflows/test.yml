@@ -1,10 +1,13 @@
 name: test
 
-# The service is publish_to: none, so instead of a publish dry run the
-# example that runs every command is compiled, which catches a dependency
-# that breaks the build but not the analyzer. Ubuntu only: no test opens a socket or asks
-# who is at the other end of one. Weekly as well, because a new runner image
-# or Dart SDK can break what passes here with no change in the repo.
+# One workspace, two packages: the service, which is publish_to: none, and
+# is_docking_station_format, the entries it writes, published to pub.dev.
+# The service's example that runs every command is compiled, which catches a
+# dependency that breaks the build but not the analyzer; the format gets a
+# publish dry run, which catches a package pub.dev would refuse. Ubuntu
+# only: no test opens a socket or asks who is at the other end of one.
+# Weekly as well, because a new runner image or Dart SDK can break what
+# passes here with no change in the repo.
 
 on:
   push:
@@ -24,4 +27,10 @@ jobs:
       - run: dart pub get
       - run: dart analyze --fatal-infos
       - run: dart test
+        working-directory: packages/format
+      - run: dart test
+        working-directory: packages/service
       - run: dart compile exe example/station_commands.dart -o "$RUNNER_TEMP/station_commands"
+        working-directory: packages/service
+      - run: dart pub publish --dry-run
+        working-directory: packages/format

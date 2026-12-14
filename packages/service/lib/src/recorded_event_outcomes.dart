@@ -5,7 +5,7 @@ library;
 import 'dart:convert' show jsonEncode;
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_docking_station_format/is_docking_station_format.dart';
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
