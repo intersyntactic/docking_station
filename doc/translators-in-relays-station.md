@@ -56,10 +56,12 @@ separate translation vocabulary), owned by relayed-event-vocabulary-0a. The stat
 the translation part.
 
 The proposed wire (is_relayed_event_vocabulary 0.9.0): the kind stays `<source>-event`, and the
-body is one strict JSON head line, then a newline, then the evidence bytes unparsed:
+body is one strict JSON head line, a second line holding what the translator learnt (§7), then
+the evidence bytes unparsed:
 
 ```
-{"receivedAt":"<the relay's clock>","translations":[<translated event> | "nothing-to-admit" | "unreadable", ...],"learnt":{...}}
+{"receivedAt":"<the relay's clock>","translations":[<translated event> | "nothing-to-admit" | "unreadable", ...]}
+{<what the translator learnt>}
 <evidence bytes>
 ```
 
@@ -162,8 +164,9 @@ Teams likewise. If `remember` read the recorded evidence, every relay start woul
 lifetime's hostile bytes again, and an entry that a later build's parser throws or loops on
 would keep the relay from ever catching up, so its port would never open again in that lifetime.
 That is worse than §1's crash loop, which ends when the platform stops retrying. So `translate`
-also returns what it learnt, the relay records it in the head as a translator-owned JSON object
-(`"learnt": {...}`, which the station skips), and `remember` reads only that, the relay's own
+also returns what it learnt, the relay records it as a translator-owned JSON line
+of its own between the head and the evidence (which the station never reaches, since it stops at
+the first newline), and `remember` reads only that, the relay's own
 JSON, never the evidence. Each translator writes its facts' `toJson` and `fromJson`: Teams id to
 Entra id, Slack bot message and thread, WhatsApp message id to author. (relay-a2's fix.)
 
