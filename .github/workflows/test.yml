@@ -2,7 +2,7 @@ name: test
 
 # One workspace, two packages: the service, which is publish_to: none, and
 # is_docking_station_format, the entries it writes, published to pub.dev.
-# The service's example that runs every command is compiled, which catches a
+# Each of the service's programs in bin/ is compiled, which catches a
 # dependency that breaks the build but not the analyzer; the format gets a
 # publish dry run, which catches a package pub.dev would refuse. Ubuntu
 # only: no test opens a socket or asks who is at the other end of one.
@@ -30,7 +30,10 @@ jobs:
         working-directory: packages/format
       - run: dart test
         working-directory: packages/service
-      - run: dart compile exe example/station_commands.dart -o "$RUNNER_TEMP/station_commands"
+      - run: |
+          for program in docking_station subscribed_kinds close_trajectory write_rules_version; do
+            dart compile exe "bin/$program.dart" -o "$RUNNER_TEMP/$program"
+          done
         working-directory: packages/service
       - run: dart pub publish --dry-run
         working-directory: packages/format

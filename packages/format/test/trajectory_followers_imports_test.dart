@@ -67,6 +67,7 @@ const _allowedConversationVocabularyFiles = {
 const _allowedOwnFiles = {
   'trajectory_followers.dart',
   'call_settings_chosen.dart',
+  'delivery_item.dart',
   'operator_name.dart',
   'decision_format.dart',
   'refusal.dart',

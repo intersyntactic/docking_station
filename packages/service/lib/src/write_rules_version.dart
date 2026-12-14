@@ -19,7 +19,8 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         WriteRefused,
         WriteResult,
         Written;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_format/is_logbook_format.dart'
+    show Kind, SenderWritableKind;
 
 import 'read_until_caught_up.dart';
 
@@ -108,7 +109,7 @@ final Set<Kind> kindsARulesVersionWriteReads = Set.unmodifiable({
 Future<RulesVersionOutcome> writeRulesVersion({
   required Stream<Subscribed> Function(Set<Kind> kinds) subscribe,
   required Future<WriteResult> Function(
-    Kind kind,
+    SenderWritableKind kind,
     List<int> body, {
     ObjectId? previous,
   })

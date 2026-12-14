@@ -78,9 +78,9 @@ void main() {
     );
     final decided = DecidedSoFar();
     final events = [for (final name in 'ABCD'.split('')) _hash(name)];
-    final ofs = <ObjectId>[];
+    final ofs = <DeliveryItem>[];
     for (final (i, event) in events.indexed) {
-      final decision = decide(
+      final decision = _decideAt(
         event,
         said,
         decided,
@@ -92,7 +92,8 @@ void main() {
     }
     // A third copy is where naming the copy before shows: two copies name
     // the first either way.
-    expect(ofs, [events[0], events[0], events[0]]);
+    final first = DeliveryItem.first(events[0]);
+    expect(ofs, [first, first, first]);
   });
 
   test('something said that starts no turn is context on a trajectory already '
@@ -100,7 +101,7 @@ void main() {
     final chat = AddressInExternalSystem.parse('teams:chat')!;
     final decided = DecidedSoFar();
     AdmissionDecision step(String key, String text) {
-      final decision = decide(
+      final decision = _decideAt(
         _hash(key),
         MessageSaid(
           addressInExternalSystem: chat,
@@ -161,7 +162,7 @@ void main() {
     );
     final rule = _Counting();
     final decided = DecidedSoFar();
-    final first = decide(
+    final first = _decideAt(
       _hash('A'),
       said('t1', 'a'),
       decided,
@@ -169,7 +170,7 @@ void main() {
       turns: _All(),
     );
     decided.take(_hash('decision A'), first);
-    final second = decide(
+    final second = _decideAt(
       _hash('B'),
       said('t2', 'b'),
       decided,
@@ -228,7 +229,7 @@ void main() {
     final rule = _Counting();
     final decided = DecidedSoFar();
     AdmissionDecision step(String key) {
-      final decision = decide(
+      final decision = _decideAt(
         _hash(key),
         said(key),
         decided,
@@ -245,7 +246,7 @@ void main() {
     decided.take(
       _hash('end'),
       MissionEnded(
-        _hash('asked to end'),
+        DeliveryItem.first(_hash('asked to end')),
         by: DecidedBy.person,
         mission: mission,
       ),
@@ -270,7 +271,7 @@ void main() {
         AddressInExternalSystem.parse('teams:channel;$t')!;
     final decided = DecidedSoFar();
     AdmissionDecision step(String key, AddressedEvent translated) {
-      final decision = decide(
+      final decision = _decideAt(
         _hash(key),
         translated,
         decided,
@@ -429,7 +430,7 @@ void _joinsAndChanges() {
     final rule = _Counting();
     final decided = DecidedSoFar();
     AdmissionDecision step(String key, AddressedEvent translated) {
-      final decision = decide(
+      final decision = _decideAt(
         _hash(key),
         translated,
         decided,
@@ -475,7 +476,7 @@ void _joinsAndChanges() {
       'a message never admitted is not admitted', () {
     final decided = DecidedSoFar();
     AdmissionDecision step(String key, AddressedEvent translated) {
-      final decision = decide(
+      final decision = _decideAt(
         _hash(key),
         translated,
         decided,
@@ -502,7 +503,7 @@ void _joinsAndChanges() {
       'trajectory, but a change to that message is still not admitted', () {
     final decided = DecidedSoFar();
     AdmissionDecision step(String key, AddressedEvent translated) {
-      final decision = decide(
+      final decision = _decideAt(
         _hash(key),
         translated,
         decided,
@@ -543,3 +544,19 @@ final class _Counting implements DecidesWhichAddressStartsAMission {
   @override
   TrajectoryMakeup takeIn(AdmissibleEvent first) => _makeup(['p${++asked}']);
 }
+
+/// [decide] for the only event in the delivery [event], translated as
+/// [translated].
+AdmissionDecision _decideAt(
+  ObjectId event,
+  AddressedEvent translated,
+  DecidedSoFar decided, {
+  required DecidesWhichAddressStartsAMission missions,
+  required TurnRule turns,
+}) => decide(
+  DeliveryItem.first(event),
+  Translated(translated),
+  decided,
+  missions: missions,
+  turns: turns,
+);

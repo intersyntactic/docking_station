@@ -10,7 +10,6 @@
 library;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
-import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn;
 import 'package:is_relayed_event_vocabulary/call_settings.dart'
@@ -19,16 +18,19 @@ import 'package:is_relayed_event_vocabulary/refusal.dart'
     show parsedOrRefused, refused;
 import 'package:is_shapes/is_shapes.dart' show ActorId;
 
+import 'delivery_item.dart';
 import 'refusal.dart';
 
 /// The field a settings choice names its format in, so a field can be added
 /// reader first, as decisions do.
 const callSettingsChoiceFormatField = 'choiceFormat';
 
-/// The format the docking station writes, and the only one this reads.
-const callSettingsChoiceFormatWritten = 1;
+/// The format the docking station writes, and the only one this reads: 2,
+/// naming the event by its delivery item, `event` and `position`. Format 1
+/// named the entry alone.
+const callSettingsChoiceFormatWritten = 2;
 
-/// [chooser], acting in the relayed entry [event], chose [settings] at
+/// [chooser], acting in the relayed event [event], chose [settings] at
 /// [effort] for the model calls on the trajectory [event] was admitted onto,
 /// in the way [how] says. The newest allowed choice on a trajectory governs
 /// its calls.
@@ -57,6 +59,7 @@ final class CallSettingsChosen {
     const fields = {
       callSettingsChoiceFormatField,
       'event',
+      'position',
       'chooser',
       'settings',
       'how',
@@ -66,17 +69,23 @@ final class CallSettingsChosen {
     }
     final (settings, effort) = decodeCallSettings(json.raw('settings'));
     return CallSettingsChosen(
-      event: parsedOrRefused(json, DockingStationPart.choiceEvent, ObjectId.parse),
-      chooser: parsedOrRefused(json, DockingStationPart.choiceChooser, ActorId.parse),
+      event:
+          DeliveryItem.readFields(json) ??
+          (throw refused(DockingStationPart.choiceEvent)),
+      chooser: parsedOrRefused(
+        json,
+        DockingStationPart.choiceChooser,
+        ActorId.parse,
+      ),
       settings: settings,
       effort: effort,
       how: HowCallSettingsWereChosen.fromJson(json.raw('how')),
     );
   }
 
-  /// The relayed entry the person acted in, by its hash. Its admission says
-  /// which trajectory the choice is for.
-  final ObjectId event;
+  /// The relayed event the person acted in: its delivery entry and its
+  /// position there. Its admission says which trajectory the choice is for.
+  final DeliveryItem event;
 
   /// The account the person chose from, as the event recorded it.
   final ActorId chooser;
@@ -91,7 +100,7 @@ final class CallSettingsChosen {
 
   JsonObject toJson() => JsonObject.of({
     callSettingsChoiceFormatField: callSettingsChoiceFormatWritten,
-    'event': event.hex,
+    ...event.toFields(),
     'chooser': chooser.value,
     'settings': encodeCallSettings(settings, effort),
     'how': how.toJson(),

@@ -28,12 +28,12 @@ library;
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, ReplyEndpoint, SourceMessageId;
-import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_shapes/is_shapes.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
 
+import 'delivery_item.dart';
 import 'operator_name.dart';
 
 /// The kinds of entry the docking station's programs send: a decision per
@@ -119,10 +119,10 @@ sealed class AdmissionDecision {
   final DecidedBy by;
 }
 
-/// A decision about the event recorded at [event].
+/// A decision about the event at [event].
 sealed class DecidedAtEvent implements AdmissionDecision {
-  /// The event decided, by its entry's hash.
-  ObjectId get event;
+  /// The event decided: its delivery entry and its position there.
+  DeliveryItem get event;
 }
 
 /// [event], translated as [translatedEvent], admitted to a mission. The case
@@ -136,7 +136,8 @@ sealed class DecidedAtEvent implements AdmissionDecision {
 ///
 /// The entry, of kind `event-admitted-to-mission`:
 ///
-///     {"event": <hex>, "by": <who>, "translatedEvent": <translated event>,
+///     {"event": <hex>, "position": <n>, "by": <who>,
+///      "translatedEvent": <translated event>,
 ///      ...the case's own fields}
 ///
 /// `<translated event>` is the whole of it, as [encodeTranslatedEvent]
@@ -163,7 +164,7 @@ sealed class EventAdmittedToMission extends AdmissionDecision
   const EventAdmittedToMission(this.event, {required super.by});
 
   @override
-  final ObjectId event;
+  final DeliveryItem event;
 
   AdmissibleEvent get translatedEvent;
 
@@ -334,12 +335,12 @@ final class JoinStartsMission extends JoinAdmitted {
 ///
 /// The entry, of kind `mission-ended`:
 ///
-///     {"event": <hex>, "by": <who>, "mission": <id>}
+///     {"event": <hex>, "position": <n>, "by": <who>, "mission": <id>}
 final class MissionEnded extends AdmissionDecision implements DecidedAtEvent {
   const MissionEnded(this.event, {required super.by, required this.mission});
 
   @override
-  final ObjectId event;
+  final DeliveryItem event;
   final MissionId mission;
 }
 
@@ -367,7 +368,8 @@ sealed class TrajectoryClosed extends AdmissionDecision {
 /// Anyone at the address may close it, so it is decided [DecidedBy.rules],
 /// and [translatedEvent] says who asked.
 ///
-///     {"event": <hex>, "by": <who>, "translatedEvent": <translated event>,
+///     {"event": <hex>, "position": <n>, "by": <who>,
+///      "translatedEvent": <translated event>,
 ///      "trajectory": <id>, "mission": <id>}
 final class TrajectoryClosedBecausePersonAsked extends TrajectoryClosed
     implements DecidedAtEvent {
@@ -380,7 +382,7 @@ final class TrajectoryClosedBecausePersonAsked extends TrajectoryClosed
   });
 
   @override
-  final ObjectId event;
+  final DeliveryItem event;
   final PersonAskedToCloseTrajectory translatedEvent;
 }
 
@@ -416,7 +418,8 @@ final class TrajectoryClosedByOperator extends TrajectoryClosed {
 ///
 /// The entry, of kind `event-not-admitted-to-mission`:
 ///
-///     {"event": <hex>, "by": <who>, "why": <case>, ...the case's own fields}
+///     {"event": <hex>, "position": <n>, "by": <who>, "why": <case>,
+///      ...the case's own fields}
 ///
 /// `<case>` is `translator-found-nothing`, `relayed-event-unreadable`,
 /// `duplicate-event`, `address-not-admitted-to-mission`,
@@ -429,7 +432,7 @@ sealed class EventNotAdmittedToMission extends AdmissionDecision
   const EventNotAdmittedToMission(this.event, {required super.by});
 
   @override
-  final ObjectId event;
+  final DeliveryItem event;
 }
 
 /// The module's translator found nothing to admit.
@@ -461,7 +464,7 @@ sealed class NotAdmittedKeyedEvent extends EventNotAdmittedToMission {
 
 /// [key] in [addressInExternalSystem] was decided already, at the event [of]:
 /// its relay recorded one thing twice, as two events with one key.
-/// `"of": <hex>`.
+/// `"of": {"event": <hex>, "position": <n>}`.
 final class DuplicateEvent extends NotAdmittedKeyedEvent {
   const DuplicateEvent(
     super.event, {
@@ -471,7 +474,7 @@ final class DuplicateEvent extends NotAdmittedKeyedEvent {
     required this.of,
   });
 
-  final ObjectId of;
+  final DeliveryItem of;
 }
 
 /// [addressInExternalSystem]'s mission hasn't started, and the docking

@@ -1,47 +1,73 @@
 /// Prints the logbook kinds each of the service's commands subscribes to,
 /// one line per command: `<command> <kind> <kind> ...`, kinds sorted.
 ///
-///   subscribed_kinds --start-kind=KIND
+///   subscribed_kinds --start-kind=KIND --config=/etc/.../config.json
 ///
-/// The kinds come from the same functions the commands subscribe with, so
-/// a logbook grant checked against this output covers what they ask for.
-/// The logbook refuses a subscription naming any kind it doesn't grant.
+/// The kinds come from the same functions the commands subscribe with, and
+/// the docking station's sources from the same config file it reads, so a
+/// logbook grant checked against this output covers what they ask for. The
+/// logbook refuses a subscription naming any kind it doesn't grant.
 library;
 
 import 'dart:io';
 
-import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 
+import '../../is_docking_station_service.dart' show relayedEventSourcesIn;
 import '../close_by_operator.dart' show kindsAnOperatorCloseReads;
 import '../run.dart' show kindsTheDockingStationReads;
 import '../write_rules_version.dart' show kindsARulesVersionWriteReads;
 
-/// Prints, to [standardOutput], the kinds each command subscribes to, the
-/// docking station's for [translators]' sources, under [arguments], and
-/// returns 0; or 64 for bad arguments, with the usage on [standardError].
-/// Both are stdout and stderr unless given.
-int printSubscribedKinds(
+const _usage = 'usage: subscribed_kinds --start-kind=KIND --config=PATH';
+
+/// Prints, to [standardOutput], the kinds each command subscribes to under
+/// [arguments], the docking station's for the sources its config file
+/// names, and returns 0; or 64 for bad arguments, with the usage, or 78 for
+/// a config file it can't read, each saying why on [standardError]. Both
+/// are stdout and stderr unless given.
+Future<int> printSubscribedKinds(
   List<String> arguments, {
-  required List<TranslatesRelayedEvents<Object?>> translators,
   StringSink? standardOutput,
   StringSink? standardError,
-}) {
-  final match = arguments.length == 1
-      ? RegExp(r'^--start-kind=(.+)$').firstMatch(arguments.single)
-      : null;
-  final startKind = match == null ? null : Kind.parse(match.group(1)!);
-  if (startKind == null) {
-    (standardError ?? stderr).writeln(
-      'usage: subscribed_kinds --start-kind=KIND',
-    );
+}) async {
+  final err = standardError ?? stderr;
+  final given = <String, String>{};
+  for (final argument in arguments) {
+    final match = RegExp(r'^--(start-kind|config)=(.+)$').firstMatch(argument);
+    if (match == null || given.containsKey(match.group(1))) {
+      err.writeln(_usage);
+      return 64;
+    }
+    given[match.group(1)!] = match.group(2)!;
+  }
+  final startKind = switch (given['start-kind']) {
+    final text? => Kind.parse(text),
+    null => null,
+  };
+  final configPath = given['config'];
+  if (startKind == null || configPath == null) {
+    err.writeln(_usage);
     return 64;
   }
-  final byCommand = <String, Set<Kind>>{
-    'docking_station': kindsTheDockingStationReads(
-      sources: [for (final translator in translators) translator.source],
+  final String config;
+  try {
+    config = await File(configPath).readAsString();
+  } on FileSystemException catch (e) {
+    err.writeln('abort: the config could not be read: ${e.message}');
+    return 78;
+  }
+  final Set<Kind> stationKinds;
+  try {
+    stationKinds = kindsTheDockingStationReads(
+      sources: relayedEventSourcesIn(config),
       startKind: startKind,
-    ),
+    );
+  } on FormatException catch (e) {
+    err.writeln('abort: the config is not one this reads: ${e.message}');
+    return 78;
+  }
+  final byCommand = <String, Set<Kind>>{
+    'docking_station': stationKinds,
     'close_trajectory': kindsAnOperatorCloseReads(startKind),
     'write_rules_version': kindsARulesVersionWriteReads,
   };

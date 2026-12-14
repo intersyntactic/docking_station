@@ -4,6 +4,7 @@ library;
 
 import 'dart:convert' show jsonEncode, utf8;
 import 'dart:io' show stderr;
+import 'dart:typed_data' show Uint8List;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
@@ -19,16 +20,16 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         WriteRefused,
         WriteResult,
         Written;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
-import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
+import 'package:is_docking_station_format/is_docking_station_format.dart';
+import 'package:is_logbook_format/is_logbook_format.dart'
+    show Kind, SenderWritableKind;
+// The translations alone: the package's other readers parse a delivery's
+// evidence, what an outsider sent, which the docking station never reads.
+import 'package:is_relayed_event_vocabulary/relayed_translation.dart';
 
 import 'decide.dart';
 import 'decided.dart';
-
-import 'package:is_docking_station_format/is_docking_station_format.dart';
-
 import 'rules.dart';
-import 'translator_with_state.dart';
 
 /// Why [runDockingStation] stopped, when starting it again would stop it the
 /// same way: the logbook holds, or refuses, something no restart changes,
@@ -42,49 +43,8 @@ final class LogbookNoRestartChanges implements Exception {
   String toString() => 'LogbookNoRestartChanges: $why';
 }
 
-/// Why [runDockingStation] stopped at [event], from [source]: it is on
-/// version [eventVersion] of its source's wire, and the translator built in
-/// reads up to [readsVersion]. Only a build with a newer translator gets
-/// past it, so a restart of this one would stop here again.
-final class TranslatorBehindRelayStop implements Exception {
-  const TranslatorBehindRelayStop({
-    required this.event,
-    required this.source,
-    required this.readsVersion,
-    required this.eventVersion,
-  });
-
-  final ObjectId event;
-  final RelayedEventSource source;
-  final int readsVersion;
-  final int eventVersion;
-
-  @override
-  String toString() =>
-      'the ${source.value} translator reads up to version $readsVersion, '
-      'and the event ${event.hex} is on version $eventVersion';
-}
-
-/// An event read but not yet decided: translated, or unreadable, [why]
-/// saying whose reading failed.
-sealed class _Waiting {
-  const _Waiting();
-}
-
-final class _Translated extends _Waiting {
-  const _Translated(this.event);
-
-  final TranslatedEvent event;
-}
-
-final class _Unreadable extends _Waiting {
-  const _Unreadable(this.why);
-
-  final String why;
-}
-
-/// The kinds [runDockingStation] subscribes to, with translators for
-/// [sources] and a start entry of [startKind]. The logbook refuses a
+/// The kinds [runDockingStation] subscribes to, reading the relayed
+/// deliveries of [sources] with a start entry of [startKind]. The logbook refuses a
 /// subscription naming any kind it doesn't let this reader see, so its grant
 /// must cover every one; [printSubscribedKinds] prints them.
 Set<Kind> kindsTheDockingStationReads({
@@ -102,12 +62,14 @@ Set<Kind> kindsTheDockingStationReads({
 /// should: the caller treats a return as the logbook going away.
 ///
 /// It reads the logbook from its start, subscribing with [subscribe] to the
-/// events of its [translators]' sources, each the entries of that source's
-/// kind, its decisions, the rules versions and its start entry, the one entry
-/// of [startKind]. Each event is translated by the one of [translators] for
-/// its source, in the logbook's order, and each decision is taken into a
+/// relayed deliveries of [sources], each the entries of that source's kind,
+/// its decisions, the rules versions and its start entry, the one entry of
+/// [startKind]. A delivery's relay recorded its translations in it, one for
+/// each event the delivery held; the docking station reads only those,
+/// never the evidence beside them. Each translation is a delivery item,
+/// named by the entry and its position, and each decision is taken into a
 /// [DecidedSoFar]. Once the subscription has caught up and at least one rules
-/// version is in, each event after the start entry with no
+/// version is in, each item after the start entry with no
 /// decision is decided under [missions] and [turns], in order, and sent with
 /// [send], naming the decision before it as previous, or the start entry for
 /// the first; so is each event after that, as it comes. A settings choice
@@ -124,8 +86,9 @@ Set<Kind> kindsTheDockingStationReads({
 ///
 /// The start entry is written once, at setup, by whoever sets the docking
 /// station up, never by the docking station: two of them starting at once
-/// would each write one. An event before it is translated, so a translator
-/// learns from its history, but never decided. With no start entry yet, nothing is
+/// would each write one. A delivery before it is never decided. A delivery
+/// whose translations can't be read is decided as one
+/// [RelayedEventUnreadable] at position 0, and noted. With no start entry yet, nothing is
 /// decided until one comes. A second start entry, or a decision before the
 /// first, stops it: there is one start entry, and nothing resets what was
 /// decided.
@@ -144,33 +107,22 @@ Set<Kind> kindsTheDockingStationReads({
 Future<void> runDockingStation({
   required Stream<Subscribed> Function(Set<Kind> kinds) subscribe,
   required Future<WriteResult> Function(
-    Kind kind,
+    SenderWritableKind kind,
     List<int> body, {
     ObjectId? previous,
   })
   send,
   required Kind startKind,
-  required Iterable<TranslatesRelayedEvents<Object?>> translators,
+  required Set<RelayedEventSource> sources,
   required DecidesWhichAddressStartsAMission missions,
   required TurnRule turns,
   void Function(String line) note = writeLineToStderr,
 }) async {
-  final bySource = <RelayedEventSource, TranslatorWithState<Object?>>{};
-  for (final translator in translators) {
-    if (bySource.containsKey(translator.source)) {
-      throw ArgumentError.value(
-        translator.source,
-        'translators',
-        'two translators for one source',
-      );
-    }
-    bySource[translator.source] = TranslatorWithState(translator);
-  }
-  // Only its translators' sources' events: the sender table lets one relay
-  // write each kind, so no other kind can carry an event it should take.
-  // A translator added later is given its source's events from the start
-  // entry on, since none of them were subscribed to before.
-  final eventKinds = {for (final source in bySource.keys) source.kind};
+  // Only its sources' deliveries: the sender table lets one relay write each
+  // kind, so no other kind can carry an event it should take. A source added
+  // later has its deliveries decided from the start entry on, since none of
+  // them were subscribed to before.
+  final eventKinds = {for (final source in sources) source.kind};
   final rulesVersionKind = DockingStationEntryKind.rulesVersion;
   final choiceKind = DockingStationEntryKind.callSettingsChosen;
   if (RelayedEventSource.ofKind(startKind) != null ||
@@ -187,15 +139,16 @@ Future<void> runDockingStation({
   final decided = DecidedSoFar();
   // The start entry, once it has come.
   ObjectId? start;
-  // Each event after the start entry read but not yet decided, with its
-  // translation, in the logbook's order.
-  final waiting = <ObjectId, _Waiting>{};
+  // Each delivery item after the start entry read but not yet decided, with
+  // its translation, in the logbook's order, and for a delivery whose head
+  // couldn't be read, why, to note once it is decided.
+  final waiting = <DeliveryItem, (Translation, String?)>{};
 
   // Sends [body] after the decisions' tip, [what] naming it in a stop.
   // Null when another docking station has written first: what it wrote
   // comes on the logbook.
   Future<ObjectId?> sendAfterTip(
-    Kind kind,
+    SenderWritableKind kind,
     List<int> body,
     ObjectId start,
     String what,
@@ -210,8 +163,8 @@ Future<void> runDockingStation({
     ),
   };
 
-  // Writes each owed settings choice, then decides each waiting event, in
-  // order, writing the choice an admission owes before the next event.
+  // Writes each owed settings choice, then decides each waiting item, in
+  // order, writing the choice an admission owes before the next item.
   // Returns early when another docking station has written first.
   Future<void> decideWaiting(ObjectId start) async {
     while (true) {
@@ -220,20 +173,18 @@ Future<void> runDockingStation({
           DockingStationEntryKind.callSettingsChosen,
           utf8.encode(jsonEncode(choice.toJson())),
           start,
-          'the settings choice at ${choice.event.hex}',
+          'the settings choice at ${choice.event}',
         );
         if (entry == null) return;
         decided.takeChoice(entry, choice);
         continue;
       }
       if (waiting.isEmpty) return;
-      final MapEntry(key: event, value: read) = waiting.entries.first;
+      final MapEntry(key: event, value: (translation, unreadableWhy)) =
+          waiting.entries.first;
       final decision = decide(
         event,
-        switch (read) {
-          _Translated(:final event) => event,
-          _Unreadable() => null,
-        },
+        translation,
         decided,
         missions: missions,
         turns: turns,
@@ -243,14 +194,14 @@ Future<void> runDockingStation({
         kind,
         body,
         start,
-        'the decision on ${event.hex}',
+        'the decision on $event',
       );
       if (entry == null) return;
       decided.take(entry, decision);
       waiting.remove(event);
-      // Logged once, as decided: no relay of its source writes such bytes.
-      if (read case _Unreadable(:final why)) {
-        note('ERROR: ${event.hex}: $why; decided relayed-event-unreadable');
+      // Noted once, as decided: no relay of its source writes such a head.
+      if (unreadableWhy != null) {
+        note('ERROR: $event: $unreadableWhy; decided relayed-event-unreadable');
       }
     }
   }
@@ -262,7 +213,7 @@ Future<void> runDockingStation({
   var rulesWritten = false;
   var saidWaitingForRules = false;
   final kinds = kindsTheDockingStationReads(
-    sources: bySource.keys,
+    sources: sources,
     startKind: startKind,
   );
   await for (final item in subscribe(kinds)) {
@@ -288,38 +239,15 @@ Future<void> runDockingStation({
         }
         decided.takeChoice(id, choice);
       case Entry(:final id, :final kind) when eventKinds.contains(kind):
-        // Translated whether or not it is decided, so a translator learns
-        // from the events before the start entry too.
-        // A stop at a translator behind the relay comes before any state is
-        // kept for its event, so the next build steps it from the same
-        // state.
-        final _Waiting read;
-        if (RelayedEvent.read(id, kind, item.body) case final event?) {
-          final translator =
-              bySource[event.source] ??
-              (throw StateError(
-                'no translator for ${event.source.value}, '
-                'whose kind $kind was subscribed to',
-              ));
-          read = switch (translator.step(event)) {
-            EventTranslated(:final event) => _Translated(event),
-            EventUnreadable() => _Unreadable(
-              'the ${event.source.value} translator answered unreadable',
-            ),
-            TranslatorBehindRelay(:final readsVersion, :final eventVersion) =>
-              throw TranslatorBehindRelayStop(
-                event: id,
-                source: event.source,
-                readsVersion: readsVersion,
-                eventVersion: eventVersion,
-              ),
-          };
-        } else {
-          read = _Unreadable(
-            'the relayed event of kind $kind could not be read',
-          );
+        // A delivery before the start entry is never decided.
+        if (start == null) break;
+        for (final (position, (translation, why)) in _translations(
+          id,
+          kind,
+          item.body,
+        ).indexed) {
+          waiting[DeliveryItem(id, position)] = (translation, why);
         }
-        if (start != null) waiting[id] = read;
       case Entry(:final id, :final kind) when kind == startKind:
         if (start != null) {
           throw LogbookNoRestartChanges(
@@ -356,6 +284,30 @@ Future<void> runDockingStation({
         );
       }
     }
+  }
+}
+
+/// The translations the relay recorded in the delivery [entry] of [kind],
+/// in order, each with null; or, when its head can't be read, a single
+/// [Unreadable] with why, to be noted once it is decided. The evidence after
+/// the head is never read.
+List<(Translation, String?)> _translations(
+  ObjectId entry,
+  Kind kind,
+  Uint8List body,
+) {
+  try {
+    final read =
+        RelayedTranslation.read(entry, kind, body) ??
+        (throw StateError('$kind was subscribed to but is no delivery kind'));
+    return [
+      for (final translation in read.translations.items) (translation, null),
+    ];
+  } on RefusalHoldingNoSentText catch (e) {
+    // Its message holds none of the sender's text.
+    return [(const Unreadable(), 'its head could not be read: ${e.message}')];
+  } on FormatException {
+    return [(const Unreadable(), 'its head could not be read')];
   }
 }
 

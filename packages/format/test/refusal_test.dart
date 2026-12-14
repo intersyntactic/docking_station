@@ -289,7 +289,7 @@ final class _RefusalBreakFinder extends RecursiveAstVisitor<void> {
 const _sent = 'SENT-TEXT-7f3a';
 
 final _choice = CallSettingsChosen(
-  event: ObjectId.parse('a' * 64)!,
+  event: DeliveryItem.first(ObjectId.parse('a' * 64)!),
   chooser: ActorId.parse('teams:t/p')!,
   settings: ModelAndSignIn(
     signIn: ModelSignInName.parse('anthropic-api')!,

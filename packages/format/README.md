@@ -30,8 +30,11 @@ This package uses them but does not export them.
 ## Decisions out
 
 The docking station records one entry per event, each of a kind in
-`DockingStationEntryKind.decisions`. An operator's close is the one decision
-at no event:
+`DockingStationEntryKind.decisions`. A relay records one entry per delivery,
+with a translation for each event the delivery held, so a decision names its
+event as a `DeliveryItem`: the delivery entry's hash and the position in its
+list, written `"event": <hex>, "position": <n>`. An operator's close is the
+one decision at no event:
 
 | Entry kind | Decision |
 |---|---|
@@ -46,8 +49,8 @@ recognise, an extra field included, is null.
 A `call-settings-chosen` entry is not a decision: it is a person's choice of
 the sign-in, model and effort a trajectory's model calls go out as,
 `CallSettingsChosen`, with its own `toJson` and `fromJson`. The effort is
-always a level. It names the relayed `event` the person acted in and no
-trajectory: a follower takes the trajectory from the docking station's
+always a level. It names the event the person acted in, as a
+`DeliveryItem`, and no trajectory: a follower takes the trajectory from the docking station's
 admission of that event. Only the service's user may write it, and the
 airlock judges it against the newest rules version.
 

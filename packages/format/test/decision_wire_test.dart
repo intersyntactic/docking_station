@@ -30,7 +30,7 @@ import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
 import 'package:test/test.dart';
 
 final _a = 'a' * 64, _b = 'b' * 64, _c = 'c' * 64;
-final event = ObjectId.parse(_a)!;
+final event = DeliveryItem(ObjectId.parse(_a)!, 2);
 final addressInExternalSystem = AddressInExternalSystem.parse(
   'teams:19:x;messageid=1',
 )!;
@@ -336,8 +336,8 @@ void main() {
     expect(entry.$1, DockingStationEntryKind.eventAdmittedToMission);
     expect(
       _text(entry),
-      '{"decisionFormat":2,'
-      '"event":"$_a","by":"rules","translatedEvent":{"case":"message-said",'
+      '{"decisionFormat":3,'
+      '"event":"$_a","position":2,"by":"rules","translatedEvent":{"case":"message-said",'
       '"addressInExternalSystem":"teams:19:x;messageid=1",'
       '"containingAddress":"teams:19:x","addressedTo":"teams:t/bot:app",'
       '$_replyEndpointField,'
@@ -465,15 +465,15 @@ void main() {
         by: DecidedBy.rules,
         addressInExternalSystem: addressInExternalSystem,
         key: key,
-        of: ObjectId.parse(_b)!,
+        of: DeliveryItem.first(ObjectId.parse(_b)!),
       ),
     );
     expect(entry.$1, DockingStationEntryKind.eventNotAdmittedToMission);
     expect(
       _text(entry),
-      '{"decisionFormat":2,"event":"$_a","by":"rules","why":"duplicate-event",'
+      '{"decisionFormat":3,"event":"$_a","position":2,"by":"rules","why":"duplicate-event",'
       '"addressInExternalSystem":"teams:19:x;messageid=1","key":"message:1",'
-      '"of":"$_b"}',
+      '"of":{"event":"$_b","position":0}}',
     );
   });
 
@@ -489,7 +489,7 @@ void main() {
     expect(entry.$1, DockingStationEntryKind.trajectoryClosed);
     expect(
       _text(entry),
-      '{"decisionFormat":2,"by":"person","trajectory":"$_c","mission":"$_b",'
+      '{"decisionFormat":3,"by":"person","trajectory":"$_c","mission":"$_b",'
       '"operator":"nick","reason":"clearing test trajectories"}',
     );
     expect(
@@ -614,8 +614,9 @@ void main() {
       'byAPerson': 'not-known',
     };
     final good = {
-      'decisionFormat': 2,
+      'decisionFormat': 3,
       'event': _a,
+      'position': 2,
       'by': 'rules',
       'translatedEvent': translatedEvent,
       'trajectory': _c,
@@ -647,15 +648,16 @@ void main() {
     expect(decodeDecision(joinKind, bytes(join)), isNotNull);
     final closeAskedJson = encodeTranslatedEvent(closeAsked).asUncheckedMap();
     final closed = {
-      'decisionFormat': 2,
+      'decisionFormat': 3,
       'event': _a,
+      'position': 2,
       'by': 'rules',
       'translatedEvent': closeAskedJson,
       'trajectory': _c,
       'mission': _b,
     };
     final byOperator = {
-      'decisionFormat': 2,
+      'decisionFormat': 3,
       'by': 'person',
       'trajectory': _c,
       'mission': _b,
@@ -802,6 +804,7 @@ void main() {
         DockingStationEntryKind.eventNotAdmittedToMission,
         {
           'event': _a,
+          'position': 2,
           'by': 'rules',
           'why': 'translator-found-nothing',
           'key': 'k',

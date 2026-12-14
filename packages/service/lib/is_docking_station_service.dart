@@ -12,11 +12,10 @@
 /// chat. What may leave the machine is not here: it is the newest
 /// `rules-version` entry's, which the airlock reads.
 ///
-/// Its commands are functions that return an exit code, and the ones that
-/// read relayed events take the translators to read them with. The program
-/// that runs them, with its list of translators, is built outside this
-/// repo, the only place that imports this library. What other repos share
-/// with the docking station is in is_docking_station_format.
+/// Its commands are functions that return an exit code, each run by a
+/// program in `bin/`. It runs no translator: each relay translates what it
+/// receives and records the translations, which the docking station reads.
+/// The entries it writes are is_docking_station_format's.
 library;
 
 import 'package:checked_json/checked_json.dart'
@@ -34,13 +33,11 @@ export 'src/close_by_operator.dart';
 export 'src/commands/close_trajectory_command.dart';
 export 'src/commands/docking_station_command.dart';
 export 'src/commands/subscribed_kinds_command.dart';
-export 'src/commands/translate_recorded_events_command.dart';
 export 'src/commands/write_rules_version_command.dart';
 export 'src/decide.dart';
 export 'src/decided.dart';
 export 'src/rules.dart';
 export 'src/run.dart';
-export 'src/translator_with_state.dart';
 export 'src/write_rules_version.dart';
 
 /// The addresses in external systems whose missions come in, each under the
@@ -50,7 +47,10 @@ export 'src/write_rules_version.dart';
 ///
 /// The list is read from the service's config file, a JSON object:
 ///
-///     {"addressesLetIn": ["teams:19:abc@thread.tacv2", ...]}
+///     {"sources": ["teams", ...],
+///      "addressesLetIn": ["teams:19:abc@thread.tacv2", ...]}
+///
+/// whose `sources` [relayedEventSourcesIn] reads.
 ///
 /// Read strictly: an unknown key, an address that isn't one, an address
 /// named twice, or an empty list refuses the whole file, since a service
@@ -67,7 +67,7 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
     required TrajectoryMakeupByMissionAddress makeups,
   }) {
     final json = _object(config, 'the config');
-    _onlyKeys(json, const {'addressesLetIn'}, 'the config');
+    _onlyKeys(json, _configKeys, 'the config');
     final addresses = <AddressInExternalSystem>{};
     for (final (i, text) in json.strings('addressesLetIn').indexed) {
       final address =
@@ -193,6 +193,40 @@ final class StartsATurnWhenForTheAgent implements TurnRule {
 }
 
 /// [text] as a JSON object, refusing one that names a key twice.
+/// The keys the config file may have: [relayedEventSourcesIn] reads one,
+/// [AddressesLetIn.parse] the other.
+const _configKeys = {'sources', 'addressesLetIn'};
+
+/// The sources whose relayed deliveries the docking station reads, from
+/// [config], the config file's contents: its `sources`, a list of source
+/// names such as `teams`. Adding a source is this line, a sender-table line
+/// for its relay and a `reads:` grant for the docking station, and no
+/// release of it.
+///
+/// Read strictly: an unknown key, a name that isn't a source's, a source
+/// named twice, or an empty list throws a [FormatException] naming what is
+/// wrong, since a docking station reading no source decides nothing.
+Set<RelayedEventSource> relayedEventSourcesIn(String config) {
+  final json = _object(config, 'the config');
+  _onlyKeys(json, _configKeys, 'the config');
+  final sources = <RelayedEventSource>{};
+  for (final (i, text) in json.strings('sources').indexed) {
+    final source =
+        RelayedEventSource.parse(text) ??
+        (throw JsonFieldException.at(
+          json.path.named('sources').element(i),
+          'a source: lower-case letters, digits and dashes, such as teams',
+        ));
+    if (!sources.add(source)) {
+      throw FormatException('the source ${source.value} is named twice');
+    }
+  }
+  if (sources.isEmpty) {
+    throw const FormatException('sources names no source');
+  }
+  return Set.unmodifiable(sources);
+}
+
 JsonObject _object(String text, String what) {
   try {
     return JsonObject.decode(text);

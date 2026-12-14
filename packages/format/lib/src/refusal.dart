@@ -8,9 +8,10 @@ enum DockingStationPart implements RefusablePart {
   choiceFormat('choiceFormat', 'a format this reads'),
   choiceFields(
     'choice',
-    'exactly `choiceFormat`, `event`, `chooser`, `settings`, `how`',
+    'exactly `choiceFormat`, `event`, `position`, `chooser`, `settings`, '
+        '`how`',
   ),
-  choiceEvent('event', 'an entry hash'),
+  choiceEvent('event', 'an entry hash, with a whole number `position`'),
   choiceChooser('chooser', 'an actor'),
   trajectoryMakeup('trajectoryMakeup', 'a JSON object'),
   trajectoryMakeupParsed('trajectoryMakeup', 'a makeup'),

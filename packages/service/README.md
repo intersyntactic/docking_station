@@ -2,11 +2,11 @@
 
 The docking station is the core piece that lets the outside world into
 trajectories. Something outside, such as Teams, sends bytes unasked. Its
-relay records them in the logbook as an *event*: as they came, or, where
-they can carry credentials, only the fields its translator reads. Which one
-is the source's own choice, and only its translator reads them. The
-docking station reads events from the logbook in order and decides, for each
-one, whether it comes in and where it goes.
+relay translates each delivery and records it in the logbook as one entry:
+its translations, one for each event it held, then the evidence they came
+from. The docking station reads the translations from the logbook in order
+and decides, for each event, whether it comes in and where it goes. It never
+reads the evidence.
 
 It is the airlock's opposite. The airlock decides what leaves a trajectory
 for the world. The docking station decides what comes into one. On the way
@@ -20,47 +20,48 @@ docking station decides, the rules it runs under, and its commands. The
 format of the entries it writes, what other repos import (the decisions
 recorded, the settings choices, and their logbook encoding), is
 `is_docking_station_format`, published to pub.dev from `packages/format`
-beside it. The events a module translates for it, and the translator
-interface, are is_relayed_event_vocabulary's.
+beside it. The events a relay translates, and the translator interface, are
+is_relayed_event_vocabulary's.
 
 The repo is a pub workspace of the two, under one `pubspec.lock` at the
 root, so the service always builds against `packages/format` at the same
 commit. Every other reader takes the format from pub.dev, so a service
 version is tagged only on a commit whose `packages/format` version is
-already published with the same contents. Each command is a
-function that returns an exit code (`runDockingStationCommand`,
-`printSubscribedKinds`, `runCloseTrajectoryCommand`,
-`runWriteRulesVersionCommand`, `runTranslateRecordedEventsCommand`), and the
-ones that read relayed events take the list of translators to read them
-with. The programs are built in infra, by the package
-`docking_station_with_translators`
-(`intersyntactic-docking-station/station_with_translators/`), which chooses
-the translators, depends on this repo by git at an
-`is_docking_station_service-vX.Y.Z` tag (with `path: packages/service`), and is the only thing that imports
-it. This repo has no `bin/`: `example/station_commands.dart` shows the
-wiring, and CI compiles it. Every tag is `<package>-v<version>`, named for the package's pubspec
-name: `docking_station_service-vX.Y.Z` for the service's versions up to
-0.15.4, built from the `service/` folder, and `is_docking_station-v0.1.0`
-to `v0.3.0` for the library this repo published before the engine moved
-into the service.
+already published with the same contents. Each command is a function that
+returns an exit code (`runDockingStationCommand`, `printSubscribedKinds`,
+`runCloseTrajectoryCommand`, `runWriteRulesVersionCommand`), and each is a
+program in `bin/`: `docking_station`, `subscribed_kinds`, `close_trajectory`
+and `write_rules_version`. infra builds them from an
+`is_docking_station_service-vX.Y.Z` tag, from `packages/service`, with the
+lock at the root. Every tag is `<package>-v<version>`, named for the
+package's pubspec name: `docking_station_service-vX.Y.Z` for the service's
+versions up to 0.15.4, built from the `service/` folder, and
+`is_docking_station-v0.1.0` to `v0.3.0` for the library this repo published
+before the engine moved into the service.
 
-## How a module takes part: it describes, and decides nothing
+The sources whose deliveries it reads are named in its config file, beside
+the addresses it lets in:
 
-A module, such as the Teams module, takes part only by giving the docking
-station a *translator* (`TranslatesRelayedEvents`). The docking station hands
-the translator every event from the module's relay, in the logbook's order.
-For each one, the translator says what it is in the docking station's terms.
-The docking station never reads a module's bytes itself, and the module never
-learns where anything went. The cases a translated event names are in
+    {"sources": ["teams", ...], "addressesLetIn": ["teams:19:...", ...]}
+
+Adding a source is a line there, a sender-table line for its relay and a
+`reads:` grant for the docking station, and no release.
+
+## How a relay takes part: it translates, and decides nothing
+
+A relay, such as the Teams relay, runs its source's translator
+(`TranslatesRelayedEvents`) on each delivery and records the translations
+with the evidence. Each translation is a translated event, nothing to admit,
+or unreadable. The docking station decides each one, named by the delivery
+entry and its position in the list, and the relay never learns where
+anything went. The cases a translated event names are in
 is_relayed_event_vocabulary.
 
-A translator gives one answer per event and carries state from one event to
-the next, which the docking station never looks inside, because some events
-can only be translated with what came before. A quoted message's author is
-known from earlier events, and an edit has to be matched to the message it
-edits. On every start the docking station steps it again from the logbook's
-beginning, so a translator must give the same answer for the same events in
-the same order.
+A translator carries state from one delivery to the next, which the docking
+station never looks inside, because some events can only be translated with
+what came before: a quoted message's author is known from earlier events.
+The relay rebuilds it from its own entries, so a recorded translation is
+final; see `doc/translators-in-relays-station.md`.
 
 ## Missions and trajectories
 
