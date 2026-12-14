@@ -23,7 +23,7 @@ import 'package:checked_json/checked_json.dart'
     show JsonFieldException, JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, missionAddress;
-import 'package:is_docking_station_format/is_docking_station_format.dart';
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show ProposalCheck;

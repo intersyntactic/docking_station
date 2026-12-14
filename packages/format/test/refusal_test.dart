@@ -13,6 +13,7 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_docking_station_format/is_docking_station_format.dart';
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_docking_station_format/trajectory_followers.dart';
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
@@ -480,7 +481,7 @@ void main() {
   test('the choice key list a refusal names is the keys a choice writes', () {
     expect(
       RegExp(r'`(\w+)`')
-          .allMatches(RefusedPart.choiceFields.wanted)
+          .allMatches(DockingStationPart.choiceFields.wanted)
           .map((m) => m[1])
           .toSet(),
       _choice.toJson().keys.toSet(),

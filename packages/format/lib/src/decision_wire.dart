@@ -10,8 +10,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, SourceMessageId;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
-import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EventKey;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_shapes/is_shapes.dart'
     show DecidedBy, MissionId, TrajectoryId;
 
@@ -19,8 +18,6 @@ import 'decision.dart';
 import 'decision_format.dart';
 import 'operator_name.dart';
 import 'refusal.dart';
-import 'translated_event.dart';
-import 'translated_event_wire.dart';
 
 /// [decision] as the entry the docking station sends: its kind, and its body.
 (Kind, Uint8List) encodeDecision(AdmissionDecision decision) {
@@ -246,7 +243,7 @@ AddressedEvent? _translatedEvent(JsonObject json) {
   try {
     return decodeTranslatedEvent(
       JsonObject.parse(json.raw('translatedEvent')) ??
-          (throw refused(RefusedPart.translatedEvent)),
+          (throw refused(DockingStationPart.translatedEvent)),
     );
   } on FormatException {
     return null;

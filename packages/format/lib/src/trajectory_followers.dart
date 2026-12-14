@@ -29,6 +29,12 @@ import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_shapes/is_shapes.dart'
     show DecidedBy, EntryId, MissionId, TrajectoryId;
 
+// The case of a translated event, the refusal types and a settings
+// choice's parts alone: the package's main library also decodes the
+// translated event.
+import 'package:is_relayed_event_vocabulary/refusal.dart';
+import 'package:is_relayed_event_vocabulary/translated_event_case.dart';
+
 // The reply endpoint alone: the package's main library also decodes what
 // people said, which the airlock must never load.
 import 'package:is_conversation_vocabulary/reply_endpoint.dart'
@@ -38,7 +44,6 @@ import 'call_settings_chosen.dart';
 import 'decision_format.dart';
 import 'operator_name.dart';
 import 'refusal.dart';
-import 'translated_event_case.dart';
 
 /// What an entry the docking station writes says to a follower of
 /// trajectories, with a trajectory's makeup read as [M] and a rules table as
@@ -536,10 +541,10 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
 /// [RefusalHoldingNoSentText] when it is missing or isn't a makeup, and
 /// nothing else.
 M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) =>
-    replacingForeignRefusal(RefusedPart.trajectoryMakeupParsed, () {
+    replacingForeignRefusal(DockingStationPart.trajectoryMakeupParsed, () {
       final object =
           JsonObject.parse(json.raw('trajectoryMakeup')) ??
-          (throw refused(RefusedPart.trajectoryMakeup));
+          (throw refused(DockingStationPart.trajectoryMakeup));
       return parse(object);
     });
 
@@ -548,10 +553,10 @@ M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) =>
 /// that isn't an endpoint, or a translated event that isn't an object, and
 /// nothing else.
 ReplyEndpoint? _replyEndpoint(JsonObject json) =>
-    replacingForeignRefusal(RefusedPart.translatedEventReplyEndpoint, () {
+    replacingForeignRefusal(DockingStationPart.translatedEventReplyEndpoint, () {
       final event =
           JsonObject.parse(json.raw('translatedEvent')) ??
-          (throw refused(RefusedPart.translatedEvent));
+          (throw refused(DockingStationPart.translatedEvent));
       if (!event.has('replyEndpoint')) return null;
       return decodeReplyEndpoint(event.value('replyEndpoint'));
     });

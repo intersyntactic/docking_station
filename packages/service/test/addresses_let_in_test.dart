@@ -7,8 +7,7 @@ import 'package:is_docking_station_service/is_docking_station_service.dart';
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, ConversationKind, SourceMessageId, UserSaid;
 import 'package:is_docking_station_format/is_docking_station_format.dart';
-import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EventKey;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_shapes/is_shapes.dart' show ActorId;
 import 'package:test/test.dart';
 

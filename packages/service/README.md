@@ -17,10 +17,11 @@ effect, so the airlock decides that.
 
 This package is `is_docking_station_service`, never published: how the
 docking station decides, the rules it runs under, and its commands. The
-format of the entries it writes, what other repos import (the events a
-module translates, the decisions recorded, and their logbook encoding), is
+format of the entries it writes, what other repos import (the decisions
+recorded, the settings choices, and their logbook encoding), is
 `is_docking_station_format`, published to pub.dev from `packages/format`
-beside it.
+beside it. The events a module translates for it, and the translator
+interface, are is_relayed_event_vocabulary's.
 
 The repo is a pub workspace of the two, under one `pubspec.lock` at the
 root, so the service always builds against `packages/format` at the same
@@ -51,7 +52,7 @@ the translator every event from the module's relay, in the logbook's order.
 For each one, the translator says what it is in the docking station's terms.
 The docking station never reads a module's bytes itself, and the module never
 learns where anything went. The cases a translated event names are in
-[is_docking_station_format's README](../format/README.md).
+is_relayed_event_vocabulary.
 
 A translator gives one answer per event and carries state from one event to
 the next, which the docking station never looks inside, because some events

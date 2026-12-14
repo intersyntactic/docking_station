@@ -4,9 +4,7 @@ library;
 
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
-import 'package:is_docking_station_format/is_docking_station_format.dart';
-import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EventKey, RelayedEvent, RelayedEventSource;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 
 /// One module's translator, with the state it returned last, which it is
 /// given with each event.
