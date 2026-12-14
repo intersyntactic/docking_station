@@ -8,7 +8,8 @@ name: test
 
 on:
   push:
-    branches: [main]
+    # A release branch's merges are what get tagged, so they're tested too.
+    branches: [main, 'release/**']
   pull_request:
   schedule:
     - cron: '0 20 * * 0'
