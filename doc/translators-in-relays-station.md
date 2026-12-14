@@ -59,7 +59,7 @@ The proposed wire (is_relayed_event_vocabulary 0.9.0): the kind stays `<source>-
 body is one strict JSON head line, then a newline, then the evidence bytes unparsed:
 
 ```
-{"receivedAt":"<the relay's clock>","translations":[<translated event> | "nothing-to-admit" | "unreadable", ...]}
+{"receivedAt":"<the relay's clock>","translations":[<translated event> | "nothing-to-admit" | "unreadable", ...],"learnt":{...}}
 <evidence bytes>
 ```
 
@@ -144,8 +144,8 @@ whatsapp_module's own linked program isn't built. It joins this design only once
 (client, entry writer and translator) exists.
 
 **Memory is a fold over the log.** A translator's interface splits in two:
-`translate(state, evidence)` gives the delivery's translations, and `remember(state, recorded
-delivery)` gives the next state. is_relay owns the rest for every relay. It opens one
+`translate(state, evidence)` gives the delivery's translations and what it learnt from them, and
+`remember(state, learnt)` gives the next state. is_relay owns the rest for every relay. It opens one
 subscription to its own kind at start and keeps it for the process's life. It steps the memory
 with `remember` only over the entries that subscription hands back, in logbook order, and opens
 its port on the client's existing caught-up marker. Catching up and running live are then the
@@ -155,6 +155,21 @@ Stepping memory on a write's own answer would break twice: many deliveries in fl
 one state in an order the log needn't match, and a write answered "unknown" may or may not be in
 the log. The cost of the fold: a delivery taken a few milliseconds after another may not yet see
 its memory. Platforms promise no order anyway.
+
+**Hostile bytes are parsed once, here too.** What a translator remembers is often not in its
+translation: Slack learns from its bot's own echoes, which translate to `nothing-to-admit`, and
+Teams likewise. If `remember` read the recorded evidence, every relay start would parse the
+lifetime's hostile bytes again, and an entry that a later build's parser throws or loops on
+would keep the relay from ever catching up, so its port would never open again in that lifetime.
+That is worse than §1's crash loop, which ends when the platform stops retrying. So `translate`
+also returns what it learnt, the relay records it in the head as a translator-owned JSON object
+(`"learnt": {...}`, which the station skips), and `remember` reads only that, the relay's own
+JSON, never the evidence. Each translator writes its facts' `toJson` and `fromJson`: Teams id to
+Entra id, Slack bot message and thread, WhatsApp message id to author. (relay-a2's fix.)
+
+The same hazard moves to `learnt`'s own shape. A build that changes what a translator's
+`fromJson` reads can't catch up on a lifetime the previous build wrote. So a change to a
+translator's `learnt` shape deploys only into a fresh lifetime, as any wire change does here.
 
 Slack allows about 3 s for an answer and GitHub about 10 s, so the port opens only once caught
 up. Measured on enspyr-syd: one lifetime of 190 entries and 835 KB of bodies, and one of 131
