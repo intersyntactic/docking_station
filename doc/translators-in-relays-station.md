@@ -76,8 +76,8 @@ whole evidence into each entry, or keep a projection the signature can't check, 
 writes per delivery are the some-recorded-some-not state this section exists to rule out. So
 `translations` is a list: length 1 for Slack and GitHub, `["unreadable"]` when the envelope
 can't be read. A station decision names the entry and the position in its list, so
-is_docking_station_format's decisions and settings choices gain a position. (relay-a2's
-proposal; Nick's call, relay-a2's task 47, https://github.com/intersyntactic/whatsapp_module/issues/26.)
+is_docking_station_format's decisions and settings choices gain a position. (Decided by Nick, 15 Dec:
+one entry per delivery, with a list; https://github.com/intersyntactic/whatsapp_module/issues/26.)
 
 How each translation is decided: a translated event is admitted or declined as now,
 `nothing-to-admit` is `TranslatorFoundNothing`, and `unreadable` is `RelayedEventUnreadable`.
@@ -152,6 +152,12 @@ subscription to its own kind at start and keeps it for the process's life. It st
 with `remember` only over the entries that subscription hands back, in logbook order, and opens
 its port on the client's existing caught-up marker. Catching up and running live are then the
 same code, and memory after a restart is what it was before it.
+
+is_relay also owns the port. A relay's program asks is_relay to open it, and gets its server
+only once catch-up is done and the port is bound, then prints its listening line. If a relay
+bound its own port first, the kernel would queue requests during catch-up with nobody reading
+them while the platform's clock ran, and a deploy rehearsal waiting for the listening line
+would pass too early. A relay reads its subscription through `LOGBOOK_READ_SOCKET`.
 
 Stepping memory on a write's own answer would break twice: many deliveries in flight would step
 one state in an order the log needn't match, and a write answered "unknown" may or may not be in
@@ -230,7 +236,6 @@ Not the airlock or agent_loop: neither reads relayed events.
 
 ## Open
 
-- **One entry per delivery with a list, or one entry per item.** Nick's call (§3).
 - **WhatsApp in r4.** Its Cloud relay is hand-rolled, not on is_relay
   (https://github.com/intersyntactic/whatsapp_module/issues/26), and its linked route has no
   relay (§7). relay-a2 and whatsapp-module-f8.
