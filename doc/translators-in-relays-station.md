@@ -170,9 +170,18 @@ the first newline), and `remember` reads only that, the relay's own
 JSON, never the evidence. Each translator writes its facts' `toJson` and `fromJson`: Teams id to
 Entra id, Slack bot message and thread, WhatsApp message id to author. (relay-a2's fix.)
 
+The interface, in is_relayed_event_vocabulary: `TranslatesRelayedEvents<S, L>` with `source`,
+`start`, `translate(S, evidence) -> (translations, L)`, `remember(S, L) -> S`,
+`learntFromJson(JsonObject) -> L?` and `learntToJson(L)`. The learnt line is `{}` when nothing
+was learnt, and is compact JSON read strictly, as the head is.
+
 The same hazard moves to `learnt`'s own shape. A build that changes what a translator's
-`fromJson` reads can't catch up on a lifetime the previous build wrote. So a change to a
+`learntFromJson` reads can't catch up on a lifetime the previous build wrote. So a change to a
 translator's `learnt` shape deploys only into a fresh lifetime, as any wire change does here.
+If one slips through anyway, is_relay doesn't skip the line it can't read, which would hide a
+broken rule: during catch-up it exits non-zero naming the entry, before opening its port. A
+deploy must treat a relay that exits before opening its port as failed, and keep the old build
+running, never restart the new one forever.
 
 Slack allows about 3 s for an answer and GitHub about 10 s, so the port opens only once caught
 up. Measured on enspyr-syd: one lifetime of 190 entries and 835 KB of bodies, and one of 131
