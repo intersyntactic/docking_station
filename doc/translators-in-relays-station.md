@@ -140,10 +140,11 @@ Some translators remember earlier events:
 | WhatsApp | message id to author (quoted authors) |
 | GitHub | nothing |
 
-WhatsApp's linked route has no relay today: the linked relay was deleted from
-whatsapp_linked_device (https://github.com/intersyntactic/whatsapp_linked_device/pull/35), and
-whatsapp_module's own linked program isn't built. It joins this design only once that program
-(client, entry writer and translator) exists.
+WhatsApp is out of r4, so r4's relays are Slack, GitHub and Teams. Its linked route has no relay
+today: the linked relay was deleted from whatsapp_linked_device
+(https://github.com/intersyntactic/whatsapp_linked_device/pull/35), and
+is_whatsapp_conversation_connector's own linked program isn't built. It joins this design only
+once that program (client, entry writer and translator) exists.
 
 **Memory is a fold over the log.** A translator's interface splits in two:
 `translate(state, evidence)` gives the delivery's translations and what it learnt from the delivery, and
@@ -192,7 +193,7 @@ running, never restart the new one forever.
 Slack allows about 3 s for an answer and GitHub about 10 s, so the port opens only once caught
 up. Measured on enspyr-syd: one lifetime of 190 entries and 835 KB of bodies, and one of 131
 entries and 67 KB. Catching up on either takes milliseconds. WhatsApp's author map is copied once
-per message today, so its catch-up is quadratic (whatsapp_module's task 62): nothing at this
+per message today, so its catch-up is quadratic (whatsapp-module-f8's task 62): nothing at this
 size, but it now runs on every relay start.
 
 A relay reading its own kind needs a `reads:` grant on that kind (logbook-3a's sender table),
@@ -225,25 +226,27 @@ CI checks it.
 
 - relay-a2: is_relay runs the translator, the catch-up before opening the port, the entry's
   shape.
-- slack-relay-b7, github-relay-71: their relays.
+- slack-relay-b7, github-relay-71: their relays. Each relay is the relay program inside its
+  conversation connector (is_slack_conversation_connector, is_teams_conversation_connector,
+  is_whatsapp_conversation_connector); GitHub's is github_relay.
 - teams-module-7e, slack-module-14, whatsapp-module-f8, whatsapp-linked-device-cf: each
   translator's memory and how it is rebuilt.
 - relayed-event-vocabulary-0a: the entry's format.
 - logbook-3a: a relay reading its own kind; the sender lines.
 - infra-57: the deploys, and the end of `station_with_translators`.
 
-Not the airlock or agent_loop: neither reads relayed events.
+Not the flight director or agent_loop: neither reads relayed events.
 
 ## Open
 
-- **WhatsApp in r4.** Its Cloud relay is hand-rolled, not on is_relay
-  (https://github.com/intersyntactic/whatsapp_module/issues/26), and its linked route has no
-  relay (§7). relay-a2 and whatsapp-module-f8.
+Nothing open.
 
-Settled: relay-a2 leads the relay half, and is_relay owns the catch-up (§7). A relay reading its own kind
+Settled: WhatsApp is out of r4: its Cloud relay is hand-rolled, not on is_relay
+(https://github.com/intersyntactic/whatsapp_module/issues/26), and its linked route has no relay
+(§7). Each relay moves into its conversation connector, with no alias for an old name. relay-a2 leads the relay half, and is_relay owns the catch-up (§7). A relay reading its own kind
 needs only the sender-table line `reads: <relay-user> <source>-event`, no is_logbook change; a
 subscription naming an ungranted kind is refused whole, so the line goes live first (logbook-3a).
 The isolate time limit (§1) is relay-a2's task 58, after r4. Slack learns the
 threads its bot posted in from the bot's own echoes, so its relay reads only its own kind
 (slack-module-14). A bot thread from before a fresh lifetime is known only once the bot posts
-there again; closing that would need a `reads:` grant on the airlock's posted-message records.
+there again; closing that would need a `reads:` grant on the flight director's posted-message records.
