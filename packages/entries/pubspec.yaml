@@ -1,8 +1,8 @@
-name: is_docking_station_format
+name: is_docking_station_entries
 description: >-
-  The format of the logbook entries the docking station writes: its
+  The logbook entries the docking station writes: its
   admission decisions and settings choices, and how each is encoded.
-version: 0.33.0
+version: 0.34.0
 repository: https://github.com/intersyntactic/docking_station
 issue_tracker: https://github.com/intersyntactic/docking_station/issues
 

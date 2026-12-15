@@ -20,7 +20,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         WriteRefused,
         WriteResult,
         Written;
-import 'package:is_docking_station_format/is_docking_station_format.dart';
+import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_logbook_format/is_logbook_format.dart'
     show Kind, SenderWritableKind;
 // The translations alone: the package's other readers parse a delivery's

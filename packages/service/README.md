@@ -17,16 +17,16 @@ effect, so the airlock decides that.
 
 This package is `is_docking_station_service`, never published: how the
 docking station decides, the rules it runs under, and its commands. The
-format of the entries it writes, what other repos import (the decisions
+entries it writes, what other repos import (the decisions
 recorded, the settings choices, and their logbook encoding), is
-`is_docking_station_format`, published to pub.dev from `packages/format`
+`is_docking_station_entries`, published to pub.dev from `packages/entries`
 beside it. The events a relay translates, and the translator interface, are
 is_relayed_event_vocabulary's.
 
 The repo is a pub workspace of the two, under one `pubspec.lock` at the
-root, so the service always builds against `packages/format` at the same
-commit. Every other reader takes the format from pub.dev, so a service
-version is tagged only on a commit whose `packages/format` version is
+root, so the service always builds against `packages/entries` at the same
+commit. Every other reader takes the entries package from pub.dev, so a service
+version is tagged only on a commit whose `packages/entries` version is
 already published with the same contents. Each command is a function that
 returns an exit code (`runDockingStationCommand`, `printSubscribedKinds`,
 `runCloseTrajectoryCommand`, `runWriteRulesVersionCommand`), and each is a

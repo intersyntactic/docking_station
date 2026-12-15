@@ -1,8 +1,22 @@
-Each version is tagged `is_docking_station_format-vX.Y.Z` on the commit it is
-published from. Versions 0.3.0 to 0.30.0 were published as
+Each version is tagged `is_docking_station_entries-vX.Y.Z` on the commit it is
+published from. Versions 0.31.0 to 0.33.0 were published as
+`is_docking_station_format` and are tagged `is_docking_station_format-vX.Y.Z`.
+Versions 0.3.0 to 0.30.0 were published as
 `is_docking_station_api` and are tagged `is_docking_station_api-vX.Y.Z` in
 the docking_station_api repo; versions up to 0.3.0 were published as
 `is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
+
+## 0.34.0
+
+`is_docking_station_format` renamed to `is_docking_station_entries`, in
+`packages/entries`: a package of the entries one program writes is named for
+the entries, since a format is a shape anyone may write. The same code as
+0.33.0. A dependent changes its pubspec name to
+`is_docking_station_entries: ^0.34.0` and its imports from
+`package:is_docking_station_format/is_docking_station_format.dart` to
+`package:is_docking_station_entries/is_docking_station_entries.dart`;
+`package:is_docking_station_entries/trajectory_followers.dart` keeps its
+name.
 
 ## 0.33.0
 

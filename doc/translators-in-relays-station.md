@@ -76,7 +76,7 @@ whole evidence into each entry, or keep a projection the signature can't check, 
 writes per delivery are the some-recorded-some-not state this section exists to rule out. So
 `translations` is a list: length 1 for Slack and GitHub, `["unreadable"]` when the envelope
 can't be read. A station decision names the entry and the position in its list, so
-is_docking_station_format's decisions and settings choices gain a position. (Decided by Nick, 15 Dec:
+is_docking_station_entries's decisions and settings choices gain a position. (Decided by Nick, 15 Dec:
 one entry per delivery, with a list; https://github.com/intersyntactic/whatsapp_module/issues/26.)
 
 How each translation is decided: a translated event is admitted or declined as now,
@@ -202,23 +202,23 @@ live before the relay starts, or it never catches up and never opens its port.
 
 The relays and the station both depend on is_relayed_event_vocabulary, which depends on
 is_conversation_vocabulary. They move together only when one of those breaks. The station's
-own format (its decisions, the settings entry), in is_docking_station_format, no longer touches
+own format (its decisions, the settings entry), in is_docking_station_entries, no longer touches
 any relay.
 
-**is_docking_station_format.** is_docking_station_api becomes is_docking_station_format, a
+**is_docking_station_entries.** is_docking_station_api becomes is_docking_station_entries, a
 second package in this repo (Nick). The repo becomes a pub workspace: the root pubspec is the
-workspace only, with `packages/service` (is_docking_station_service) and `packages/format`
-(is_docking_station_format), and one lock at the root.
+workspace only, with `packages/service` (is_docking_station_service) and `packages/entries`
+(is_docking_station_entries), and one lock at the root.
 
-1. A pure rename: is_docking_station_format with is_docking_station_api 0.30.0's contents, so
+1. A pure rename: is_docking_station_entries with is_docking_station_api 0.30.0's contents, so
    a dependent changes only its pubspec name and its imports.
 2. The split: the translated event and its parts move to is_relayed_event_vocabulary
    (https://github.com/intersyntactic/relayed_event_vocabulary/pull/9), and the format keeps
    only what the station writes.
 
-The workspace builds the service against `packages/format` at the same commit, published or
+The workspace builds the service against `packages/entries` at the same commit, published or
 not, while every other reader takes the format from pub.dev. So a service tag goes only on a
-commit whose `packages/format` version is already published with identical contents; release
+commit whose `packages/entries` version is already published with identical contents; release
 CI checks it.
 
 ## 9. Who's in it

@@ -15,7 +15,7 @@
 /// Its commands are functions that return an exit code, each run by a
 /// program in `bin/`. It runs no translator: each relay translates what it
 /// receives and records the translations, which the docking station reads.
-/// The entries it writes are is_docking_station_format's.
+/// The entries it writes are is_docking_station_entries's.
 library;
 
 import 'package:checked_json/checked_json.dart'

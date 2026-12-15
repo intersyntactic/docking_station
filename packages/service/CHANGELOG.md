@@ -3,6 +3,12 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.24.0
+
+The entries it writes come from `is_docking_station_entries` ^0.34.0, which
+is `is_docking_station_format` 0.33.0 renamed, in `packages/entries`. No
+change in what it decides or writes.
+
 ## 0.23.0
 
 The docking station runs no translator. Each relay translates what it

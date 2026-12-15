@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_docking_station_format/trajectory_followers.dart';
+import 'package:is_docking_station_entries/trajectory_followers.dart';
 import 'package:is_relayed_event_vocabulary/call_settings.dart';
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
