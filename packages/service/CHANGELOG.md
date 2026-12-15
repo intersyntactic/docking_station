@@ -3,6 +3,16 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.25.0
+
+A relay's delivery head names its format (is_relayed_event_vocabulary
+^0.10.0). A head in a format newer than this build reads stops the docking
+station with exit 69, before anything from it is decided: it may be good,
+and a build that reads it decides it, and what follows, from the logbook.
+The service manager doesn't restart on 69. A head broken under a format
+this reads is still decided as one `RelayedEventUnreadable` at position 0.
+Deploy the station before its relays.
+
 ## 0.24.0
 
 The entries it writes come from `is_docking_station_entries` ^0.34.0, which

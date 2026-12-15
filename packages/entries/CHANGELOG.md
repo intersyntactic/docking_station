@@ -6,6 +6,11 @@ Versions 0.3.0 to 0.30.0 were published as
 the docking_station_api repo; versions up to 0.3.0 were published as
 `is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
 
+## 0.35.0
+
+is_relayed_event_vocabulary ^0.10.0, whose delivery head names its format.
+No change in what this package writes or reads.
+
 ## 0.34.0
 
 `is_docking_station_format` renamed to `is_docking_station_entries`, in
