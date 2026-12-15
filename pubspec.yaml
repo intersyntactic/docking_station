@@ -1,6 +1,6 @@
-# The workspace root only. The service and the format of the entries it
-# writes are its two members, resolved together under one pubspec.lock, so
-# the service always builds against packages/format at the same commit.
+# The workspace root only. The service and the logbook entries it writes
+# are its two members, resolved together under one pubspec.lock, so
+# the service always builds against packages/entries at the same commit.
 name: _
 publish_to: none
 
@@ -9,4 +9,4 @@ environment:
 
 workspace:
   - packages/service
-  - packages/format
+  - packages/entries

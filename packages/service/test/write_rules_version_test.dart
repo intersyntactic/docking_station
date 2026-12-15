@@ -8,7 +8,7 @@ import 'dart:typed_data';
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_docking_station_service/is_docking_station_service.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_docking_station_format/is_docking_station_format.dart'
+import 'package:is_docking_station_entries/is_docking_station_entries.dart'
     show DockingStationEntryKind;
 import 'package:is_flight_rules/is_flight_rules.dart' show RulesTable;
 import 'package:is_logbook_client/is_logbook_client.dart';

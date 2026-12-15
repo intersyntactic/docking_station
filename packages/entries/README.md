@@ -1,16 +1,16 @@
-# is_docking_station_format
+# is_docking_station_entries
 
-The format of the logbook entries the docking station writes, and what other
+The logbook entries the docking station writes, and what other
 parts of intersyntactic import to read them. Nothing of how it decides.
 
-Formerly `is_docking_station_api`; its 0.30.0 and this package's 0.31.0 are
-the same code. Move a dependency by changing the package name in
-`pubspec.yaml` to `is_docking_station_format: ^0.31.0`, and
-`package:is_docking_station_api/` to `package:is_docking_station_format/` in
-imports, with `is_docking_station_api.dart` becoming
-`is_docking_station_format.dart`. `trajectory_followers.dart` keeps its name.
+Formerly `is_docking_station_format`; its 0.33.0 and this package's 0.34.0
+are the same code. Move a dependency by changing the package name in
+`pubspec.yaml` to `is_docking_station_entries: ^0.34.0`, and
+`package:is_docking_station_format/` to `package:is_docking_station_entries/`
+in imports, with `is_docking_station_format.dart` becoming
+`is_docking_station_entries.dart`. `trajectory_followers.dart` keeps its name.
 
-It lives in the docking_station repo, in `packages/format`, beside the
+It lives in the docking_station repo, in `packages/entries`, beside the
 service that writes these entries.
 
 The docking station reads events from the logbook in order and decides, for
@@ -56,7 +56,7 @@ airlock judges it against the newest rules version.
 
 ## For followers of trajectories: `trajectory_followers.dart`
 
-`package:is_docking_station_format/trajectory_followers.dart` reads any logbook
+`package:is_docking_station_entries/trajectory_followers.dart` reads any logbook
 entry for what a follower of trajectories acts on, as one case of
 `DecisionReadForTrajectoryFollowers`:
 
@@ -82,7 +82,7 @@ version is one to stop on too.
 
 ## Versions
 
-Each release is tagged `is_docking_station_format-vX.Y.Z` on the commit it is
+Each release is tagged `is_docking_station_entries-vX.Y.Z` on the commit it is
 published from; see `CHANGELOG.md`. Versions up to 0.30.0 were published as
 `is_docking_station_api` and are tagged `is_docking_station_api-vX.Y.Z` in
 the docking_station_api repo.

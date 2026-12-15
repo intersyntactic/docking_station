@@ -19,7 +19,7 @@ import 'package:test/test.dart';
 /// conversation.
 const _allowed = {
   'checked_json',
-  'is_docking_station_format',
+  'is_docking_station_entries',
   'is_shapes',
   'is_content_id',
   'is_conversation_vocabulary',
@@ -117,7 +117,7 @@ void main() {
       return null;
     }
 
-    final start = libs['is_docking_station_format']!.resolve(
+    final start = libs['is_docking_station_entries']!.resolve(
       'trajectory_followers.dart',
     );
     final seen = <Uri>{};
@@ -150,7 +150,7 @@ void main() {
     expect(reached.difference(_allowed), isEmpty, reason: '$reached');
     // And within this package, only the files allowed above.
     final own = seen
-        .where((f) => packageOf(f) == 'is_docking_station_format')
+        .where((f) => packageOf(f) == 'is_docking_station_entries')
         .map((f) => f.pathSegments.last)
         .toSet();
     expect(own.difference(_allowedOwnFiles), isEmpty, reason: '$own');
