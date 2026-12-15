@@ -174,10 +174,14 @@ final class TrajectoryMakeupByMissionAddress {
       byMissionAddress[address] ?? defaultMakeup;
 }
 
-/// A message starts a turn when its module says it is for the agent: said
-/// where every message is, mentioning the agent, or replying to it. One
-/// that does none of these, or whose module can't tell, is admitted and
-/// read but starts no turn.
+/// A message starts a turn when it is for the agent. Its module says so
+/// from the platform: said where every message is, mentioning the agent,
+/// or quoting one of the agent's posts. Otherwise the docking station says
+/// so from what it holds: said by a person at an address whose trajectory
+/// is open, which continues that conversation. A bot's message there, the
+/// agent's own post among them, or one whose author its module can't tell,
+/// goes on the trajectory and starts no turn, so the agent never answers
+/// itself. With no trajectory open, only the module's word starts one.
 final class StartsATurnWhenForTheAgent implements TurnRule {
   const StartsATurnWhenForTheAgent();
 
@@ -186,9 +190,12 @@ final class StartsATurnWhenForTheAgent implements TurnRule {
       switch (said.forTheAgent) {
         WhetherForTheAgent.everyMessageHereIsForTheAgent ||
         WhetherForTheAgent.mentionsTheAgent ||
-        WhetherForTheAgent.repliesToTheAgent => true,
-        WhetherForTheAgent.neitherMentionsNorRepliesToTheAgent ||
-        WhetherForTheAgent.notKnown => false,
+        WhetherForTheAgent.quotesAPostOfTheAgents => true,
+        WhetherForTheAgent.notForTheAgent ||
+        WhetherForTheAgent.notKnown => switch ((where, said.byAPerson)) {
+          (SaidGoesOnTrajectory(), WhetherSaidByAPerson.saidByAPerson) => true,
+          _ => false,
+        },
       };
 }
 
