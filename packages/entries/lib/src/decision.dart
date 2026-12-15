@@ -143,7 +143,7 @@ sealed class DecidedAtEvent implements AdmissionDecision {
 /// `<translated event>` is the whole of it, as [encodeTranslatedEvent]
 /// writes it, so whatever hands the event to its trajectory's crux reads the
 /// node from the decision, and never reads a module's bytes. Where replies
-/// go is written once, as the translated event's own `replyEndpoint`, so no
+/// go is written once, as the translated event's own `conversationEndpoint`, so no
 /// second copy can disagree with it. A mission, where a case names one, is
 /// `"mission": <id>` for [InMission], or `"startsMission": true` for
 /// [StartsMission].
@@ -170,12 +170,12 @@ sealed class EventAdmittedToMission extends AdmissionDecision
 
   /// Where replies go, on an admission that starts a mission or a
   /// trajectory: [translatedEvent]'s endpoint, which a follower of
-  /// trajectories reads from the translated event's own `replyEndpoint`
+  /// trajectories reads from the translated event's own `conversationEndpoint`
   /// without decoding the rest. Null on any other admission, and when the
   /// module named none.
-  ReplyEndpoint? get replyEndpoint => switch (this) {
+  ReplyEndpoint? get conversationEndpoint => switch (this) {
     SaidStartsTrajectory() ||
-    JoinStartsMission() => translatedEvent.replyEndpoint,
+    JoinStartsMission() => translatedEvent.conversationEndpoint,
     SaidOnTrajectory() ||
     EventAboutEarlierMessageOnTrajectory() ||
     JoinIntoMission() => null,

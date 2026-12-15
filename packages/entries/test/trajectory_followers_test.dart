@@ -131,8 +131,8 @@ void main() {
             );
             expect(starts.address, full.addressInExternalSystem);
             expect(starts.containingAddress, full.containingAddress);
-            expect(starts.replyEndpoint, full.replyEndpoint);
-            expect(starts.replyEndpoint, isNotNull);
+            expect(starts.conversationEndpoint, full.conversationEndpoint);
+            expect(starts.conversationEndpoint, isNotNull);
           case EventNotAdmittedToMission():
             expect(
               narrow,
@@ -207,7 +207,7 @@ void main() {
           addressInExternalSystem: said.addressInExternalSystem,
           containingAddress: said.containingAddress,
           addressedTo: said.addressedTo,
-          replyEndpoint: endpoint,
+          conversationEndpoint: endpoint,
           key: said.key,
           node: said.node,
           conversationKind: said.conversationKind,
@@ -257,8 +257,8 @@ void main() {
               )!
               as EventAdmittedToMission;
       final narrow = _read(_entry(decision)) as TrajectoryStarts;
-      expect(full.replyEndpoint, endpoint);
-      expect(narrow.replyEndpoint, endpoint);
+      expect(full.conversationEndpoint, endpoint);
+      expect(narrow.conversationEndpoint, endpoint);
     }
   });
 
@@ -302,7 +302,7 @@ void main() {
       if (json case {
         'translatedEvent': final Map<String, Object?> translatedEvent,
       }) {
-        translatedEvent['replyEndpoint'] = endpoint;
+        translatedEvent['conversationEndpoint'] = endpoint;
       }
       return Uint8List.fromList(utf8.encode(jsonEncode(json)));
     }
@@ -314,7 +314,7 @@ void main() {
 
     // The decision as written reads, so a refusal below is the endpoint's.
     final asWritten = withEndpoint(
-      encodeReplyEndpoint(written.replyEndpoint!).asUncheckedMap(),
+      encodeReplyEndpoint(written.conversationEndpoint!).asUncheckedMap(),
     );
     expect(
       decodeDecision(DockingStationEntryKind.eventAdmittedToMission, asWritten),
@@ -509,7 +509,7 @@ void main() {
       // The second copy of the endpoint format 1 wrote beside the event.
       _decision('event-admitted-to-mission', {
         ...good,
-        'replyEndpoint': encodeReplyEndpoint(
+        'conversationEndpoint': encodeReplyEndpoint(
           pinned('https://slack.com', '/api/chat.postMessage', {
             'channel': 'C1',
           }, textField: 'text'),
@@ -520,11 +520,17 @@ void main() {
       // the same way.
       _decision('event-admitted-to-mission', {
         ...good,
-        'translatedEvent': {...saidAt, 'replyEndpoint': 'https://x.example/'},
+        'translatedEvent': {
+          ...saidAt,
+          'conversationEndpoint': 'https://x.example/',
+        },
       }),
       _decision('event-admitted-to-mission', {
         ...startsMission,
-        'translatedEvent': {...joinedAt, 'replyEndpoint': 'https://x.example/'},
+        'translatedEvent': {
+          ...joinedAt,
+          'conversationEndpoint': 'https://x.example/',
+        },
       }),
       // A start must say where it was said.
       _decision('event-admitted-to-mission', {

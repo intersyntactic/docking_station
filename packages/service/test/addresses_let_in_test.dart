@@ -62,7 +62,7 @@ MessageSaid _said(
       ? null
       : AddressInExternalSystem.parse(containing)!,
   addressedTo: null,
-  replyEndpoint: null,
+  conversationEndpoint: null,
   conversationKind: ConversationKind.notKnown,
   forTheAgent: forTheAgent,
   byAPerson: byAPerson,

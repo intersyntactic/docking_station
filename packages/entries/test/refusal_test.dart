@@ -589,10 +589,10 @@ void main() {
           }),
         ),
       ),
-      'event reply endpoint': _refusal(
+      'event conversation endpoint': _refusal(
         () => decodeTranslatedEvent(
           translated.withFields({
-            'replyEndpoint': {_sent: 1},
+            'conversationEndpoint': {_sent: 1},
           }),
         ),
       ),
@@ -616,11 +616,13 @@ void main() {
           makeupParser: parserRefuses,
         ),
       ),
-      'reply endpoint': _refusal(
+      'conversation endpoint': _refusal(
         () => _follow(
           'event-admitted-to-mission',
           start.withFields({
-            'translatedEvent': translated.withFields({'replyEndpoint': _sent}),
+            'translatedEvent': translated.withFields({
+              'conversationEndpoint': _sent,
+            }),
           }),
         ),
       ),

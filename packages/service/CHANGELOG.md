@@ -13,6 +13,18 @@ The service manager doesn't restart on 69. A head broken under a format
 this reads is still decided as one `RelayedEventUnreadable` at position 0.
 Deploy the station before its relays.
 
+Whether a message is for the agent: its module now says only what the
+platform does (a mention, a quote of one of the agent's posts, a
+conversation where every message is for the agent). A message said by a
+person at an address whose trajectory is open starts a turn, mention or
+not; a bot's message there, the agent's own post among them, or one whose
+author isn't known, starts none. With no trajectory open, only the
+module's word starts one, so after a close a person mentions the agent to
+start again.
+
+"Reply" is "post" for the agent's message: the endpoint is
+`conversationEndpoint`.
+
 ## 0.24.0
 
 The entries it writes come from `is_docking_station_entries` ^0.34.0, which

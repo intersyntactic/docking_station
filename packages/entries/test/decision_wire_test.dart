@@ -39,7 +39,7 @@ final key = EventKey.parse('message:1')!;
 final from = ActorId.parse('teams:t/p')!;
 final bot = ActorId.parse('teams:t/bot:app')!;
 final message = SourceMessageId.parse('19:x;messageid=1|1')!;
-final replyEndpoint = RepliesUnderWebAddress(
+final conversationEndpoint = RepliesUnderWebAddress(
   AddressPrefix.of(
     Origin.parse('https://smba.trafficmanager.net')!,
     PathPrefix.parse('/amer/v3/conversations/19:x/activities/')!,
@@ -50,7 +50,7 @@ final said = MessageSaid(
   addressInExternalSystem: addressInExternalSystem,
   containingAddress: containingAddress,
   addressedTo: bot,
-  replyEndpoint: replyEndpoint,
+  conversationEndpoint: conversationEndpoint,
   key: key,
   node: UserSaid(author: from, source: message, text: 'hi'),
   conversationKind: ConversationKind.groupChat,
@@ -67,7 +67,7 @@ MessageSaid saidWith({
   addressInExternalSystem: said.addressInExternalSystem,
   containingAddress: said.containingAddress,
   addressedTo: said.addressedTo,
-  replyEndpoint: said.replyEndpoint,
+  conversationEndpoint: said.conversationEndpoint,
   key: said.key,
   node: said.node,
   conversationKind: conversationKind ?? said.conversationKind,
@@ -103,7 +103,7 @@ final joined = ActorsJoinedAddress.of(
   addressInExternalSystem: containingAddress,
   containingAddress: null,
   addressedTo: null,
-  replyEndpoint: null,
+  conversationEndpoint: null,
   from: from,
   key: key,
   joiners: [from, ActorId.parse('teams:bot')!],
@@ -116,7 +116,7 @@ final translatedEvents = <AdmissibleEvent>[
     addressInExternalSystem: addressInExternalSystem,
     containingAddress: containingAddress,
     addressedTo: bot,
-    replyEndpoint: replyEndpoint,
+    conversationEndpoint: conversationEndpoint,
     from: from,
     key: key,
     message: message,
@@ -126,7 +126,7 @@ final translatedEvents = <AdmissibleEvent>[
     addressInExternalSystem: addressInExternalSystem,
     containingAddress: null,
     addressedTo: null,
-    replyEndpoint: null,
+    conversationEndpoint: null,
     from: null,
     key: key,
     message: message,
@@ -137,7 +137,7 @@ final translatedEvents = <AdmissibleEvent>[
     addressInExternalSystem: addressInExternalSystem,
     containingAddress: containingAddress,
     addressedTo: bot,
-    replyEndpoint: replyEndpoint,
+    conversationEndpoint: conversationEndpoint,
     from: from,
     key: key,
     to: message,
@@ -147,7 +147,7 @@ final translatedEvents = <AdmissibleEvent>[
     addressInExternalSystem: addressInExternalSystem,
     containingAddress: containingAddress,
     addressedTo: bot,
-    replyEndpoint: replyEndpoint,
+    conversationEndpoint: conversationEndpoint,
     from: from,
     key: key,
     on: message,
@@ -164,7 +164,7 @@ final closeAsked = PersonAskedToCloseTrajectory(
   addressInExternalSystem: addressInExternalSystem,
   containingAddress: containingAddress,
   addressedTo: bot,
-  replyEndpoint: replyEndpoint,
+  conversationEndpoint: conversationEndpoint,
   from: from,
   key: EventKey.parse('invoke:1')!,
   message: message,
@@ -287,8 +287,8 @@ List<AdmissionDecision> everyDecision(DecidedBy by) {
 
 String _text((Kind, Uint8List) entry) => utf8.decode(entry.$2);
 
-const _replyEndpointField =
-    '"replyEndpoint":{"case":"under-web-address","addressPrefix":'
+const _conversationEndpointField =
+    '"conversationEndpoint":{"case":"under-web-address","addressPrefix":'
     '{"origin":"https://smba.trafficmanager.net",'
     '"pathPrefix":"/amer/v3/conversations/19:x/activities/"}}';
 
@@ -340,7 +340,7 @@ void main() {
       '"event":"$_a","position":2,"by":"rules","translatedEvent":{"case":"message-said",'
       '"addressInExternalSystem":"teams:19:x;messageid=1",'
       '"containingAddress":"teams:19:x","addressedTo":"teams:t/bot:app",'
-      '$_replyEndpointField,'
+      '$_conversationEndpointField,'
       '"key":"message:1","node":{"shape":"UserSaid","author":"teams:t/p",'
       '"source":"19:x;messageid=1|1","text":"hi"},'
       '"conversationKind":"group-chat","forTheAgent":"mentions-the-agent",'
@@ -350,7 +350,7 @@ void main() {
     );
   });
 
-  test('a start entry holds its reply endpoint once, in its translated '
+  test('a start entry holds its conversation endpoint once, in its translated '
       'event, and a second copy beside it is refused', () {
     Map<String, Object?> json(EventAdmittedToMission decision) =>
         jsonDecode(utf8.decode(encodeDecision(decision).$2))
@@ -361,11 +361,11 @@ void main() {
     ) as EventAdmittedToMission?;
     final starts = _saidStarts(const StartsMission(), DecidedBy.rules);
     final onTrajectory = _saidOn(TrajectoryId.parse(_c)!, DecidedBy.rules);
-    expect(starts.replyEndpoint, replyEndpoint);
-    expect(onTrajectory.replyEndpoint, isNull);
-    expect(json(starts).containsKey('replyEndpoint'), isFalse);
-    expect(json(onTrajectory).containsKey('replyEndpoint'), isFalse);
-    expect(read(json(starts))?.replyEndpoint, replyEndpoint);
+    expect(starts.conversationEndpoint, conversationEndpoint);
+    expect(onTrajectory.conversationEndpoint, isNull);
+    expect(json(starts).containsKey('conversationEndpoint'), isFalse);
+    expect(json(onTrajectory).containsKey('conversationEndpoint'), isFalse);
+    expect(read(json(starts))?.conversationEndpoint, conversationEndpoint);
 
     final elsewhere = encodeReplyEndpoint(
       RepliesUnderWebAddress(
@@ -377,18 +377,19 @@ void main() {
     );
     for (final bad in [
       // The copy format 1 wrote beside the translated event, agreeing or not.
-      json(starts)..['replyEndpoint'] = encodeReplyEndpoint(replyEndpoint),
-      json(starts)..['replyEndpoint'] = elsewhere,
+      json(starts)
+        ..['conversationEndpoint'] = encodeReplyEndpoint(conversationEndpoint),
+      json(starts)..['conversationEndpoint'] = elsewhere,
       json(onTrajectory)
-        ..['replyEndpoint'] = encodeReplyEndpoint(replyEndpoint),
+        ..['conversationEndpoint'] = encodeReplyEndpoint(conversationEndpoint),
     ]) {
       expect(read(bad), isNull, reason: '$bad');
     }
   });
 
-  test('a reply endpoint with an extra field, on it or in its address '
+  test('a conversation endpoint with an extra field, on it or in its address '
       'prefix, is refused', () {
-    final good = encodeReplyEndpoint(replyEndpoint);
+    final good = encodeReplyEndpoint(conversationEndpoint);
     final prefix = good.object('addressPrefix');
     for (final endpoint in [
       good.withFields({'extra': 1}),
@@ -402,7 +403,8 @@ void main() {
               .$2,
         ),
       ) as Map<String, Object?>;
-      (entry['translatedEvent']! as Map<String, Object?>)['replyEndpoint'] =
+      (entry['translatedEvent']!
+              as Map<String, Object?>)['conversationEndpoint'] =
           endpoint;
       expect(
         decodeDecision(

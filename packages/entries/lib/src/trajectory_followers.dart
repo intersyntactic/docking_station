@@ -15,7 +15,7 @@
 ///
 /// An entry's `translatedEvent` is what strangers sent, made into a node.
 /// No follower needs what they said, so only its `case`, its two addresses
-/// and its reply endpoint are read and the rest is never decoded: nothing
+/// and its conversation endpoint are read and the rest is never decoded: nothing
 /// here imports the packages that decode it, and a test holds that. Every
 /// other field is read as strictly as `decodeDecision` reads it, except an
 /// `event-not-admitted-to-mission` entry's, which no follower acts on.
@@ -35,7 +35,7 @@ import 'package:is_shapes/is_shapes.dart'
 import 'package:is_relayed_event_vocabulary/refusal.dart';
 import 'package:is_relayed_event_vocabulary/translated_event_case.dart';
 
-// The reply endpoint alone: the package's main library also decodes what
+// The conversation endpoint alone: the package's main library also decodes what
 // people said, which the airlock must never load.
 import 'package:is_conversation_vocabulary/reply_endpoint.dart'
     show AddressInExternalSystem, ReplyEndpoint, decodeReplyEndpoint;
@@ -70,7 +70,7 @@ final class RulesVersionRead<M, T>
 }
 
 /// The entry admits [event] and starts [trajectory] with it, in [mission],
-/// made up of [trajectoryMakeup], with its replies going to [replyEndpoint].
+/// made up of [trajectoryMakeup], with its posts going to [conversationEndpoint].
 final class TrajectoryStarts<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
   const TrajectoryStarts({
@@ -81,7 +81,7 @@ final class TrajectoryStarts<M, T>
     required this.address,
     required this.containingAddress,
     required this.trajectoryMakeup,
-    required this.replyEndpoint,
+    required this.conversationEndpoint,
   });
 
   /// The event admitted: its delivery entry and its position there.
@@ -102,7 +102,7 @@ final class TrajectoryStarts<M, T>
 
   /// Where replies to the event that started it go; null when its module
   /// named none.
-  final ReplyEndpoint? replyEndpoint;
+  final ReplyEndpoint? conversationEndpoint;
 }
 
 /// The entry admits [event] onto [trajectory], one already started.
@@ -454,10 +454,10 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         return notExactly;
       }
       final M makeup;
-      final ReplyEndpoint? replyEndpoint;
+      final ReplyEndpoint? conversationEndpoint;
       try {
         makeup = _makeup(json, trajectoryMakeup);
-        replyEndpoint = _replyEndpoint(json);
+        conversationEndpoint = _conversationEndpoint(json);
       } on RefusalHoldingNoSentText catch (e) {
         return unreadable(e.message);
       }
@@ -473,7 +473,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         address: address,
         containingAddress: containingAddress,
         trajectoryMakeup: makeup,
-        replyEndpoint: replyEndpoint,
+        conversationEndpoint: conversationEndpoint,
       );
 
     // A change, a verdict or a settings choice, on the trajectory already
@@ -521,7 +521,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
       // reads. The joiners are never read, as the library doc says.
       try {
         _makeup(json, trajectoryMakeup);
-        _replyEndpoint(json);
+        _conversationEndpoint(json);
       } on RefusalHoldingNoSentText catch (e) {
         return unreadable(e.message);
       }
@@ -550,20 +550,21 @@ M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) =>
       return parse(object);
     });
 
-/// The reply endpoint [json]'s `translatedEvent` holds, decoded alone; null
+/// The conversation endpoint [json]'s `translatedEvent` holds, decoded alone; null
 /// when the module named none. Throws a [RefusalHoldingNoSentText] for one
 /// that isn't an endpoint, or a translated event that isn't an object, and
 /// nothing else.
-ReplyEndpoint? _replyEndpoint(JsonObject json) => replacingForeignRefusal(
-  DockingStationPart.translatedEventReplyEndpoint,
-  () {
-    final event =
-        JsonObject.parse(json.raw('translatedEvent')) ??
-        (throw refused(DockingStationPart.translatedEvent));
-    if (!event.has('replyEndpoint')) return null;
-    return decodeReplyEndpoint(event.value('replyEndpoint'));
-  },
-);
+ReplyEndpoint? _conversationEndpoint(JsonObject json) =>
+    replacingForeignRefusal(
+      DockingStationPart.translatedEventConversationEndpoint,
+      () {
+        final event =
+            JsonObject.parse(json.raw('translatedEvent')) ??
+            (throw refused(DockingStationPart.translatedEvent));
+        if (!event.has('conversationEndpoint')) return null;
+        return decodeReplyEndpoint(event.value('conversationEndpoint'));
+      },
+    );
 
 /// The two addresses [json]'s `translatedEvent` holds as plain strings,
 /// read without decoding anything else in it; null when either is there but

@@ -263,7 +263,7 @@ Translation _translate(Map<String, Object?> what) {
         addressInExternalSystem: chat,
         containingAddress: null,
         addressedTo: null,
-        replyEndpoint: null,
+        conversationEndpoint: null,
         conversationKind: ConversationKind.notKnown,
         forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
         byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -329,13 +329,13 @@ Future<void> _runToEnd(_Logbook logbook, {List<String>? notes}) async {
 final _signIn = ModelSignInName.parse('cam-chatgpt')!;
 
 /// [ann] choosing [model] under [_signIn] at high effort in a dialog, on a
-/// reply in [chat].
+/// post in [chat].
 PersonChoseCallSettings _chose(String model, String key) =>
     PersonChoseCallSettings(
       addressInExternalSystem: chat,
       containingAddress: null,
       addressedTo: null,
-      replyEndpoint: null,
+      conversationEndpoint: null,
       from: ann,
       key: EventKey.parse(key)!,
       on: SourceMessageId.parse('chat|reply')!,
@@ -362,7 +362,7 @@ SaidStartsTrajectory _startsChat(ObjectId event, String key) =>
         addressInExternalSystem: chat,
         containingAddress: null,
         addressedTo: null,
-        replyEndpoint: null,
+        conversationEndpoint: null,
         conversationKind: ConversationKind.notKnown,
         forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
         byAPerson: WhetherSaidByAPerson.saidByAPerson,

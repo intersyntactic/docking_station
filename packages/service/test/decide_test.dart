@@ -65,7 +65,7 @@ void main() {
       addressInExternalSystem: AddressInExternalSystem.parse('teams:chat')!,
       containingAddress: null,
       addressedTo: null,
-      replyEndpoint: null,
+      conversationEndpoint: null,
       conversationKind: ConversationKind.notKnown,
       forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
       byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -107,7 +107,7 @@ void main() {
           addressInExternalSystem: chat,
           containingAddress: null,
           addressedTo: null,
-          replyEndpoint: null,
+          conversationEndpoint: null,
           conversationKind: ConversationKind.notKnown,
           forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
           byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -149,7 +149,7 @@ void main() {
       )!,
       containingAddress: channel,
       addressedTo: null,
-      replyEndpoint: null,
+      conversationEndpoint: null,
       conversationKind: ConversationKind.notKnown,
       forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
       byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -215,7 +215,7 @@ void main() {
       )!,
       containingAddress: channel,
       addressedTo: null,
-      replyEndpoint: null,
+      conversationEndpoint: null,
       conversationKind: ConversationKind.notKnown,
       forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
       byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -288,7 +288,7 @@ void main() {
         addressInExternalSystem: thread(t),
         containingAddress: channel,
         addressedTo: null,
-        replyEndpoint: null,
+        conversationEndpoint: null,
         conversationKind: ConversationKind.notKnown,
         forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
         byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -302,7 +302,7 @@ void main() {
     );
     TrajectoryId started(String key) =>
         TrajectoryId.parse(_hash('decision $key').hex)!;
-    // A close pressed on a reply sent in the trajectory [startedBy] started.
+    // A close pressed on a post sent in the trajectory [startedBy] started.
     AdmissionDecision close(
       String t,
       String key, {
@@ -313,7 +313,7 @@ void main() {
         addressInExternalSystem: thread(t),
         containingAddress: channel,
         addressedTo: null,
-        replyEndpoint: null,
+        conversationEndpoint: null,
         from: ActorId.parse('teams:t/q')!,
         key: EventKey.parse(key)!,
         message: SourceMessageId.parse('$t|reply')!,
@@ -366,7 +366,7 @@ void main() {
     expect(
       close('t1', 'h', startedBy: 'a'),
       isA<CloseAskedForTrajectoryNotOpenAtAddress>(),
-      reason: "an old reply's close leaves the trajectory open now",
+      reason: "an old post's close leaves the trajectory open now",
     );
     expect(
       close('t1', 'i', startedBy: 'f'),
@@ -393,7 +393,7 @@ void _joinsAndChanges() {
     addressInExternalSystem: channel,
     containingAddress: null,
     addressedTo: null,
-    replyEndpoint: null,
+    conversationEndpoint: null,
     from: null,
     key: EventKey.parse(key)!,
     joiners: [ActorId.parse('teams:t/q')!],
@@ -402,7 +402,7 @@ void _joinsAndChanges() {
     addressInExternalSystem: thread,
     containingAddress: channel,
     addressedTo: null,
-    replyEndpoint: null,
+    conversationEndpoint: null,
     conversationKind: ConversationKind.notKnown,
     forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
     byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -417,7 +417,7 @@ void _joinsAndChanges() {
     addressInExternalSystem: thread,
     containingAddress: channel,
     addressedTo: null,
-    replyEndpoint: null,
+    conversationEndpoint: null,
     from: ActorId.parse('teams:t/p')!,
     key: EventKey.parse(key)!,
     message: SourceMessageId.parse('t1|$of')!,
@@ -519,7 +519,7 @@ void _joinsAndChanges() {
       addressInExternalSystem: thread,
       containingAddress: channel,
       addressedTo: null,
-      replyEndpoint: null,
+      conversationEndpoint: null,
       from: ActorId.parse('teams:t/p')!,
       key: EventKey.parse('b')!,
       // An agent's card, say: never admitted as something said.
