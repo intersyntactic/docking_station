@@ -50,8 +50,10 @@ const _options = {
 /// and it reads back whatever got in. Except for what a restart can't
 /// change: 64 for bad arguments, 78 for a config or makeup file it can't
 /// read, 65 for a logbook it can't go on from (a second start entry, a
-/// decision before the first or one it can't read, a refused decision). The
-/// service manager is told not to restart on 65.
+/// decision before the first or one it can't read, a refused decision), and
+/// 69 for a relay's delivery whose head is in a format newer than this build
+/// reads, which only a deploy of a newer build gets past. The service
+/// manager is told not to restart on 65 or 69.
 ///
 /// Anything else it throws, to be left uncaught so the program exits 255
 /// with it printed and is started again: a [StateError] for a decision that
@@ -124,6 +126,8 @@ Future<int> runDockingStationCommand(
     );
   } on LogbookNoRestartChanges catch (e) {
     return abort(e.why, 65);
+  } on RelayedHeadNewerThanThisReads catch (e) {
+    return abort('stopped until a newer build is deployed: $e', 69);
   }
   return abort('stopped: the logbook\'s subscription ended', 1);
 }

@@ -6,6 +6,20 @@ Versions 0.3.0 to 0.30.0 were published as
 the docking_station_api repo; versions up to 0.3.0 were published as
 `is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
 
+## 0.35.0
+
+Breaking, on is_relayed_event_vocabulary ^0.10.0:
+- The translated event an admission carries names where the agent posts
+  as `conversationEndpoint`, not `replyEndpoint`, and its
+  `WhetherForTheAgent` has `quotesAPostOfTheAgents` and `notForTheAgent`
+  where it had `repliesToTheAgent` and
+  `neitherMentionsNorRepliesToTheAgent`.
+- `TrajectoryStarts.replyEndpoint` is `conversationEndpoint`, and the
+  refusal part `translatedEventReplyEndpoint` is
+  `translatedEventConversationEndpoint`. The type is still
+  is_conversation_vocabulary's `ReplyEndpoint` until that package renames
+  it.
+
 ## 0.34.0
 
 `is_docking_station_format` renamed to `is_docking_station_entries`, in

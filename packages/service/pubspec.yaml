@@ -2,7 +2,7 @@ name: is_docking_station_service
 description: >-
   The docking station run as a service: it reads the logbook through its
   read socket and sends each decision through its write socket.
-version: 0.24.0
+version: 0.25.0
 repository: https://github.com/intersyntactic/docking_station
 publish_to: none
 
@@ -16,7 +16,7 @@ dependencies:
   is_content_id: ^0.2.0
   # The entries this service writes. The workspace resolves it to
   # packages/entries at the same commit.
-  is_docking_station_entries: ^0.34.0
+  is_docking_station_entries: ^0.35.0
   is_conversation_vocabulary: ^0.11.0
   is_flight_rules: ^0.25.0
   is_logbook_client: ^0.14.0
@@ -25,7 +25,7 @@ dependencies:
   is_logbook_format: ^0.9.0
   # A relayed delivery's source and translations, read from its head, and
   # the translated event an admission carries.
-  is_relayed_event_vocabulary: ^0.9.0
+  is_relayed_event_vocabulary: ^0.10.0
   is_shapes: ^0.8.0
   # ProposalCheck, which is_flight_rules' TrajectoryMakeup.fromJson takes.
   is_tool_definition_vocabulary: ^0.11.0

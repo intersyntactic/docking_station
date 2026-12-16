@@ -263,7 +263,7 @@ Translation _translate(Map<String, Object?> what) {
         addressInExternalSystem: chat,
         containingAddress: null,
         addressedTo: null,
-        replyEndpoint: null,
+        conversationEndpoint: null,
         conversationKind: ConversationKind.notKnown,
         forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
         byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -329,13 +329,13 @@ Future<void> _runToEnd(_Logbook logbook, {List<String>? notes}) async {
 final _signIn = ModelSignInName.parse('cam-chatgpt')!;
 
 /// [ann] choosing [model] under [_signIn] at high effort in a dialog, on a
-/// reply in [chat].
+/// post in [chat].
 PersonChoseCallSettings _chose(String model, String key) =>
     PersonChoseCallSettings(
       addressInExternalSystem: chat,
       containingAddress: null,
       addressedTo: null,
-      replyEndpoint: null,
+      conversationEndpoint: null,
       from: ann,
       key: EventKey.parse(key)!,
       on: SourceMessageId.parse('chat|reply')!,
@@ -362,7 +362,7 @@ SaidStartsTrajectory _startsChat(ObjectId event, String key) =>
         addressInExternalSystem: chat,
         containingAddress: null,
         addressedTo: null,
-        replyEndpoint: null,
+        conversationEndpoint: null,
         conversationKind: ConversationKind.notKnown,
         forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
         byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -621,6 +621,44 @@ void main() {
         isNot(contains('not read')),
       ),
     );
+  });
+
+  group('a delivery whose head is in a newer format than this reads', () {
+    final newer = utf8.encode(
+      '{"headFormat":2,"somethingNew":true}\n{}\nnot read',
+    );
+    Matcher stopsAt(ObjectId entry) => isA<RelayedHeadNewerThanThisReads>()
+        .having((e) => e.entry, 'entry', entry)
+        .having((e) => e.format, 'format', 2)
+        .having((e) => e.newestThisReads, 'newestThisReads', 1);
+
+    test(
+      'met while catching up, stops it before anything is decided',
+      () async {
+        final logbook = _Logbook();
+        logbook.recordEvent({'said': 'hello', 'key': 'a'});
+        final x = logbook.add('test-event', null, newer);
+        logbook.recordEvent({'said': 'again', 'key': 'b'});
+
+        await expectLater(_run(logbook), throwsA(stopsAt(x.id)));
+        expect(logbook.sent, isEmpty);
+        await logbook.close();
+      },
+    );
+
+    test('met as it comes, stops it with what came before decided and '
+        'nothing from it', () async {
+      final logbook = _Logbook();
+      final running = _run(logbook);
+      await pumpEventQueue();
+      final a = logbook.recordEvent({'said': 'hello', 'key': 'a'});
+      await pumpEventQueue();
+      final x = logbook.add('test-event', null, newer);
+
+      await expectLater(running, throwsA(stopsAt(x.id)));
+      expect(logbook.decisions.map((d) => d.event), [a.id]);
+      await logbook.close();
+    });
   });
 
   test('a delivery before the start entry is never decided, and the first '

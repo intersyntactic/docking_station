@@ -8,7 +8,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, ConversationKind, SourceMessageId, UserSaid;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
-import 'package:is_shapes/is_shapes.dart' show ActorId;
+import 'package:is_shapes/is_shapes.dart' show ActorId, TrajectoryId;
 import 'package:test/test.dart';
 
 const _channel = 'teams:19:channel@thread.tacv2';
@@ -55,16 +55,17 @@ MessageSaid _said(
   String? containing,
   WhetherForTheAgent forTheAgent =
       WhetherForTheAgent.everyMessageHereIsForTheAgent,
+  WhetherSaidByAPerson byAPerson = WhetherSaidByAPerson.saidByAPerson,
 }) => MessageSaid(
   addressInExternalSystem: AddressInExternalSystem.parse(address)!,
   containingAddress: containing == null
       ? null
       : AddressInExternalSystem.parse(containing)!,
   addressedTo: null,
-  replyEndpoint: null,
+  conversationEndpoint: null,
   conversationKind: ConversationKind.notKnown,
   forTheAgent: forTheAgent,
-  byAPerson: WhetherSaidByAPerson.saidByAPerson,
+  byAPerson: byAPerson,
   key: EventKey.parse('message:1')!,
   node: UserSaid(
     author: ActorId.parse('teams:t/p')!,
@@ -283,21 +284,65 @@ void main() {
     });
   });
 
-  test('a message starts a turn when its module says it is for the agent, '
-      'and no other', () {
-    final startsTurn = {
-      for (final forTheAgent in WhetherForTheAgent.values)
-        forTheAgent: const StartsATurnWhenForTheAgent().startsTurn(
-          _said(_chat, forTheAgent: forTheAgent),
-          const SaidWouldStartTrajectory(StartsMission()),
-        ),
-    };
-    expect(startsTurn, {
-      WhetherForTheAgent.everyMessageHereIsForTheAgent: true,
-      WhetherForTheAgent.mentionsTheAgent: true,
-      WhetherForTheAgent.repliesToTheAgent: true,
-      WhetherForTheAgent.neitherMentionsNorRepliesToTheAgent: false,
-      WhetherForTheAgent.notKnown: false,
+  group('a message starts a turn', () {
+    final open = SaidGoesOnTrajectory(TrajectoryId.parse('ab' * 32)!);
+    const none = SaidWouldStartTrajectory(StartsMission());
+    bool startsTurn(
+      WhetherForTheAgent forTheAgent,
+      WhereSaidGoes where, [
+      WhetherSaidByAPerson byAPerson = WhetherSaidByAPerson.saidByAPerson,
+    ]) => const StartsATurnWhenForTheAgent().startsTurn(
+      _said(_chat, forTheAgent: forTheAgent, byAPerson: byAPerson),
+      where,
+    );
+
+    test('with no trajectory open, only when its module says it is for '
+        'the agent', () {
+      expect(
+        {
+          for (final forTheAgent in WhetherForTheAgent.values)
+            forTheAgent: startsTurn(forTheAgent, none),
+        },
+        {
+          WhetherForTheAgent.everyMessageHereIsForTheAgent: true,
+          WhetherForTheAgent.mentionsTheAgent: true,
+          WhetherForTheAgent.quotesAPostOfTheAgents: true,
+          WhetherForTheAgent.notForTheAgent: false,
+          WhetherForTheAgent.notKnown: false,
+        },
+      );
+    });
+
+    test(
+      'on an open trajectory, whenever a person said it, mention or not',
+      () {
+        for (final forTheAgent in WhetherForTheAgent.values) {
+          expect(startsTurn(forTheAgent, open), isTrue, reason: '$forTheAgent');
+        }
+      },
+    );
+
+    test('on an open trajectory, never for a bot or an author not known, '
+        'unless its module says it is for the agent', () {
+      for (final byAPerson in [
+        WhetherSaidByAPerson.saidByABot,
+        WhetherSaidByAPerson.notKnown,
+      ]) {
+        expect(
+          {
+            for (final forTheAgent in WhetherForTheAgent.values)
+              forTheAgent: startsTurn(forTheAgent, open, byAPerson),
+          },
+          {
+            WhetherForTheAgent.everyMessageHereIsForTheAgent: true,
+            WhetherForTheAgent.mentionsTheAgent: true,
+            WhetherForTheAgent.quotesAPostOfTheAgents: true,
+            WhetherForTheAgent.notForTheAgent: false,
+            WhetherForTheAgent.notKnown: false,
+          },
+          reason: '$byAPerson',
+        );
+      }
     });
   });
 }

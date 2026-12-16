@@ -60,14 +60,18 @@ body is one strict JSON head line, a second line holding what the translator lea
 the evidence bytes unparsed:
 
 ```
-{"receivedAt":"<the relay's clock>","translations":[<translated event> | "nothing-to-admit" | "unreadable", ...]}
+{"headFormat":1,"receivedAt":"<the relay's clock>","translations":[<translated event> | "nothing-to-admit" | "unreadable", ...]}
 {<what the translator learnt>}
 <evidence bytes>
 ```
 
 The station splits at the first newline (compact JSON never holds a raw one) and never parses
-the evidence. A head with an unknown or missing key, a raw newline inside it, or a second value
-on its line is refused, and decided as `RelayedEventUnreadable`. `receivedAt` is the relay's
+the evidence. It reads `headFormat` first. A head in a format newer than the station reads may
+be good, so the station decides nothing from it: it stops with exit 69 until a build that reads
+that format is deployed, which is why the station deploys before its relays. Under a format it
+reads, a head with an unknown or missing key, a raw newline inside it, or a second value on its
+line is refused, and decided as `RelayedEventUnreadable`. Any change to what a head may hold
+takes a new `headFormat`, and a reader reads every format of its lifetime. `receivedAt` is the relay's
 own clock; the station never reads it and decides by logbook order.
 
 **A list, because one delivery can hold several events.** WhatsApp's Cloud webhook delivers

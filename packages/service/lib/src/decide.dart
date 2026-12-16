@@ -60,7 +60,7 @@ AdmissionDecision decide(
   final AdmissibleEvent admissible;
   switch (addressed) {
     // The trajectory the close names, only while it is the one open at the
-    // close's address: an old reply's close names a trajectory since closed,
+    // close's address: an old post's close names a trajectory since closed,
     // and one from elsewhere names another address's.
     case PersonAskedToCloseTrajectory(:final trajectory)
         when decided.trajectoryOf(addressInExternalSystem) == trajectory:
