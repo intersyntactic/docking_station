@@ -21,7 +21,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         WriteResult,
         Written;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
-import 'package:is_logbook_format/is_logbook_format.dart'
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show Kind, SenderWritableKind;
 // The translations alone: the package's other readers parse a delivery's
 // evidence, what an outsider sent, which the docking station never reads.

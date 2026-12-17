@@ -2,12 +2,14 @@
 // logbook: the questions one decision asks of the ones before it.
 import 'dart:convert';
 
-import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:checked_json/checked_json.dart'
+    show JsonObject, VouchedJsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
         ConversationKind,
         Edited,
+        ReceivedText,
         SourceMessageId,
         UserSaid;
 import 'package:is_docking_station_service/is_docking_station_service.dart';
@@ -19,7 +21,7 @@ import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
-import 'package:is_shapes/is_shapes.dart'
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
 import 'package:test/test.dart';
 
@@ -27,12 +29,14 @@ import 'package:test/test.dart';
 /// nothing and given no tools.
 TrajectoryMakeup _makeup([List<String> mayRun = const []]) =>
     TrajectoryMakeup.fromJson(
-      JsonObject.of({
-        'programsNetwork': 'noNetworkOfTheirOwn',
-        'programsItMayRun': mayRun,
-        'programsItNeeds': <String>[],
-        'givenTools': <Object?>[],
-      }),
+      VouchedJsonValue.notWrittenBySender(
+        JsonObject.of({
+          'programsNetwork': 'noNetworkOfTheirOwn',
+          'programsItMayRun': mayRun,
+          'programsItNeeds': <String>[],
+          'givenTools': <Object?>[],
+        }),
+      ),
       check: ProposalCheck.none,
     );
 
@@ -53,7 +57,7 @@ final class _All implements DecidesWhichAddressStartsAMission, TurnRule {
 final class _Mentions implements TurnRule {
   @override
   bool startsTurn(MessageSaid said, WhereSaidGoes where) =>
-      said.node.text.contains('@agent');
+      said.node.text.text.contains('@agent');
 }
 
 ObjectId _hash(String s) => ObjectId.of(utf8.encode(s));
@@ -65,7 +69,7 @@ void main() {
       addressInExternalSystem: AddressInExternalSystem.parse('teams:chat')!,
       containingAddress: null,
       addressedTo: null,
-      conversationEndpoint: null,
+      postEndpoint: null,
       conversationKind: ConversationKind.notKnown,
       forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
       byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -73,7 +77,7 @@ void main() {
       node: UserSaid(
         author: ActorId.parse('teams:t/p')!,
         source: SourceMessageId.parse('chat|1')!,
-        text: 'hello',
+        text: ReceivedText.withBadCharactersReplaced('hello'),
       ),
     );
     final decided = DecidedSoFar();
@@ -107,7 +111,7 @@ void main() {
           addressInExternalSystem: chat,
           containingAddress: null,
           addressedTo: null,
-          conversationEndpoint: null,
+          postEndpoint: null,
           conversationKind: ConversationKind.notKnown,
           forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
           byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -115,7 +119,7 @@ void main() {
           node: UserSaid(
             author: ActorId.parse('teams:t/p')!,
             source: SourceMessageId.parse('chat|$key')!,
-            text: text,
+            text: ReceivedText.withBadCharactersReplaced(text),
           ),
         ),
         decided,
@@ -149,7 +153,7 @@ void main() {
       )!,
       containingAddress: channel,
       addressedTo: null,
-      conversationEndpoint: null,
+      postEndpoint: null,
       conversationKind: ConversationKind.notKnown,
       forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
       byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -157,7 +161,7 @@ void main() {
       node: UserSaid(
         author: ActorId.parse('teams:t/p')!,
         source: SourceMessageId.parse('$thread|$key')!,
-        text: 'hi',
+        text: ReceivedText.withBadCharactersReplaced('hi'),
       ),
     );
     final rule = _Counting();
@@ -215,7 +219,7 @@ void main() {
       )!,
       containingAddress: channel,
       addressedTo: null,
-      conversationEndpoint: null,
+      postEndpoint: null,
       conversationKind: ConversationKind.notKnown,
       forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
       byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -223,7 +227,7 @@ void main() {
       node: UserSaid(
         author: ActorId.parse('teams:t/p')!,
         source: SourceMessageId.parse('t1|$key')!,
-        text: 'hi',
+        text: ReceivedText.withBadCharactersReplaced('hi'),
       ),
     );
     final rule = _Counting();
@@ -288,7 +292,7 @@ void main() {
         addressInExternalSystem: thread(t),
         containingAddress: channel,
         addressedTo: null,
-        conversationEndpoint: null,
+        postEndpoint: null,
         conversationKind: ConversationKind.notKnown,
         forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
         byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -296,7 +300,7 @@ void main() {
         node: UserSaid(
           author: ActorId.parse('teams:t/p')!,
           source: SourceMessageId.parse('$t|$key')!,
-          text: 'hi',
+          text: ReceivedText.withBadCharactersReplaced('hi'),
         ),
       ),
     );
@@ -313,7 +317,7 @@ void main() {
         addressInExternalSystem: thread(t),
         containingAddress: channel,
         addressedTo: null,
-        conversationEndpoint: null,
+        postEndpoint: null,
         from: ActorId.parse('teams:t/q')!,
         key: EventKey.parse(key)!,
         message: SourceMessageId.parse('$t|reply')!,
@@ -393,7 +397,7 @@ void _joinsAndChanges() {
     addressInExternalSystem: channel,
     containingAddress: null,
     addressedTo: null,
-    conversationEndpoint: null,
+    postEndpoint: null,
     from: null,
     key: EventKey.parse(key)!,
     joiners: [ActorId.parse('teams:t/q')!],
@@ -402,7 +406,7 @@ void _joinsAndChanges() {
     addressInExternalSystem: thread,
     containingAddress: channel,
     addressedTo: null,
-    conversationEndpoint: null,
+    postEndpoint: null,
     conversationKind: ConversationKind.notKnown,
     forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
     byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -410,18 +414,18 @@ void _joinsAndChanges() {
     node: UserSaid(
       author: ActorId.parse('teams:t/p')!,
       source: SourceMessageId.parse('t1|$key')!,
-      text: 'hi',
+      text: ReceivedText.withBadCharactersReplaced('hi'),
     ),
   );
   MessageChanged edit(String key, String of) => MessageChanged(
     addressInExternalSystem: thread,
     containingAddress: channel,
     addressedTo: null,
-    conversationEndpoint: null,
+    postEndpoint: null,
     from: ActorId.parse('teams:t/p')!,
     key: EventKey.parse(key)!,
     message: SourceMessageId.parse('t1|$of')!,
-    change: const Edited(text: 'hello'),
+    change: Edited(text: ReceivedText.withBadCharactersReplaced('hello')),
   );
 
   test('a join starts its mission, on no trajectory; a later join goes into '
@@ -519,7 +523,7 @@ void _joinsAndChanges() {
       addressInExternalSystem: thread,
       containingAddress: channel,
       addressedTo: null,
-      conversationEndpoint: null,
+      postEndpoint: null,
       from: ActorId.parse('teams:t/p')!,
       key: EventKey.parse('b')!,
       // An agent's card, say: never admitted as something said.

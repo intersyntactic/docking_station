@@ -19,7 +19,7 @@
 library;
 
 import 'package:checked_json/checked_json.dart'
-    show JsonFieldException, JsonObject;
+    show JsonFieldException, JsonObject, VouchedJsonValue, WantedPhrase;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, missionAddress;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
@@ -74,8 +74,10 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
           AddressInExternalSystem.parse(text) ??
           (throw JsonFieldException.at(
             json.path.named('addressesLetIn').element(i),
-            'addresses: a system, a colon and its id, such as '
-            'teams:19:abc@thread.v2',
+            const WantedPhrase(
+              'addresses: a system, a colon and its id, such as '
+              'teams:19:abc@thread.v2',
+            ),
           ));
       if (!addresses.add(address)) {
         throw FormatException('$address is named twice');
@@ -129,30 +131,35 @@ final class TrajectoryMakeupByMissionAddress {
   factory TrajectoryMakeupByMissionAddress.parse(String text) {
     final json = _object(text, 'the makeup file');
     _onlyKeys(json, const {'default', 'byMissionAddress'}, 'the makeup file');
-    // Each given tool's proposal is checked by the airlock when it is called;
-    // no published package evaluates a tool's fixed input here yet.
+    // Each given tool's proposal is checked by the flight director when it
+    // is called; no published package evaluates a tool's fixed input here
+    // yet.
     const check = ProposalCheck.none;
+    // The operator wrote the whole makeup file; no sender shapes any of it.
     final defaultMakeup = TrajectoryMakeup.fromJson(
-      json.object('default'),
+      VouchedJsonValue.notWrittenBySender(json.value('default')),
       check: check,
       field: 'default',
     );
     final byMissionAddress = <AddressInExternalSystem, TrajectoryMakeup>{};
     for (final (:where, :key, value: makeup)
-        in json
-            .object('byMissionAddress')
-            .decodedFields((value) => value.asObject())) {
+        in json.object('byMissionAddress').decodedFields((value) => value)) {
       final address =
           AddressInExternalSystem.parse(key) ??
           (throw JsonFieldException.at(
             where,
-            'keyed by an address: a system, a colon and its id',
+            const WantedPhrase(
+              'keyed by an address: a system, a colon and its id',
+            ),
           ));
       if (byMissionAddress.containsKey(address)) {
-        throw JsonFieldException.at(where, 'an address not named before');
+        throw JsonFieldException.at(
+          where,
+          const WantedPhrase('an address not named before'),
+        );
       }
       byMissionAddress[address] = TrajectoryMakeup.fromJson(
-        makeup,
+        VouchedJsonValue.notWrittenBySender(makeup),
         check: check,
         field: '$where',
       );
@@ -221,7 +228,9 @@ Set<RelayedEventSource> relayedEventSourcesIn(String config) {
         RelayedEventSource.parse(text) ??
         (throw JsonFieldException.at(
           json.path.named('sources').element(i),
-          'a source: lower-case letters, digits and dashes, such as teams',
+          const WantedPhrase(
+            'a source: lower-case letters, digits and dashes, such as teams',
+          ),
         ));
     if (!sources.add(source)) {
       throw FormatException('the source ${source.value} is named twice');

@@ -4,9 +4,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:checked_json/checked_json.dart'
+    show JsonObject, VouchedJsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem, ConversationKind, SourceMessageId, UserSaid;
+    show
+        AddressInExternalSystem,
+        ConversationKind,
+        ReceivedText,
+        SourceMessageId,
+        UserSaid;
 import 'package:is_docking_station_service/is_docking_station_service.dart';
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
@@ -14,12 +20,13 @@ import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show ProposalCheck;
 import 'package:is_logbook_client/is_logbook_client.dart' hide Unreadable;
-import 'package:is_logbook_format/is_logbook_format.dart'
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show Kind, RefusedKindForUser, SenderWritableKind, UserId;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
-import 'package:is_shapes/is_shapes.dart' show ActorId, DecidedBy, TrajectoryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
+    show ActorId, DecidedBy, TrajectoryId;
 import 'package:test/test.dart';
 
 final ann = ActorId.parse('teams:t/p')!;
@@ -152,7 +159,6 @@ final class _Logbook {
       translations: Translations.of([
         for (final what in items) _translate(what),
       ])!,
-      learnt: JsonObject.of(const {}),
     );
     return add(kind.name, null, body);
   }
@@ -263,7 +269,7 @@ Translation _translate(Map<String, Object?> what) {
         addressInExternalSystem: chat,
         containingAddress: null,
         addressedTo: null,
-        conversationEndpoint: null,
+        postEndpoint: null,
         conversationKind: ConversationKind.notKnown,
         forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
         byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -271,7 +277,7 @@ Translation _translate(Map<String, Object?> what) {
         node: UserSaid(
           author: ann,
           source: SourceMessageId.parse('chat|$key')!,
-          text: text,
+          text: ReceivedText.withBadCharactersReplaced(text),
         ),
       ),
     );
@@ -281,12 +287,14 @@ Translation _translate(Map<String, Object?> what) {
 
 /// A makeup with no network of its own, no programs and no tools.
 final _makeup = TrajectoryMakeup.fromJson(
-  JsonObject.of({
-    'programsNetwork': 'noNetworkOfTheirOwn',
-    'programsItMayRun': <String>[],
-    'programsItNeeds': <String>[],
-    'givenTools': <Object?>[],
-  }),
+  VouchedJsonValue.notWrittenBySender(
+    JsonObject.of({
+      'programsNetwork': 'noNetworkOfTheirOwn',
+      'programsItMayRun': <String>[],
+      'programsItNeeds': <String>[],
+      'givenTools': <Object?>[],
+    }),
+  ),
   check: ProposalCheck.none,
 );
 
@@ -335,7 +343,7 @@ PersonChoseCallSettings _chose(String model, String key) =>
       addressInExternalSystem: chat,
       containingAddress: null,
       addressedTo: null,
-      conversationEndpoint: null,
+      postEndpoint: null,
       from: ann,
       key: EventKey.parse(key)!,
       on: SourceMessageId.parse('chat|reply')!,
@@ -362,7 +370,7 @@ SaidStartsTrajectory _startsChat(ObjectId event, String key) =>
         addressInExternalSystem: chat,
         containingAddress: null,
         addressedTo: null,
-        conversationEndpoint: null,
+        postEndpoint: null,
         conversationKind: ConversationKind.notKnown,
         forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
         byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -370,7 +378,7 @@ SaidStartsTrajectory _startsChat(ObjectId event, String key) =>
         node: UserSaid(
           author: ann,
           source: SourceMessageId.parse('chat|$key')!,
-          text: 'hi',
+          text: ReceivedText.withBadCharactersReplaced('hi'),
         ),
       ),
       mission: const StartsMission(),
@@ -603,7 +611,7 @@ void main() {
     final x = logbook.add(
       'test-event',
       null,
-      utf8.encode('{"receivedAt":"2026-11-16T00:00:00.000Z"}\n{}\nnot read'),
+      utf8.encode('{"receivedAt":"2026-11-16T00:00:00.000Z"}\nnot read'),
     );
     final notes = <String>[];
     await _runToEnd(logbook, notes: notes);
@@ -624,13 +632,11 @@ void main() {
   });
 
   group('a delivery whose head is in a newer format than this reads', () {
-    final newer = utf8.encode(
-      '{"headFormat":2,"somethingNew":true}\n{}\nnot read',
-    );
+    final newer = utf8.encode('{"headFormat":3,"somethingNew":true}\nnot read');
     Matcher stopsAt(ObjectId entry) => isA<RelayedHeadNewerThanThisReads>()
         .having((e) => e.entry, 'entry', entry)
-        .having((e) => e.format, 'format', 2)
-        .having((e) => e.newestThisReads, 'newestThisReads', 1);
+        .having((e) => e.format, 'format', 3)
+        .having((e) => e.newestThisReads, 'newestThisReads', 2);
 
     test(
       'met while catching up, stops it before anything is decided',

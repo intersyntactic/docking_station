@@ -16,9 +16,9 @@ enum DockingStationPart implements RefusablePart {
   trajectoryMakeup('trajectoryMakeup', 'a JSON object'),
   trajectoryMakeupParsed('trajectoryMakeup', 'a makeup'),
   translatedEvent('translatedEvent', 'a JSON object'),
-  translatedEventConversationEndpoint(
-    'translatedEvent.conversationEndpoint',
-    'a conversation endpoint',
+  translatedEventPostEndpoint(
+    'translatedEvent.postEndpoint',
+    'a post endpoint',
   );
 
   const DockingStationPart(this.field, this.wanted);

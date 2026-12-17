@@ -4,7 +4,7 @@ library;
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show missionAddress;
-import 'package:is_shapes/is_shapes.dart' show DecidedBy;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show DecidedBy;
 
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';

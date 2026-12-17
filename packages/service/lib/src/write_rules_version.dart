@@ -19,7 +19,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         WriteRefused,
         WriteResult,
         Written;
-import 'package:is_logbook_format/is_logbook_format.dart'
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show Kind, SenderWritableKind;
 
 import 'read_until_caught_up.dart';

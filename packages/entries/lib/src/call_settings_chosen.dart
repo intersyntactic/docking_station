@@ -16,7 +16,7 @@ import 'package:is_relayed_event_vocabulary/call_settings.dart'
     show HowCallSettingsWereChosen, decodeCallSettings, encodeCallSettings;
 import 'package:is_relayed_event_vocabulary/refusal.dart'
     show parsedOrRefused, refused;
-import 'package:is_shapes/is_shapes.dart' show ActorId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId;
 
 import 'delivery_item.dart';
 import 'refusal.dart';

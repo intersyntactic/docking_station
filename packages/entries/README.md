@@ -64,7 +64,7 @@ entry for what a follower of trajectories acts on, as one case of
 |---|---|
 | `RulesVersionRead` | is a version of the rules table, named by the entry's hash |
 | `CallSettingsChosenRead` | is a person's choice of a trajectory's sign-in, model and effort (`CallSettingsChosen`), named by the entry's hash, for the airlock to judge |
-| `TrajectoryStarts` | admits an event and starts a trajectory with it: its mission, address, makeup and conversation endpoint |
+| `TrajectoryStarts` | admits an event and starts a trajectory with it: its mission, address, makeup and post endpoint |
 | `EventGoesOnTrajectory` | admits an event onto a trajectory already started |
 | `EventJoinsMission` | admits an event into a mission and starts no trajectory: a join |
 | `EventNotAdmittedRead` | admits nothing |

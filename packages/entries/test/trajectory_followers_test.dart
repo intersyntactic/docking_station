@@ -12,16 +12,16 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         AddressInExternalSystem,
         BodyFieldName,
         PinnedBodyFields,
-        ReplyEndpoint,
-        RepliesThroughDriverToAddress,
-        RepliesWithPinnedBodyFields,
-        encodeReplyEndpoint;
+        PostEndpoint,
+        PostsThroughDriverToAddress,
+        PostsWithPinnedBodyFields,
+        encodePostEndpoint;
 
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_docking_station_entries/trajectory_followers.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_shapes/is_shapes.dart'
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show DecidedBy, EntryId, MissionId, TrajectoryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin, WebPath;
@@ -131,8 +131,8 @@ void main() {
             );
             expect(starts.address, full.addressInExternalSystem);
             expect(starts.containingAddress, full.containingAddress);
-            expect(starts.conversationEndpoint, full.conversationEndpoint);
-            expect(starts.conversationEndpoint, isNotNull);
+            expect(starts.postEndpoint, full.postEndpoint);
+            expect(starts.postEndpoint, isNotNull);
           case EventNotAdmittedToMission():
             expect(
               narrow,
@@ -199,7 +199,7 @@ void main() {
     }
   });
 
-  SaidStartsTrajectory startsWith(ReplyEndpoint endpoint) =>
+  SaidStartsTrajectory startsWith(PostEndpoint endpoint) =>
       SaidStartsTrajectory(
         event,
         by: DecidedBy.rules,
@@ -207,7 +207,7 @@ void main() {
           addressInExternalSystem: said.addressInExternalSystem,
           containingAddress: said.containingAddress,
           addressedTo: said.addressedTo,
-          conversationEndpoint: endpoint,
+          postEndpoint: endpoint,
           key: said.key,
           node: said.node,
           conversationKind: said.conversationKind,
@@ -218,7 +218,7 @@ void main() {
         trajectoryMakeup: makeup,
       );
 
-  RepliesWithPinnedBodyFields pinned(
+  PostsWithPinnedBodyFields pinned(
     String origin,
     String path,
     Map<String, String> fields, {
@@ -228,7 +228,7 @@ void main() {
       for (final MapEntry(:key, :value) in fields.entries)
         BodyFieldName.parse(key)!: value,
     };
-    return RepliesWithPinnedBodyFields.at(
+    return PostsWithPinnedBodyFields.at(
       origin: Origin.parse(origin)!,
       path: WebPath.parse(path)!,
       pinned: PinnedBodyFields.pinning(
@@ -240,8 +240,8 @@ void main() {
 
   test('reads an endpoint with pinned body fields, or through a driver, as '
       'decodeDecision does', () {
-    for (final endpoint in <ReplyEndpoint>[
-      RepliesThroughDriverToAddress(
+    for (final endpoint in <PostEndpoint>[
+      PostsThroughDriverToAddress(
         AddressInExternalSystem.parse('whatsapp-linked:120363@g.us')!,
       ),
       pinned('https://slack.com', '/api/chat.postMessage', {
@@ -257,8 +257,8 @@ void main() {
               )!
               as EventAdmittedToMission;
       final narrow = _read(_entry(decision)) as TrajectoryStarts;
-      expect(full.conversationEndpoint, endpoint);
-      expect(narrow.conversationEndpoint, endpoint);
+      expect(full.postEndpoint, endpoint);
+      expect(narrow.postEndpoint, endpoint);
     }
   });
 
@@ -302,7 +302,7 @@ void main() {
       if (json case {
         'translatedEvent': final Map<String, Object?> translatedEvent,
       }) {
-        translatedEvent['conversationEndpoint'] = endpoint;
+        translatedEvent['postEndpoint'] = endpoint;
       }
       return Uint8List.fromList(utf8.encode(jsonEncode(json)));
     }
@@ -314,7 +314,7 @@ void main() {
 
     // The decision as written reads, so a refusal below is the endpoint's.
     final asWritten = withEndpoint(
-      encodeReplyEndpoint(written.conversationEndpoint!).asUncheckedMap(),
+      encodePostEndpoint(written.postEndpoint!).asUncheckedMap(),
     );
     expect(
       decodeDecision(DockingStationEntryKind.eventAdmittedToMission, asWritten),
@@ -509,7 +509,7 @@ void main() {
       // The second copy of the endpoint format 1 wrote beside the event.
       _decision('event-admitted-to-mission', {
         ...good,
-        'conversationEndpoint': encodeReplyEndpoint(
+        'postEndpoint': encodePostEndpoint(
           pinned('https://slack.com', '/api/chat.postMessage', {
             'channel': 'C1',
           }, textField: 'text'),
@@ -520,17 +520,11 @@ void main() {
       // the same way.
       _decision('event-admitted-to-mission', {
         ...good,
-        'translatedEvent': {
-          ...saidAt,
-          'conversationEndpoint': 'https://x.example/',
-        },
+        'translatedEvent': {...saidAt, 'postEndpoint': 'https://x.example/'},
       }),
       _decision('event-admitted-to-mission', {
         ...startsMission,
-        'translatedEvent': {
-          ...joinedAt,
-          'conversationEndpoint': 'https://x.example/',
-        },
+        'translatedEvent': {...joinedAt, 'postEndpoint': 'https://x.example/'},
       }),
       // A start must say where it was said.
       _decision('event-admitted-to-mission', {
@@ -637,10 +631,11 @@ void main() {
 
   group('a rules version', () {
     final table = {
-      'format': 'v1',
+      'format': 'v4',
       'startingModel': {'signIn': 'claude-team', 'model': 'claude-opus-5-5'},
       'people': <String, Object?>{},
       'rules': <Object?>[],
+      'askWhetherToGoOn': 'That took {rounds} rounds. Shall I go on?',
     };
 
     test('reads as its table, named by the id the logbook gave it', () {

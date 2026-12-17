@@ -27,10 +27,10 @@ library;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem, ReplyEndpoint, SourceMessageId;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+    show AddressInExternalSystem, PostEndpoint, SourceMessageId;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
-import 'package:is_shapes/is_shapes.dart'
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
 
 import 'delivery_item.dart';
@@ -142,8 +142,8 @@ sealed class DecidedAtEvent implements AdmissionDecision {
 ///
 /// `<translated event>` is the whole of it, as [encodeTranslatedEvent]
 /// writes it, so whatever hands the event to its trajectory's crux reads the
-/// node from the decision, and never reads a module's bytes. Where replies
-/// go is written once, as the translated event's own `conversationEndpoint`, so no
+/// node from the decision, and never reads a module's bytes. Where posts
+/// go is written once, as the translated event's own `postEndpoint`, so no
 /// second copy can disagree with it. A mission, where a case names one, is
 /// `"mission": <id>` for [InMission], or `"startsMission": true` for
 /// [StartsMission].
@@ -168,14 +168,14 @@ sealed class EventAdmittedToMission extends AdmissionDecision
 
   AdmissibleEvent get translatedEvent;
 
-  /// Where replies go, on an admission that starts a mission or a
+  /// Where posts go, on an admission that starts a mission or a
   /// trajectory: [translatedEvent]'s endpoint, which a follower of
-  /// trajectories reads from the translated event's own `conversationEndpoint`
+  /// trajectories reads from the translated event's own `postEndpoint`
   /// without decoding the rest. Null on any other admission, and when the
   /// module named none.
-  ReplyEndpoint? get conversationEndpoint => switch (this) {
+  PostEndpoint? get postEndpoint => switch (this) {
     SaidStartsTrajectory() ||
-    JoinStartsMission() => translatedEvent.conversationEndpoint,
+    JoinStartsMission() => translatedEvent.postEndpoint,
     SaidOnTrajectory() ||
     EventAboutEarlierMessageOnTrajectory() ||
     JoinIntoMission() => null,

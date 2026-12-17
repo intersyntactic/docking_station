@@ -5,25 +5,26 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
-import 'package:is_annotation_shapes/is_annotation_shapes.dart'
-    show ProposedCorrectionVerdict;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
         ConversationKind,
         Deleted,
         Edited,
-        RepliesUnderWebAddress,
+        InputFieldId,
+        PostsUnderWebAddress,
+        ProposedCorrectionVerdict,
+        ReceivedText,
         SourceMessageId,
         UserSaid,
-        encodeReplyEndpoint;
+        encodePostEndpoint;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
-import 'package:is_shapes/is_shapes.dart'
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show AddressPrefix, Origin, PathPrefix;
@@ -39,7 +40,7 @@ final key = EventKey.parse('message:1')!;
 final from = ActorId.parse('teams:t/p')!;
 final bot = ActorId.parse('teams:t/bot:app')!;
 final message = SourceMessageId.parse('19:x;messageid=1|1')!;
-final conversationEndpoint = RepliesUnderWebAddress(
+final postEndpoint = PostsUnderWebAddress(
   AddressPrefix.of(
     Origin.parse('https://smba.trafficmanager.net')!,
     PathPrefix.parse('/amer/v3/conversations/19:x/activities/')!,
@@ -50,9 +51,13 @@ final said = MessageSaid(
   addressInExternalSystem: addressInExternalSystem,
   containingAddress: containingAddress,
   addressedTo: bot,
-  conversationEndpoint: conversationEndpoint,
+  postEndpoint: postEndpoint,
   key: key,
-  node: UserSaid(author: from, source: message, text: 'hi'),
+  node: UserSaid(
+    author: from,
+    source: message,
+    text: ReceivedText.withBadCharactersReplaced('hi'),
+  ),
   conversationKind: ConversationKind.groupChat,
   forTheAgent: WhetherForTheAgent.mentionsTheAgent,
   byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -67,7 +72,7 @@ MessageSaid saidWith({
   addressInExternalSystem: said.addressInExternalSystem,
   containingAddress: said.containingAddress,
   addressedTo: said.addressedTo,
-  conversationEndpoint: said.conversationEndpoint,
+  postEndpoint: said.postEndpoint,
   key: said.key,
   node: said.node,
   conversationKind: conversationKind ?? said.conversationKind,
@@ -103,7 +108,7 @@ final joined = ActorsJoinedAddress.of(
   addressInExternalSystem: containingAddress,
   containingAddress: null,
   addressedTo: null,
-  conversationEndpoint: null,
+  postEndpoint: null,
   from: from,
   key: key,
   joiners: [from, ActorId.parse('teams:bot')!],
@@ -116,17 +121,17 @@ final translatedEvents = <AdmissibleEvent>[
     addressInExternalSystem: addressInExternalSystem,
     containingAddress: containingAddress,
     addressedTo: bot,
-    conversationEndpoint: conversationEndpoint,
+    postEndpoint: postEndpoint,
     from: from,
     key: key,
     message: message,
-    change: const Edited(text: 'hello'),
+    change: Edited(text: ReceivedText.withBadCharactersReplaced('hello')),
   ),
   MessageChanged(
     addressInExternalSystem: addressInExternalSystem,
     containingAddress: null,
     addressedTo: null,
-    conversationEndpoint: null,
+    postEndpoint: null,
     from: null,
     key: key,
     message: message,
@@ -137,17 +142,21 @@ final translatedEvents = <AdmissibleEvent>[
     addressInExternalSystem: addressInExternalSystem,
     containingAddress: containingAddress,
     addressedTo: bot,
-    conversationEndpoint: conversationEndpoint,
+    postEndpoint: postEndpoint,
     from: from,
     key: key,
     to: message,
-    verdict: ProposedCorrectionVerdict({'note': 'not yet'}),
+    verdict: ProposedCorrectionVerdict({
+      InputFieldId.parse('note')!: ReceivedText.withBadCharactersReplaced(
+        'not yet',
+      ),
+    }),
   ),
   PersonChoseCallSettings(
     addressInExternalSystem: addressInExternalSystem,
     containingAddress: containingAddress,
     addressedTo: bot,
-    conversationEndpoint: conversationEndpoint,
+    postEndpoint: postEndpoint,
     from: from,
     key: key,
     on: message,
@@ -164,7 +173,7 @@ final closeAsked = PersonAskedToCloseTrajectory(
   addressInExternalSystem: addressInExternalSystem,
   containingAddress: containingAddress,
   addressedTo: bot,
-  conversationEndpoint: conversationEndpoint,
+  postEndpoint: postEndpoint,
   from: from,
   key: EventKey.parse('invoke:1')!,
   message: message,
@@ -287,11 +296,6 @@ List<AdmissionDecision> everyDecision(DecidedBy by) {
 
 String _text((Kind, Uint8List) entry) => utf8.decode(entry.$2);
 
-const _conversationEndpointField =
-    '"conversationEndpoint":{"case":"under-web-address","addressPrefix":'
-    '{"origin":"https://smba.trafficmanager.net",'
-    '"pathPrefix":"/amer/v3/conversations/19:x/activities/"}}';
-
 void main() {
   group('the kind of conversation something said was in', () {
     test('every kind reads back as itself', () {
@@ -337,20 +341,23 @@ void main() {
     expect(
       _text(entry),
       '{"decisionFormat":3,'
-      '"event":"$_a","position":2,"by":"rules","translatedEvent":{"case":"message-said",'
+      '"event":"$_a","position":2,"by":"rules","translatedEvent":{'
       '"addressInExternalSystem":"teams:19:x;messageid=1",'
-      '"containingAddress":"teams:19:x","addressedTo":"teams:t/bot:app",'
-      '$_conversationEndpointField,'
-      '"key":"message:1","node":{"shape":"UserSaid","author":"teams:t/p",'
-      '"source":"19:x;messageid=1|1","text":"hi"},'
+      '"addressedTo":"teams:t/bot:app","byAPerson":"said-by-a-person",'
+      '"case":"message-said","containingAddress":"teams:19:x",'
       '"conversationKind":"group-chat","forTheAgent":"mentions-the-agent",'
-      '"byAPerson":"said-by-a-person"},'
+      '"key":"message:1","node":{"author":"teams:t/p","shape":"UserSaid",'
+      '"source":"19:x;messageid=1|1","text":"hi"},'
+      '"postEndpoint":{"addressPrefix":'
+      '{"origin":"https://smba.trafficmanager.net",'
+      '"pathPrefix":"/amer/v3/conversations/19:x/activities/"},'
+      '"case":"under-web-address"}},'
       '"startsTrajectory":true,"startsMission":true,'
       '"trajectoryMakeup":{"tools":"all"},"startsTurn":true}',
     );
   });
 
-  test('a start entry holds its conversation endpoint once, in its translated '
+  test('a start entry holds its post endpoint once, in its translated '
       'event, and a second copy beside it is refused', () {
     Map<String, Object?> json(EventAdmittedToMission decision) =>
         jsonDecode(utf8.decode(encodeDecision(decision).$2))
@@ -361,14 +368,14 @@ void main() {
     ) as EventAdmittedToMission?;
     final starts = _saidStarts(const StartsMission(), DecidedBy.rules);
     final onTrajectory = _saidOn(TrajectoryId.parse(_c)!, DecidedBy.rules);
-    expect(starts.conversationEndpoint, conversationEndpoint);
-    expect(onTrajectory.conversationEndpoint, isNull);
-    expect(json(starts).containsKey('conversationEndpoint'), isFalse);
-    expect(json(onTrajectory).containsKey('conversationEndpoint'), isFalse);
-    expect(read(json(starts))?.conversationEndpoint, conversationEndpoint);
+    expect(starts.postEndpoint, postEndpoint);
+    expect(onTrajectory.postEndpoint, isNull);
+    expect(json(starts).containsKey('postEndpoint'), isFalse);
+    expect(json(onTrajectory).containsKey('postEndpoint'), isFalse);
+    expect(read(json(starts))?.postEndpoint, postEndpoint);
 
-    final elsewhere = encodeReplyEndpoint(
-      RepliesUnderWebAddress(
+    final elsewhere = encodePostEndpoint(
+      PostsUnderWebAddress(
         AddressPrefix.of(
           Origin.parse('https://elsewhere.example.com')!,
           PathPrefix.parse('/')!,
@@ -377,19 +384,17 @@ void main() {
     );
     for (final bad in [
       // The copy format 1 wrote beside the translated event, agreeing or not.
-      json(starts)
-        ..['conversationEndpoint'] = encodeReplyEndpoint(conversationEndpoint),
-      json(starts)..['conversationEndpoint'] = elsewhere,
-      json(onTrajectory)
-        ..['conversationEndpoint'] = encodeReplyEndpoint(conversationEndpoint),
+      json(starts)..['postEndpoint'] = encodePostEndpoint(postEndpoint),
+      json(starts)..['postEndpoint'] = elsewhere,
+      json(onTrajectory)..['postEndpoint'] = encodePostEndpoint(postEndpoint),
     ]) {
       expect(read(bad), isNull, reason: '$bad');
     }
   });
 
-  test('a conversation endpoint with an extra field, on it or in its address '
+  test('a post endpoint with an extra field, on it or in its address '
       'prefix, is refused', () {
-    final good = encodeReplyEndpoint(conversationEndpoint);
+    final good = encodePostEndpoint(postEndpoint);
     final prefix = good.object('addressPrefix');
     for (final endpoint in [
       good.withFields({'extra': 1}),
@@ -403,8 +408,7 @@ void main() {
               .$2,
         ),
       ) as Map<String, Object?>;
-      (entry['translatedEvent']!
-              as Map<String, Object?>)['conversationEndpoint'] =
+      (entry['translatedEvent']! as Map<String, Object?>)['postEndpoint'] =
           endpoint;
       expect(
         decodeDecision(
