@@ -23,7 +23,7 @@ The makeup file is read as written by the operator, with no part shaped
 by a sender (checked_json's `VouchedJsonValue.notWrittenBySender`), so a
 refusal of a tool's call may name the fields its schema declares.
 
-On the checked_json 0.7 generation: checked_json ^0.7.5,
+On the checked_json 0.7 generation: checked_json ^0.7.6,
 is_tool_definition_vocabulary ^0.13.0, is_conversation_vocabulary
 ^0.13.0, is_logbook_client ^0.16.0 with is_logbook_vocabulary ^0.11.0 in
 place of is_logbook_format, and is_node_vocabulary in place of is_shapes.

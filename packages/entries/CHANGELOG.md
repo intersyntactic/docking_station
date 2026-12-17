@@ -21,7 +21,7 @@ is_conversation_vocabulary ^0.13.0, in the checked_json 0.7 generation:
   `translatedEvent.postEndpoint`.
 - The endpoint's type is is_conversation_vocabulary's `PostEndpoint`, which
   was `ReplyEndpoint`.
-- On checked_json ^0.7.5: a decision's translated event and makeup are
+- On checked_json ^0.7.6: a decision's translated event and makeup are
   written with their keys sorted, so a decision's bytes differ from
   0.35.0's for the same decision. A message's text is
   is_conversation_vocabulary's `ReceivedText`.

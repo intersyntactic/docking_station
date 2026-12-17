@@ -11,7 +11,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  checked_json: ^0.7.5
+  checked_json: ^0.7.6
   # trajectory_followers.dart takes ObjectId from here alone, so the flight
   # director that imports it reaches no logbook code at all.
   is_content_id: ^0.2.1
