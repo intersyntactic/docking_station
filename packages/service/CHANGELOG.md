@@ -3,6 +3,13 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.27.0
+
+On is_flight_rules ^0.30.0, which brings is_trajectory_os_user_vocabulary
+0.4.0, is_file_request_vocabulary 0.9.0 and is_action_vocabulary 0.3.0:
+a suit or loop user is named for its agency (`hart-suit-3`), and the old
+`suit-3` form no longer parses. No change to the station's own code.
+
 ## 0.26.1
 
 Locks is_program_request_vocabulary 0.7.1 (was 0.7.0), the version the
