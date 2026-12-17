@@ -3,6 +3,12 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.26.1
+
+Locks is_program_request_vocabulary 0.7.1 (was 0.7.0), the version the
+drivers and the flight director lock for r4. No code change; entries stay
+at 0.36.0.
+
 ## 0.26.0
 
 On is_docking_station_entries ^0.36.0: a decision that starts a
