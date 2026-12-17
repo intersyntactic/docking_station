@@ -1,10 +1,10 @@
 /// Reading the docking station's entries for what a follower of
 /// trajectories acts on: a version of the rules table, a trajectory starting
 /// and its makeup, an event going on one, a mission ending, a trajectory
-/// closing, a person choosing a trajectory's call settings. For the airlock,
-/// which enforces the rules and each trajectory's makeup and learns both
-/// from the logbook, and the trajectory runner, which hands each trajectory's
-/// events to its loop.
+/// closing, a person choosing a trajectory's call settings. For the flight
+/// director, which enforces the rules and each trajectory's makeup and learns
+/// both from the logbook, and the trajectory runner, which hands each
+/// trajectory's events to its loop.
 ///
 /// The operator writes rules version 1 before the docking station admits
 /// anything, and the docking station admits nothing until one is written, so
@@ -15,7 +15,7 @@
 ///
 /// An entry's `translatedEvent` is what strangers sent, made into a node.
 /// No follower needs what they said, so only its `case`, its two addresses
-/// and its conversation endpoint are read and the rest is never decoded: nothing
+/// and its post endpoint are read and the rest is never decoded: nothing
 /// here imports the packages that decode it, and a test holds that. Every
 /// other field is read as strictly as `decodeDecision` reads it, except an
 /// `event-not-admitted-to-mission` entry's, which no follower acts on.
@@ -26,7 +26,7 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_shapes/is_shapes.dart'
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show DecidedBy, EntryId, MissionId, TrajectoryId;
 
 // The case of a translated event, the refusal types and a settings
@@ -35,10 +35,10 @@ import 'package:is_shapes/is_shapes.dart'
 import 'package:is_relayed_event_vocabulary/refusal.dart';
 import 'package:is_relayed_event_vocabulary/translated_event_case.dart';
 
-// The conversation endpoint alone: the package's main library also decodes what
-// people said, which the airlock must never load.
-import 'package:is_conversation_vocabulary/reply_endpoint.dart'
-    show AddressInExternalSystem, ReplyEndpoint, decodeReplyEndpoint;
+// The post endpoint alone: the package's main library also decodes what
+// people said, which the flight director must never load.
+import 'package:is_conversation_vocabulary/post_endpoint.dart'
+    show AddressInExternalSystem, PostEndpoint, decodePostEndpoint;
 
 import 'call_settings_chosen.dart';
 import 'delivery_item.dart';
@@ -70,7 +70,7 @@ final class RulesVersionRead<M, T>
 }
 
 /// The entry admits [event] and starts [trajectory] with it, in [mission],
-/// made up of [trajectoryMakeup], with its posts going to [conversationEndpoint].
+/// made up of [trajectoryMakeup], with its posts going to [postEndpoint].
 final class TrajectoryStarts<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
   const TrajectoryStarts({
@@ -81,7 +81,7 @@ final class TrajectoryStarts<M, T>
     required this.address,
     required this.containingAddress,
     required this.trajectoryMakeup,
-    required this.conversationEndpoint,
+    required this.postEndpoint,
   });
 
   /// The event admitted: its delivery entry and its position there.
@@ -100,9 +100,9 @@ final class TrajectoryStarts<M, T>
 
   final M trajectoryMakeup;
 
-  /// Where replies to the event that started it go; null when its module
+  /// Where the trajectory's posts go; null when its module
   /// named none.
-  final ReplyEndpoint? conversationEndpoint;
+  final PostEndpoint? postEndpoint;
 }
 
 /// The entry admits [event] onto [trajectory], one already started.
@@ -160,8 +160,8 @@ final class TrajectoryClosedRead<M, T>
 }
 
 /// A `call-settings-chosen` entry, named [entry] (its own hash, which the
-/// airlock's decision on it records): [choice], for the airlock to judge
-/// against the newest rules version. Read strictly, as
+/// flight director's decision on it records): [choice], for the flight director
+/// to judge against the newest rules version. Read strictly, as
 /// [CallSettingsChosen.fromJson] reads it.
 final class CallSettingsChosenRead<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
@@ -454,10 +454,10 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         return notExactly;
       }
       final M makeup;
-      final ReplyEndpoint? conversationEndpoint;
+      final PostEndpoint? postEndpoint;
       try {
         makeup = _makeup(json, trajectoryMakeup);
-        conversationEndpoint = _conversationEndpoint(json);
+        postEndpoint = _postEndpoint(json);
       } on RefusalHoldingNoSentText catch (e) {
         return unreadable(e.message);
       }
@@ -473,12 +473,12 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         address: address,
         containingAddress: containingAddress,
         trajectoryMakeup: makeup,
-        conversationEndpoint: conversationEndpoint,
+        postEndpoint: postEndpoint,
       );
 
     // A change, a verdict or a settings choice, on the trajectory already
     // there. A settings choice reads as any event on it: its loop is told
-    // the airlock's answer from the airlock's own entry.
+    // the flight director's answer from the flight director's own entry.
     case TranslatedEventCase.messageChanged ||
         TranslatedEventCase.shownMessageJudged ||
         TranslatedEventCase.personChoseCallSettings:
@@ -521,7 +521,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
       // reads. The joiners are never read, as the library doc says.
       try {
         _makeup(json, trajectoryMakeup);
-        _conversationEndpoint(json);
+        _postEndpoint(json);
       } on RefusalHoldingNoSentText catch (e) {
         return unreadable(e.message);
       }
@@ -550,21 +550,18 @@ M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) =>
       return parse(object);
     });
 
-/// The conversation endpoint [json]'s `translatedEvent` holds, decoded alone; null
+/// The post endpoint [json]'s `translatedEvent` holds, decoded alone; null
 /// when the module named none. Throws a [RefusalHoldingNoSentText] for one
 /// that isn't an endpoint, or a translated event that isn't an object, and
 /// nothing else.
-ReplyEndpoint? _conversationEndpoint(JsonObject json) =>
-    replacingForeignRefusal(
-      DockingStationPart.translatedEventConversationEndpoint,
-      () {
-        final event =
-            JsonObject.parse(json.raw('translatedEvent')) ??
-            (throw refused(DockingStationPart.translatedEvent));
-        if (!event.has('conversationEndpoint')) return null;
-        return decodeReplyEndpoint(event.value('conversationEndpoint'));
-      },
-    );
+PostEndpoint? _postEndpoint(JsonObject json) =>
+    replacingForeignRefusal(DockingStationPart.translatedEventPostEndpoint, () {
+      final event =
+          JsonObject.parse(json.raw('translatedEvent')) ??
+          (throw refused(DockingStationPart.translatedEvent));
+      if (!event.has('postEndpoint')) return null;
+      return decodePostEndpoint(event.value('postEndpoint'));
+    });
 
 /// The two addresses [json]'s `translatedEvent` holds as plain strings,
 /// read without decoding anything else in it; null when either is there but

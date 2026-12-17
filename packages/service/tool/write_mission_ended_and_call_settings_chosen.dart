@@ -37,11 +37,11 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_docking_station_service/is_docking_station_service.dart';
 import 'package:is_docking_station_service/src/read_until_caught_up.dart';
 import 'package:is_logbook_client/is_logbook_client.dart';
-import 'package:is_logbook_format/is_logbook_format.dart'
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show Kind, SenderWritableKind;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
-import 'package:is_shapes/is_shapes.dart' show DecidedBy;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show DecidedBy;
 
 const _options = {
   'read-socket',

@@ -3,6 +3,33 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.26.0
+
+On is_docking_station_entries ^0.36.0: a decision that starts a
+trajectory reads where its posts go from the translated event's
+`postEndpoint`, which was `conversationEndpoint`. This build reads only
+relays on is_relayed_event_vocabulary ^0.11.0, whose delivery entry is
+a head and the evidence, with no learnt line, under head format 2; a
+format-1 head is decided unreadable, for good. Deploy the relays on head
+format 2 before or with this station, on a fresh logbook.
+
+On is_flight_rules ^0.28.0: `write_rules_version` reads and writes rules
+format `v4` only, so the operator's rules file must be `v4`, with
+`keeps` on every fetch and web-request grant, an `askWhetherToGoOn` text,
+and no two rows that could grant one request. Write the `v4` rules
+version before the flight director that reads it starts.
+
+The makeup file is read as written by the operator, with no part shaped
+by a sender (checked_json's `VouchedJsonValue.notWrittenBySender`), so a
+refusal of a tool's call may name the fields its schema declares.
+
+On the checked_json 0.7 generation: checked_json ^0.7.6,
+is_tool_definition_vocabulary ^0.13.0, is_conversation_vocabulary
+^0.13.0, is_logbook_client ^0.16.0 with is_logbook_vocabulary ^0.11.0 in
+place of is_logbook_format, and is_node_vocabulary in place of is_shapes.
+A refusal of the config or makeup file numbers an address key by its
+position in sorted order.
+
 ## 0.25.0
 
 A relay's delivery head names its format (is_relayed_event_vocabulary

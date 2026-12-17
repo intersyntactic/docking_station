@@ -20,8 +20,8 @@ import 'dart:io';
 import 'package:is_docking_station_entries/is_docking_station_entries.dart'
     show OperatorName, TrajectoryClosedByOperator;
 import 'package:is_logbook_client/is_logbook_client.dart';
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
-import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 
 import '../close_by_operator.dart';
 

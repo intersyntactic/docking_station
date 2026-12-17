@@ -1,5 +1,6 @@
-// A settings choice is read by the airlock through readForTrajectoryFollowers
-// and written by the docking station with toJson: both sides of one wire.
+// A settings choice is read by the flight director through
+// readForTrajectoryFollowers and written by the docking station with toJson:
+// both sides of one wire.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -9,7 +10,8 @@ import 'package:is_docking_station_entries/trajectory_followers.dart';
 import 'package:is_relayed_event_vocabulary/call_settings.dart';
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
-import 'package:is_shapes/is_shapes.dart' show ActorId, EntryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
+    show ActorId, EntryId;
 import 'package:test/test.dart';
 
 final _a = 'a' * 64, _b = 'b' * 64, _c = 'c' * 64;
@@ -40,7 +42,7 @@ DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
 );
 
 void main() {
-  test('is written as agreed with the airlock', () {
+  test('is written as agreed with the flight director', () {
     expect(_choice.toJson(), {
       'choiceFormat': 2,
       'event': _a,

@@ -12,17 +12,18 @@ import 'package:is_docking_station_entries/is_docking_station_entries.dart'
     show DockingStationEntryKind;
 import 'package:is_flight_rules/is_flight_rules.dart' show RulesTable;
 import 'package:is_logbook_client/is_logbook_client.dart';
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:test/test.dart';
 
 /// A table starting every call on [model], with no people and no rows.
 RulesTable _table(String model) => RulesTable.fromJson(
   JsonObject.decode(
     jsonEncode({
-      'format': 'v1',
+      'format': 'v4',
       'startingModel': {'signIn': 'team', 'model': model},
       'people': <String, Object?>{},
       'rules': <Object?>[],
+      'askWhetherToGoOn': 'That took {rounds} rounds. Shall I go on?',
     }),
   ),
 );

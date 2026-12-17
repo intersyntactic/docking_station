@@ -8,10 +8,10 @@ from. The docking station reads the translations from the logbook in order
 and decides, for each event, whether it comes in and where it goes. It never
 reads the evidence.
 
-It is the airlock's opposite. The airlock decides what leaves a trajectory
+It is the flight director's opposite. The flight director decides what leaves a trajectory
 for the world. The docking station decides what comes into one. On the way
 back, it only says which address an answer goes to: sending the answer is an
-effect, so the airlock decides that.
+effect, so the flight director decides that.
 
 ## This repo and its contract
 
@@ -57,11 +57,12 @@ entry and its position in the list, and the relay never learns where
 anything went. The cases a translated event names are in
 is_relayed_event_vocabulary.
 
-A translator carries state from one delivery to the next, which the docking
-station never looks inside, because some events can only be translated with
-what came before: a quoted message's author is known from earlier events.
-The relay rebuilds it from its own entries, so a recorded translation is
-final; see `doc/translators-in-relays-station.md`.
+A translator keeps nothing from one delivery to the next: bytes in,
+translations out. A relay's delivery entry is a head line (its format, when
+it arrived and the translations) and then the evidence, and the docking
+station reads the head alone. A decision that needs an earlier event, such
+as naming a quoted person, is the docking station's to make from what it
+has read in logbook order.
 
 ## Missions and trajectories
 
@@ -103,7 +104,7 @@ need not stop: whichever of the two sends second is told it is not the
 chain's tip, reads the other's entry, and goes on.
 
 What may leave the machine is the newest `rules-version` entry, a version
-of flight_rules' rules table, which the airlock reads. An operator writes
+of flight_rules' rules table, which the flight director reads. An operator writes
 each with `write_rules_version --rules-table=PATH`, as its
 own user, `sets-rules-for-operator`, the only one the sender table lets send
 that kind. Each version names the one before as previous, so the versions

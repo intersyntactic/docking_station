@@ -5,10 +5,16 @@ import 'dart:convert';
 
 import 'package:is_docking_station_service/is_docking_station_service.dart';
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem, ConversationKind, SourceMessageId, UserSaid;
+    show
+        AddressInExternalSystem,
+        ConversationKind,
+        ReceivedText,
+        SourceMessageId,
+        UserSaid;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
-import 'package:is_shapes/is_shapes.dart' show ActorId, TrajectoryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
+    show ActorId, TrajectoryId;
 import 'package:test/test.dart';
 
 const _channel = 'teams:19:channel@thread.tacv2';
@@ -62,7 +68,7 @@ MessageSaid _said(
       ? null
       : AddressInExternalSystem.parse(containing)!,
   addressedTo: null,
-  conversationEndpoint: null,
+  postEndpoint: null,
   conversationKind: ConversationKind.notKnown,
   forTheAgent: forTheAgent,
   byAPerson: byAPerson,
@@ -70,7 +76,7 @@ MessageSaid _said(
   node: UserSaid(
     author: ActorId.parse('teams:t/p')!,
     source: SourceMessageId.parse('$address|1')!,
-    text: 'hello',
+    text: ReceivedText.withBadCharactersReplaced('hello'),
   ),
 );
 
@@ -252,7 +258,7 @@ void main() {
             isA<FormatException>().having(
               (e) => e.message,
               'message',
-              allOf(contains('byMissionAddress{1}'), isNot(contains('not-an'))),
+              allOf(contains('byMissionAddress{0}'), isNot(contains('not-an'))),
             ),
           ),
         );

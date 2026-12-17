@@ -1,5 +1,5 @@
-// The airlock is the trusted base, and imports trajectory_followers.dart so
-// that what strangers sent is never decoded in it.
+// The flight director is the trusted base, and imports
+// trajectory_followers.dart so that what strangers sent is never decoded in it.
 // That holds only while nothing trajectory_followers.dart reaches, in this
 // package or
 // any other, imports the packages that decode it. This walks the whole
@@ -12,20 +12,20 @@ import 'package:test/test.dart';
 
 /// The packages trajectory_followers.dart may reach: this one, the four it
 /// names, and what they import. checked_json is trusted: it decodes JSON
-/// text and reads fields, and decodes no shape a stranger defined.
-/// is_model_vocabulary, for a settings choice's model and effort, and
-/// is_outcome_vocabulary under it, are the words of model calls the
-/// airlock already reads; neither decodes what people said in a
+/// text and reads fields, and decodes no node type a stranger defined; meta
+/// under it holds only annotations. is_model_vocabulary, for a settings
+/// choice's model and effort, holds the words of model calls the flight
+/// director already reads, and decodes nothing people said in a
 /// conversation.
 const _allowed = {
   'checked_json',
+  'meta',
   'is_docking_station_entries',
-  'is_shapes',
+  'is_node_vocabulary',
   'is_content_id',
   'is_conversation_vocabulary',
   'is_web_address_vocabulary',
   'is_model_vocabulary',
-  'is_outcome_vocabulary',
   'is_relayed_event_vocabulary',
 };
 
@@ -41,22 +41,21 @@ const _allowedRelayedEventVocabularyFiles = {
 };
 
 /// is_conversation_vocabulary also holds what people said, decoded from
-/// what strangers sent; trajectory_followers.dart may reach only its reply
+/// what strangers sent; trajectory_followers.dart may reach only its post
 /// endpoint (with its pinned fields and their names), and what that entry
-/// point exports: an address, and what a driver sends (the reply's own
+/// point exports: an address, and what a driver sends (the post's own
 /// text, checked only for being blank, and the opaque key the enforcer
 /// sets), and the closed set of reasons those refuse with, which imports
 /// nothing. None of them reads what people said.
 const _allowedConversationVocabularyFiles = {
-  'reply_endpoint.dart',
-  'reply_endpoint_case.dart',
+  'post_endpoint.dart',
+  'post_endpoint_case.dart',
   'pinned_endpoint_fields.dart',
   'body_field_name.dart',
-  'strict_object_reader.dart',
   'address_in_external_system.dart',
   'send_to_address.dart',
-  'reply_text.dart',
-  'granted_reply_key.dart',
+  'post_text.dart',
+  'grant_to_post_key.dart',
   'refused.dart',
 };
 
@@ -144,7 +143,7 @@ void main() {
     // file would pass every check below.
     expect(
       reached,
-      containsAll(['is_shapes', 'is_conversation_vocabulary']),
+      containsAll(['is_node_vocabulary', 'is_conversation_vocabulary']),
       reason: '$reached',
     );
     expect(reached.difference(_allowed), isEmpty, reason: '$reached');

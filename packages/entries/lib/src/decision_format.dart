@@ -8,11 +8,11 @@ import 'package:checked_json/checked_json.dart' show JsonObject;
 /// The field a decision entry names its format in.
 const decisionFormatField = 'decisionFormat';
 
-/// The format the docking station writes: 3, a decision at an event naming
-/// its delivery item, `event` and `position`, since a relay's delivery entry
-/// holds a list of translations. Format 2 named the entry alone, and no
-/// logbook holds both.
-const decisionFormatWritten = 3;
+/// The format the docking station writes: 4, a decision at an event naming
+/// its delivery item, `event` and `position`, whose translated event names
+/// where the trajectory posts as `postEndpoint`. A reader of another format
+/// refuses the entry rather than read a start as naming nowhere to post.
+const decisionFormatWritten = 4;
 
 /// [json] without its [decisionFormatField], when it names the format this
 /// reads. Null for any other format, or none, so an entry of another shape

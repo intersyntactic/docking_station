@@ -6,6 +6,29 @@ Versions 0.3.0 to 0.30.0 were published as
 the docking_station_api repo; versions up to 0.3.0 were published as
 `is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
 
+## 0.36.0
+
+Breaking, on is_relayed_event_vocabulary ^0.11.0 and
+is_conversation_vocabulary ^0.13.0, in the checked_json 0.7 generation:
+- The translated event an admission carries names where the agent posts
+  as `postEndpoint`, not `conversationEndpoint`, matching its type.
+- Decision format 4: a reader of format 3 refuses a 0.36.0 decision, and
+  this one refuses a format-3 decision, rather than read a start as
+  naming nowhere to post.
+- `TrajectoryStarts.conversationEndpoint` is `postEndpoint`, and the
+  refusal part `translatedEventConversationEndpoint` is
+  `translatedEventPostEndpoint`, whose path is
+  `translatedEvent.postEndpoint`.
+- The endpoint's type is is_conversation_vocabulary's `PostEndpoint`, which
+  was `ReplyEndpoint`.
+- On checked_json ^0.7.6: a decision's translated event and makeup are
+  written with their keys sorted, so a decision's bytes differ from
+  0.35.0's for the same decision. A message's text is
+  is_conversation_vocabulary's `ReceivedText`.
+- On is_node_vocabulary ^0.1.0 in place of is_shapes, is_logbook_vocabulary
+  ^0.11.0 in place of is_logbook_format, and is_model_vocabulary ^0.8.0.
+  The types this package names from them keep their names.
+
 ## 0.35.0
 
 Breaking, on is_relayed_event_vocabulary ^0.10.0:

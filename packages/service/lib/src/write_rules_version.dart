@@ -19,7 +19,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         WriteRefused,
         WriteResult,
         Written;
-import 'package:is_logbook_format/is_logbook_format.dart'
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show Kind, SenderWritableKind;
 
 import 'read_until_caught_up.dart';
@@ -105,7 +105,7 @@ final Set<Kind> kindsARulesVersionWriteReads = Set.unmodifiable({
 /// [ResendAfter] reads nothing and sends once, after the previous it names.
 ///
 /// The docking station decides nothing until the first version is in; the
-/// airlock acts under the newest.
+/// flight director acts under the newest.
 Future<RulesVersionOutcome> writeRulesVersion({
   required Stream<Subscribed> Function(Set<Kind> kinds) subscribe,
   required Future<WriteResult> Function(

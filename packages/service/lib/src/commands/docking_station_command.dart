@@ -23,7 +23,7 @@ library;
 import 'dart:io';
 
 import 'package:is_logbook_client/is_logbook_client.dart';
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 
 import '../../is_docking_station_service.dart'
     show

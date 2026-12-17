@@ -21,7 +21,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         WriteResult,
         Written;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
-import 'package:is_logbook_format/is_logbook_format.dart'
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show Kind, SenderWritableKind;
 // The translations alone: the package's other readers parse a delivery's
 // evidence, what an outsider sent, which the docking station never reads.
@@ -222,7 +222,9 @@ Future<void> runDockingStation({
       if (entry == null) return;
       decided.take(entry, decision);
       waiting.remove(event);
-      // Noted once, as decided: no relay of its source writes such a head.
+      // Noted once, as decided: a relay on the head format this reads never
+      // writes such a head. A relay on an older one does, so relays move to
+      // a new head format before the station that reads only it starts.
       if (unreadableWhy != null) {
         note('ERROR: $event: $unreadableWhy; decided relayed-event-unreadable');
       }
@@ -231,8 +233,8 @@ Future<void> runDockingStation({
 
   var caughtUp = false;
   // Whether any rules version is in the logbook. Its content is the
-  // airlock's to read; until one is written, every trajectory would start
-  // with no rules to act under, so nothing is decided.
+  // flight director's to read; until one is written, every trajectory would
+  // start with no rules to act under, so nothing is decided.
   var rulesWritten = false;
   var saidWaitingForRules = false;
   final kinds = kindsTheDockingStationReads(

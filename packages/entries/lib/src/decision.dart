@@ -5,9 +5,10 @@
 /// Every event is decided exactly once: [EventAdmittedToMission], admitted to
 /// a mission, on a trajectory or not, or [EventNotAdmittedToMission], saying
 /// why. A decline is recorded as well as an admission, so on a restart the
-/// docking station reads back what it decided rather than deciding again. An event with no decision
-/// is one it had not reached, never one it turned away, so a translator or a
-/// rule changed since cannot admit an old event it once kept out.
+/// docking station reads back what it decided rather than deciding again. An
+/// event with no decision is one it had not reached, never one it turned away,
+/// so a translator or a rule changed since cannot admit an old event it once
+/// kept out.
 ///
 /// The decisions are one chain in the logbook, each naming the one before it
 /// as previous. The logbook refuses an entry whose previous is not its
@@ -27,10 +28,10 @@ library;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem, ReplyEndpoint, SourceMessageId;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+    show AddressInExternalSystem, PostEndpoint, SourceMessageId;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
-import 'package:is_shapes/is_shapes.dart'
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
 
 import 'delivery_item.dart';
@@ -40,9 +41,9 @@ import 'operator_name.dart';
 /// event, each rules version, and each call settings choice. The service's
 /// user may write the four decision kinds and [callSettingsChosen], an
 /// operator command's user [trajectoryClosed] too, and only the rules
-/// operator's user [rulesVersion]. The airlock trusts [rulesVersion] as the
-/// live rules and [callSettingsChosen] as the docking station's word, so the
-/// logbook's sender table must give each to its one user alone.
+/// operator's user [rulesVersion]. The flight director trusts [rulesVersion] as
+/// the live rules and [callSettingsChosen] as the docking station's word, so
+/// the logbook's sender table must give each to its one user alone.
 abstract final class DockingStationEntryKind {
   /// An [EventAdmittedToMission]'s kind.
   static final eventAdmittedToMission = Kind.parse(
@@ -71,8 +72,8 @@ abstract final class DockingStationEntryKind {
 
   /// A `CallSettingsChosen`'s kind: a person's choice of the settings a
   /// trajectory's model calls go out as. Only the service's user may write
-  /// it, since the airlock trusts the kind as the docking station's word. It
-  /// is not a decision, so [decisions] leaves it out.
+  /// it, since the flight director trusts the kind as the docking station's
+  /// word. It is not a decision, so [decisions] leaves it out.
   static final callSettingsChosen = Kind.parse('call-settings-chosen')!;
 
   /// Every decision kind above, as the docking station subscribes to its own
@@ -107,7 +108,8 @@ final class StartsMission extends MissionPlacement {
 }
 
 /// What the docking station decided, and [by] whom, so the logbook tells "the
-/// rules let it through" from "the person said yes", as the airlock's does.
+/// rules let it through" from "the person said yes", as the flight director's
+/// does.
 ///
 /// Every entry says who, as `"by": <who>`, where `<who>` is `rules` or
 /// `person`. Every decision but [TrajectoryClosedByOperator] is decided at an
@@ -142,8 +144,8 @@ sealed class DecidedAtEvent implements AdmissionDecision {
 ///
 /// `<translated event>` is the whole of it, as [encodeTranslatedEvent]
 /// writes it, so whatever hands the event to its trajectory's crux reads the
-/// node from the decision, and never reads a module's bytes. Where replies
-/// go is written once, as the translated event's own `conversationEndpoint`, so no
+/// node from the decision, and never reads a module's bytes. Where posts
+/// go is written once, as the translated event's own `postEndpoint`, so no
 /// second copy can disagree with it. A mission, where a case names one, is
 /// `"mission": <id>` for [InMission], or `"startsMission": true` for
 /// [StartsMission].
@@ -152,9 +154,9 @@ sealed class DecidedAtEvent implements AdmissionDecision {
 /// `trajectoryMakeup`: the programs and tools a trajectory is made up of,
 /// fixed at its start (flight_rules' `TrajectoryMakeup`), copied into each
 /// trajectory it starts. trajectory_runner reads a trajectory's makeup from the
-/// entry that started it, and the airlock enforces it; the docking station
-/// passes it through unread. What may leave the machine is not here: it is
-/// the newest `rules-version` entry's, which changes while trajectories run.
+/// entry that started it, and the flight director enforces it; the docking
+/// station passes it through unread. What may leave the machine is not here: it
+/// is the newest `rules-version` entry's, which changes while trajectories run.
 ///
 /// The event's [containingAddress] is kept so which mission an address in an
 /// external system is can be rebuilt from decisions alone; its [from], for
@@ -168,14 +170,14 @@ sealed class EventAdmittedToMission extends AdmissionDecision
 
   AdmissibleEvent get translatedEvent;
 
-  /// Where replies go, on an admission that starts a mission or a
+  /// Where posts go, on an admission that starts a mission or a
   /// trajectory: [translatedEvent]'s endpoint, which a follower of
-  /// trajectories reads from the translated event's own `conversationEndpoint`
+  /// trajectories reads from the translated event's own `postEndpoint`
   /// without decoding the rest. Null on any other admission, and when the
   /// module named none.
-  ReplyEndpoint? get conversationEndpoint => switch (this) {
+  PostEndpoint? get postEndpoint => switch (this) {
     SaidStartsTrajectory() ||
-    JoinStartsMission() => translatedEvent.conversationEndpoint,
+    JoinStartsMission() => translatedEvent.postEndpoint,
     SaidOnTrajectory() ||
     EventAboutEarlierMessageOnTrajectory() ||
     JoinIntoMission() => null,
@@ -326,8 +328,8 @@ final class JoinStartsMission extends JoinAdmitted {
 
 /// [mission] ended, at [event]: its loops stop, its programs close and its
 /// users are freed (trajectory_runner), and the logbook takes nothing more on
-/// its trajectories' chains (is_logbook). The person's next message in it opens it
-/// again, on a new trajectory (RULINGS).
+/// its trajectories' chains (is_logbook). The person's next message in it opens
+/// it again, on a new trajectory (RULINGS).
 ///
 /// The docking station ends missions; the agent has no tool that does. What
 /// event ends one is not decided yet, so nothing decides one yet; it is read
@@ -441,8 +443,8 @@ final class TranslatorFoundNothing extends EventNotAdmittedToMission {
 }
 
 /// The relayed event can't be read: its relay's envelope isn't what a relay
-/// records, or its module's translator said it can't read the body. Nothing of the
-/// event, nor why, is kept.
+/// records, or its module's translator said it can't read the body. Nothing of
+/// the event, nor why, is kept.
 final class RelayedEventUnreadable extends EventNotAdmittedToMission {
   const RelayedEventUnreadable(super.event, {required super.by});
 }

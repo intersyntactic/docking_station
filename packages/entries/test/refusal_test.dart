@@ -17,7 +17,8 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_docking_station_entries/trajectory_followers.dart';
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndSignIn, ModelName, ModelSignInName;
-import 'package:is_shapes/is_shapes.dart' show ActorId, DecidedBy;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
+    show ActorId, DecidedBy;
 import 'package:test/test.dart';
 
 import 'decision_wire_test.dart' show event, makeup, said, translatedEvents;
@@ -589,10 +590,10 @@ void main() {
           }),
         ),
       ),
-      'event conversation endpoint': _refusal(
+      'event post endpoint': _refusal(
         () => decodeTranslatedEvent(
           translated.withFields({
-            'conversationEndpoint': {_sent: 1},
+            'postEndpoint': {_sent: 1},
           }),
         ),
       ),
@@ -616,13 +617,11 @@ void main() {
           makeupParser: parserRefuses,
         ),
       ),
-      'conversation endpoint': _refusal(
+      'post endpoint': _refusal(
         () => _follow(
           'event-admitted-to-mission',
           start.withFields({
-            'translatedEvent': translated.withFields({
-              'conversationEndpoint': _sent,
-            }),
+            'translatedEvent': translated.withFields({'postEndpoint': _sent}),
           }),
         ),
       ),
