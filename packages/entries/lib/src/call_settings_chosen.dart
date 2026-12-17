@@ -1,4 +1,4 @@
-/// A person's choice of the sign-in, model and effort a trajectory's model
+/// A person's choice of the account, model and effort a trajectory's model
 /// calls go out as, which the docking station records as a
 /// `call-settings-chosen` entry. It is a fact, not a permission: the flight
 /// director judges each choice against the newest rules version, and a choice
@@ -11,7 +11,7 @@ library;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show Effort, ModelAndSignIn;
+    show Effort, ModelAndAccount;
 import 'package:is_relayed_event_vocabulary/call_settings.dart'
     show HowCallSettingsWereChosen, decodeCallSettings, encodeCallSettings;
 import 'package:is_relayed_event_vocabulary/refusal.dart'
@@ -90,7 +90,7 @@ final class CallSettingsChosen {
   /// The account the person chose from, as the event recorded it.
   final ActorId chooser;
 
-  final ModelAndSignIn settings;
+  final ModelAndAccount settings;
 
   /// Always a level: the one the dialog showed when the person changed
   /// nothing, so a choice never leaves the effort to the model's default.

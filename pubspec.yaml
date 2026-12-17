@@ -8,5 +8,4 @@ environment:
   sdk: ^3.14.0
 
 workspace:
-  - packages/service
   - packages/entries

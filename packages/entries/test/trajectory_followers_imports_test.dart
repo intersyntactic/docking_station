@@ -16,7 +16,9 @@ import 'package:test/test.dart';
 /// under it holds only annotations. is_model_vocabulary, for a settings
 /// choice's model and effort, holds the words of model calls the flight
 /// director already reads, and decodes nothing people said in a
-/// conversation.
+/// conversation. is_account_vocabulary, under it for the account a choice
+/// names, parses account and bot-pool names by one pattern and imports
+/// nothing.
 const _allowed = {
   'checked_json',
   'meta',
@@ -26,6 +28,7 @@ const _allowed = {
   'is_conversation_vocabulary',
   'is_web_address_vocabulary',
   'is_model_vocabulary',
+  'is_account_vocabulary',
   'is_relayed_event_vocabulary',
 };
 
