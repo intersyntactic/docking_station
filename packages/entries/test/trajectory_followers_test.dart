@@ -1,6 +1,6 @@
 // readForTrajectoryFollowers reads the decision wire on its own, apart from
-// decodeDecision, so the airlock and the trajectory runner never decode a
-// translated event. Two readers of one wire can drift apart: this holds them
+// decodeDecision, so the flight director and the trajectory runner never decode
+// a translated event. Two readers of one wire can drift apart: this holds them
 // together over every case the docking station writes, and holds the narrow
 // reader as strict as the full one everywhere outside `translatedEvent`.
 import 'dart:convert';
@@ -51,7 +51,7 @@ Uint8List _raw(String kind, Map<String, Object?> json) =>
 
 /// A decision entry of [kind] in the format the docking station writes.
 Uint8List _decision(String kind, Map<String, Object?> json) =>
-    _raw(kind, {'decisionFormat': 3, ...json});
+    _raw(kind, {'decisionFormat': 4, ...json});
 
 DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
   Uint8List entry,
@@ -172,7 +172,7 @@ void main() {
       final written = jsonDecode(
         utf8.decode(body),
       ) as Map<String, Object?>; // cast-ok: test
-      expect(written['decisionFormat'], 3);
+      expect(written['decisionFormat'], 4);
       bool bothRead(Map<String, Object?> json) {
         final full = decodeDecision(
           kind,
@@ -189,7 +189,7 @@ void main() {
 
       expect(bothRead(written), isTrue);
       expect(bothRead({...written}..remove('decisionFormat')), isFalse);
-      for (final other in <Object?>[0, 1, 2, 4, '3', 2.5, null]) {
+      for (final other in <Object?>[0, 1, 2, 3, 5, '4', 4.5, null]) {
         expect(
           bothRead({...written, 'decisionFormat': other}),
           isFalse,

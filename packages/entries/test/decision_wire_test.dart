@@ -340,7 +340,7 @@ void main() {
     expect(entry.$1, DockingStationEntryKind.eventAdmittedToMission);
     expect(
       _text(entry),
-      '{"decisionFormat":3,'
+      '{"decisionFormat":4,'
       '"event":"$_a","position":2,"by":"rules","translatedEvent":{'
       '"addressInExternalSystem":"teams:19:x;messageid=1",'
       '"addressedTo":"teams:t/bot:app","byAPerson":"said-by-a-person",'
@@ -477,7 +477,7 @@ void main() {
     expect(entry.$1, DockingStationEntryKind.eventNotAdmittedToMission);
     expect(
       _text(entry),
-      '{"decisionFormat":3,"event":"$_a","position":2,"by":"rules","why":"duplicate-event",'
+      '{"decisionFormat":4,"event":"$_a","position":2,"by":"rules","why":"duplicate-event",'
       '"addressInExternalSystem":"teams:19:x;messageid=1","key":"message:1",'
       '"of":{"event":"$_b","position":0}}',
     );
@@ -495,7 +495,7 @@ void main() {
     expect(entry.$1, DockingStationEntryKind.trajectoryClosed);
     expect(
       _text(entry),
-      '{"decisionFormat":3,"by":"person","trajectory":"$_c","mission":"$_b",'
+      '{"decisionFormat":4,"by":"person","trajectory":"$_c","mission":"$_b",'
       '"operator":"nick","reason":"clearing test trajectories"}',
     );
     expect(
@@ -518,7 +518,7 @@ void main() {
 
   // A round trip can't catch a renamed word, since the writer and the
   // reader rename together. These are the words already promised to
-  // infra's sender rows, trajectory_runner and the airlock.
+  // infra's sender rows, trajectory_runner and the flight director.
   test('the logbook words are the ones promised to their readers', () {
     expect(DockingStationEntryKind.decisions.map((kind) => kind.name), {
       'event-admitted-to-mission',
@@ -620,7 +620,7 @@ void main() {
       'byAPerson': 'not-known',
     };
     final good = {
-      'decisionFormat': 3,
+      'decisionFormat': 4,
       'event': _a,
       'position': 2,
       'by': 'rules',
@@ -654,7 +654,7 @@ void main() {
     expect(decodeDecision(joinKind, bytes(join)), isNotNull);
     final closeAskedJson = encodeTranslatedEvent(closeAsked).asUncheckedMap();
     final closed = {
-      'decisionFormat': 3,
+      'decisionFormat': 4,
       'event': _a,
       'position': 2,
       'by': 'rules',
@@ -663,7 +663,7 @@ void main() {
       'mission': _b,
     };
     final byOperator = {
-      'decisionFormat': 3,
+      'decisionFormat': 4,
       'by': 'person',
       'trajectory': _c,
       'mission': _b,

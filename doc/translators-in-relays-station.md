@@ -7,6 +7,11 @@ station's half; the relay half is is_relay's.
 
 Status: proposal, not built. Not tempered. relay-a2 leads the relay half; docking-station leads the design.
 
+Superseded in part: relays keep no state (Nick, 16 Dec). A delivery entry is the head and then the
+evidence, with no learnt line, at head format 2 (is_relayed_event_vocabulary 0.11.0), and
+`TranslatesRelayedEvents` has no state, `remember` or learnt line. Section 7 (the relay's memory)
+and section 3's learnt line no longer hold; the rest does.
+
 ## 1. Why: hostile bytes are parsed at the edge
 
 A translator reads bytes an outsider wrote: a Slack payload, a Teams activity, a WhatsApp

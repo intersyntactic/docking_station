@@ -12,6 +12,9 @@ Breaking, on is_relayed_event_vocabulary ^0.11.0 and
 is_conversation_vocabulary ^0.13.0, in the checked_json 0.7 generation:
 - The translated event an admission carries names where the agent posts
   as `postEndpoint`, not `conversationEndpoint`, matching its type.
+- Decision format 4: a reader of format 3 refuses a 0.36.0 decision, and
+  this one refuses a format-3 decision, rather than read a start as
+  naming nowhere to post.
 - `TrajectoryStarts.conversationEndpoint` is `postEndpoint`, and the
   refusal part `translatedEventConversationEndpoint` is
   `translatedEventPostEndpoint`, whose path is

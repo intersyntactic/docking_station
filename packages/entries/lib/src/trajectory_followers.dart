@@ -1,10 +1,10 @@
 /// Reading the docking station's entries for what a follower of
 /// trajectories acts on: a version of the rules table, a trajectory starting
 /// and its makeup, an event going on one, a mission ending, a trajectory
-/// closing, a person choosing a trajectory's call settings. For the airlock,
-/// which enforces the rules and each trajectory's makeup and learns both
-/// from the logbook, and the trajectory runner, which hands each trajectory's
-/// events to its loop.
+/// closing, a person choosing a trajectory's call settings. For the flight
+/// director, which enforces the rules and each trajectory's makeup and learns
+/// both from the logbook, and the trajectory runner, which hands each
+/// trajectory's events to its loop.
 ///
 /// The operator writes rules version 1 before the docking station admits
 /// anything, and the docking station admits nothing until one is written, so
@@ -36,7 +36,7 @@ import 'package:is_relayed_event_vocabulary/refusal.dart';
 import 'package:is_relayed_event_vocabulary/translated_event_case.dart';
 
 // The post endpoint alone: the package's main library also decodes what
-// people said, which the airlock must never load.
+// people said, which the flight director must never load.
 import 'package:is_conversation_vocabulary/post_endpoint.dart'
     show AddressInExternalSystem, PostEndpoint, decodePostEndpoint;
 
@@ -160,8 +160,8 @@ final class TrajectoryClosedRead<M, T>
 }
 
 /// A `call-settings-chosen` entry, named [entry] (its own hash, which the
-/// airlock's decision on it records): [choice], for the airlock to judge
-/// against the newest rules version. Read strictly, as
+/// flight director's decision on it records): [choice], for the flight director
+/// to judge against the newest rules version. Read strictly, as
 /// [CallSettingsChosen.fromJson] reads it.
 final class CallSettingsChosenRead<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
@@ -478,7 +478,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
 
     // A change, a verdict or a settings choice, on the trajectory already
     // there. A settings choice reads as any event on it: its loop is told
-    // the airlock's answer from the airlock's own entry.
+    // the flight director's answer from the flight director's own entry.
     case TranslatedEventCase.messageChanged ||
         TranslatedEventCase.shownMessageJudged ||
         TranslatedEventCase.personChoseCallSettings:

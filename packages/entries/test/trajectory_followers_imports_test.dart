@@ -1,5 +1,5 @@
-// The airlock is the trusted base, and imports trajectory_followers.dart so
-// that what strangers sent is never decoded in it.
+// The flight director is the trusted base, and imports
+// trajectory_followers.dart so that what strangers sent is never decoded in it.
 // That holds only while nothing trajectory_followers.dart reaches, in this
 // package or
 // any other, imports the packages that decode it. This walks the whole
@@ -28,6 +28,7 @@ const _allowed = {
   'is_model_vocabulary',
   'is_relayed_event_vocabulary',
 };
+
 /// is_relayed_event_vocabulary holds the translated event and its decoder,
 /// which reads what strangers sent; trajectory_followers.dart may reach only
 /// its three narrow libraries and their sources: a translated event's case

@@ -222,7 +222,9 @@ Future<void> runDockingStation({
       if (entry == null) return;
       decided.take(entry, decision);
       waiting.remove(event);
-      // Noted once, as decided: no relay of its source writes such a head.
+      // Noted once, as decided: a relay on the head format this reads never
+      // writes such a head. A relay on an older one does, so relays move to
+      // a new head format before the station that reads only it starts.
       if (unreadableWhy != null) {
         note('ERROR: $event: $unreadableWhy; decided relayed-event-unreadable');
       }
@@ -231,8 +233,8 @@ Future<void> runDockingStation({
 
   var caughtUp = false;
   // Whether any rules version is in the logbook. Its content is the
-  // airlock's to read; until one is written, every trajectory would start
-  // with no rules to act under, so nothing is decided.
+  // flight director's to read; until one is written, every trajectory would
+  // start with no rules to act under, so nothing is decided.
   var rulesWritten = false;
   var saidWaitingForRules = false;
   final kinds = kindsTheDockingStationReads(

@@ -15,7 +15,7 @@ service that writes these entries.
 
 The docking station reads events from the logbook in order and decides, for
 each, whether it comes into a mission and on which trajectory. A reader of
-the logbook, such as trajectory_runner, agent_loop or the airlock, reads the
+the logbook, such as trajectory_runner, agent_loop or the flight director, reads the
 decisions it recorded, without needing its engine. So this package holds
 exactly what the station writes and its encoding in the logbook. How the
 docking station decides (`decide`, what it has decided so far, its rules,
@@ -52,7 +52,7 @@ the sign-in, model and effort a trajectory's model calls go out as,
 always a level. It names the event the person acted in, as a
 `DeliveryItem`, and no trajectory: a follower takes the trajectory from the docking station's
 admission of that event. Only the service's user may write it, and the
-airlock judges it against the newest rules version.
+flight director judges it against the newest rules version.
 
 ## For followers of trajectories: `trajectory_followers.dart`
 
@@ -63,7 +63,7 @@ entry for what a follower of trajectories acts on, as one case of
 | Case | The entry |
 |---|---|
 | `RulesVersionRead` | is a version of the rules table, named by the entry's hash |
-| `CallSettingsChosenRead` | is a person's choice of a trajectory's sign-in, model and effort (`CallSettingsChosen`), named by the entry's hash, for the airlock to judge |
+| `CallSettingsChosenRead` | is a person's choice of a trajectory's sign-in, model and effort (`CallSettingsChosen`), named by the entry's hash, for the flight director to judge |
 | `TrajectoryStarts` | admits an event and starts a trajectory with it: its mission, address, makeup and post endpoint |
 | `EventGoesOnTrajectory` | admits an event onto a trajectory already started |
 | `EventJoinsMission` | admits an event into a mission and starts no trajectory: a join |
@@ -73,7 +73,7 @@ entry for what a follower of trajectories acts on, as one case of
 | `NotADecision` | is of a kind the docking station never writes |
 | `UnreadableForTrajectoryFollowers` | is of a decision kind, but not as the docking station writes it |
 
-The airlock and the trajectory runner read with it. It never decodes the
+The flight director and the trajectory runner read with it. It never decodes the
 translated event, which is what strangers sent, and a test walks its import
 graph to hold that. A reader that enforces rules stops on
 `UnreadableForTrajectoryFollowers`. The operator writes rules version 1

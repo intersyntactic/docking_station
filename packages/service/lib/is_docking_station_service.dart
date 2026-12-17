@@ -10,7 +10,7 @@
 /// chat or channel comes in by a rule rather than by a person's yes. Which
 /// makeup a mission gets is chosen by the address it is: a channel or a
 /// chat. What may leave the machine is not here: it is the newest
-/// `rules-version` entry's, which the airlock reads.
+/// `rules-version` entry's, which the flight director reads.
 ///
 /// Its commands are functions that return an exit code, each run by a
 /// program in `bin/`. It runs no translator: each relay translates what it

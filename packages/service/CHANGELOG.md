@@ -10,7 +10,8 @@ trajectory reads where its posts go from the translated event's
 `postEndpoint`, which was `conversationEndpoint`. This build reads only
 relays on is_relayed_event_vocabulary ^0.11.0, whose delivery entry is
 a head and the evidence, with no learnt line, under head format 2; a
-format-1 head is decided unreadable.
+format-1 head is decided unreadable, for good. Deploy the relays on head
+format 2 before or with this station, on a fresh logbook.
 
 On is_flight_rules ^0.28.0: `write_rules_version` reads and writes rules
 format `v4` only, so the operator's rules file must be `v4`, with

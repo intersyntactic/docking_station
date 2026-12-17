@@ -1,5 +1,6 @@
-// A settings choice is read by the airlock through readForTrajectoryFollowers
-// and written by the docking station with toJson: both sides of one wire.
+// A settings choice is read by the flight director through
+// readForTrajectoryFollowers and written by the docking station with toJson:
+// both sides of one wire.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -41,7 +42,7 @@ DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
 );
 
 void main() {
-  test('is written as agreed with the airlock', () {
+  test('is written as agreed with the flight director', () {
     expect(_choice.toJson(), {
       'choiceFormat': 2,
       'event': _a,

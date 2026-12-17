@@ -1,8 +1,8 @@
 /// A person's choice of the sign-in, model and effort a trajectory's model
 /// calls go out as, which the docking station records as a
-/// `call-settings-chosen` entry. It is a fact, not a permission: the airlock
-/// judges each choice against the newest rules version, and a choice no row
-/// covers changes nothing.
+/// `call-settings-chosen` entry. It is a fact, not a permission: the flight
+/// director judges each choice against the newest rules version, and a choice
+/// no row covers changes nothing.
 ///
 /// The logbook's sender table lets only the docking station's user write
 /// this kind, so the kind alone proves who wrote it, and no field names the
