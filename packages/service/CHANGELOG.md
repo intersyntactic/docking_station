@@ -13,7 +13,7 @@ a head and the evidence, with no learnt line, under head format 2; a
 format-1 head is decided unreadable, for good. Deploy the relays on head
 format 2 before or with this station, on a fresh logbook.
 
-On is_flight_rules ^0.28.0: `write_rules_version` reads and writes rules
+On is_flight_rules ^0.29.0: `write_rules_version` reads and writes rules
 format `v4` only, so the operator's rules file must be `v4`, with
 `keeps` on every fetch and web-request grant, an `askWhetherToGoOn` text,
 and no two rows that could grant one request. Write the `v4` rules
@@ -29,6 +29,10 @@ is_tool_definition_vocabulary ^0.13.0, is_conversation_vocabulary
 place of is_logbook_format, and is_node_vocabulary in place of is_shapes.
 A refusal of the config or makeup file numbers an address key by its
 position in sorted order.
+is_flight_rules 0.29.0 brings is_program_request_vocabulary ^0.7.0,
+is_file_request_vocabulary ^0.8.0, is_action_vocabulary ^0.2.0 and
+is_trajectory_os_user_vocabulary ^0.3.0 with it; the station names none of
+them.
 
 ## 0.25.0
 
