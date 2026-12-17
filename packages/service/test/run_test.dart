@@ -22,8 +22,9 @@ import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart
 import 'package:is_logbook_client/is_logbook_client.dart' hide Unreadable;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show Kind, RefusedKindForUser, SenderWritableKind, UserId;
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show Effort, ModelAndSignIn, ModelName, ModelSignInName;
+    show Effort, ModelAndAccount, ModelName;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, DecidedBy, TrajectoryId;
@@ -334,9 +335,9 @@ Future<void> _runToEnd(_Logbook logbook, {List<String>? notes}) async {
   await running;
 }
 
-final _signIn = ModelSignInName.parse('cam-chatgpt')!;
+final _account = Account.parse('cam-chatgpt')!;
 
-/// [ann] choosing [model] under [_signIn] at high effort in a dialog, on a
+/// [ann] choosing [model] under [_account] at high effort in a dialog, on a
 /// post in [chat].
 PersonChoseCallSettings _chose(String model, String key) =>
     PersonChoseCallSettings(
@@ -347,7 +348,10 @@ PersonChoseCallSettings _chose(String model, String key) =>
       from: ann,
       key: EventKey.parse(key)!,
       on: SourceMessageId.parse('chat|reply')!,
-      settings: ModelAndSignIn(signIn: _signIn, model: ModelName.parse(model)!),
+      settings: ModelAndAccount(
+        account: _account,
+        model: ModelName.parse(model)!,
+      ),
       effort: Effort.high,
       how: const ChosenInDialog(),
     );
@@ -357,7 +361,10 @@ CallSettingsChosen _choiceAt(ObjectId event, String model) =>
     CallSettingsChosen(
       event: DeliveryItem.first(event),
       chooser: ann,
-      settings: ModelAndSignIn(signIn: _signIn, model: ModelName.parse(model)!),
+      settings: ModelAndAccount(
+        account: _account,
+        model: ModelName.parse(model)!,
+      ),
       effort: Effort.high,
       how: const ChosenInDialog(),
     );
@@ -632,11 +639,11 @@ void main() {
   });
 
   group('a delivery whose head is in a newer format than this reads', () {
-    final newer = utf8.encode('{"headFormat":3,"somethingNew":true}\nnot read');
+    final newer = utf8.encode('{"headFormat":4,"somethingNew":true}\nnot read');
     Matcher stopsAt(ObjectId entry) => isA<RelayedHeadNewerThanThisReads>()
         .having((e) => e.entry, 'entry', entry)
-        .having((e) => e.format, 'format', 3)
-        .having((e) => e.newestThisReads, 'newestThisReads', 2);
+        .having((e) => e.format, 'format', 4)
+        .having((e) => e.newestThisReads, 'newestThisReads', 3);
 
     test(
       'met while catching up, stops it before anything is decided',

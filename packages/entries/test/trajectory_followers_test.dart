@@ -631,8 +631,8 @@ void main() {
 
   group('a rules version', () {
     final table = {
-      'format': 'v4',
-      'startingModel': {'signIn': 'claude-team', 'model': 'claude-opus-5-5'},
+      'format': 'v5',
+      'startingModel': {'account': 'claude-team', 'model': 'claude-opus-5-5'},
       'people': <String, Object?>{},
       'rules': <Object?>[],
       'askWhetherToGoOn': 'That took {rounds} rounds. Shall I go on?',

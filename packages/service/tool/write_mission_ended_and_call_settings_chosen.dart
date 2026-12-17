@@ -9,7 +9,7 @@
 ///     --read-socket=PATH      the logbook's read socket
 ///     --write-socket=PATH     the logbook's write socket
 ///     --start-kind=KIND       the kind of the docking station's start entry
-///     --sign-in=NAME          the settings choice's model sign-in
+///     --account=NAME          the settings choice's model account
 ///     --model=NAME            the settings choice's model
 ///
 /// It reads the docking station's chain until caught up and takes its last
@@ -39,15 +39,16 @@ import 'package:is_docking_station_service/src/read_until_caught_up.dart';
 import 'package:is_logbook_client/is_logbook_client.dart';
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show Kind, SenderWritableKind;
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show Effort, ModelAndSignIn, ModelName, ModelSignInName;
+    show Effort, ModelAndAccount, ModelName;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show DecidedBy;
 
 const _options = {
   'read-socket',
   'write-socket',
   'start-kind',
-  'sign-in',
+  'account',
   'model',
 };
 
@@ -68,10 +69,10 @@ Future<void> main(List<String> arguments) async {
   final startKind =
       Kind.parse(given['start-kind']!) ??
       _exit('--start-kind is not a kind', 64);
-  final settings = ModelAndSignIn(
-    signIn:
-        ModelSignInName.parse(given['sign-in']!) ??
-        _exit('--sign-in is not a sign-in name', 64),
+  final settings = ModelAndAccount(
+    account:
+        Account.parse(given['account']!) ??
+        _exit('--account is not an account name', 64),
     model:
         ModelName.parse(given['model']!) ?? _exit('--model is not a model', 64),
   );

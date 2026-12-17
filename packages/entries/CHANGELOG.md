@@ -6,6 +6,16 @@ Versions 0.3.0 to 0.30.0 were published as
 the docking_station_api repo; versions up to 0.3.0 were published as
 `is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
 
+## 0.37.0
+
+Breaking, on is_model_vocabulary ^0.10.0, is_conversation_vocabulary
+^0.14.0 and is_relayed_event_vocabulary ^0.12.0: a sign-in is now an
+account. A settings choice's settings are a `ModelAndAccount`, and in a
+`call-settings-chosen` entry the field `settings.signIn` is now
+`settings.account`; an entry still naming `signIn` is refused. The account
+is an `Account` from is_account_vocabulary, which a package naming it
+depends on itself.
+
 ## 0.36.0
 
 Breaking, on is_relayed_event_vocabulary ^0.11.0 and

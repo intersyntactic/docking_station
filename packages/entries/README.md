@@ -47,7 +47,7 @@ one decision at no event:
 recognise, an extra field included, is null.
 
 A `call-settings-chosen` entry is not a decision: it is a person's choice of
-the sign-in, model and effort a trajectory's model calls go out as,
+the account, model and effort a trajectory's model calls go out as,
 `CallSettingsChosen`, with its own `toJson` and `fromJson`. The effort is
 always a level. It names the event the person acted in, as a
 `DeliveryItem`, and no trajectory: a follower takes the trajectory from the docking station's
@@ -63,7 +63,7 @@ entry for what a follower of trajectories acts on, as one case of
 | Case | The entry |
 |---|---|
 | `RulesVersionRead` | is a version of the rules table, named by the entry's hash |
-| `CallSettingsChosenRead` | is a person's choice of a trajectory's sign-in, model and effort (`CallSettingsChosen`), named by the entry's hash, for the flight director to judge |
+| `CallSettingsChosenRead` | is a person's choice of a trajectory's account, model and effort (`CallSettingsChosen`), named by the entry's hash, for the flight director to judge |
 | `TrajectoryStarts` | admits an event and starts a trajectory with it: its mission, address, makeup and post endpoint |
 | `EventGoesOnTrajectory` | admits an event onto a trajectory already started |
 | `EventJoinsMission` | admits an event into a mission and starts no trajectory: a join |

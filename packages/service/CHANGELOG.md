@@ -3,6 +3,17 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.28.0
+
+On is_docking_station_entries ^0.37.0, is_flight_rules ^0.32.0,
+is_model_vocabulary ^0.10.0, is_conversation_vocabulary ^0.14.0 and
+is_relayed_event_vocabulary ^0.12.0: a sign-in is an account. A settings
+choice is written with `settings.account`, and this build reads only relay
+heads in format 3, so deploy the relays on is_relayed_event_vocabulary
+0.12.0 with it, on a fresh logbook. A rules table's `startingModel` names
+an `account`. The tool that writes a settings choice by hand takes
+`--account` where it took `--sign-in`.
+
 ## 0.27.0
 
 On is_flight_rules ^0.30.0, which brings is_trajectory_os_user_vocabulary

@@ -15,8 +15,9 @@ import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_docking_station_entries/trajectory_followers.dart';
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show Effort, ModelAndSignIn, ModelName, ModelSignInName;
+    show Effort, ModelAndAccount, ModelName;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, DecidedBy;
 import 'package:test/test.dart';
@@ -292,8 +293,8 @@ const _sent = 'SENT-TEXT-7f3a';
 final _choice = CallSettingsChosen(
   event: DeliveryItem.first(ObjectId.parse('a' * 64)!),
   chooser: ActorId.parse('teams:t/p')!,
-  settings: ModelAndSignIn(
-    signIn: ModelSignInName.parse('anthropic-api')!,
+  settings: ModelAndAccount(
+    account: Account.parse('anthropic-api')!,
     model: ModelName.parse('claude-opus-5-5')!,
   ),
   effort: Effort.high,
@@ -524,10 +525,10 @@ void main() {
           }),
         ),
       ),
-      'choice sign-in': _refusal(
+      'choice account': _refusal(
         () => CallSettingsChosen.fromJson(
           good.withFields({
-            'settings': settings.withFields({'signIn': _sent}),
+            'settings': settings.withFields({'account': _sent}),
           }),
         ),
       ),

@@ -8,8 +8,9 @@ import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_docking_station_entries/trajectory_followers.dart';
 import 'package:is_relayed_event_vocabulary/call_settings.dart';
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show Effort, ModelAndSignIn, ModelName, ModelSignInName;
+    show Effort, ModelAndAccount, ModelName;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, EntryId;
 import 'package:test/test.dart';
@@ -19,8 +20,8 @@ final _a = 'a' * 64, _b = 'b' * 64, _c = 'c' * 64;
 final _choice = CallSettingsChosen(
   event: DeliveryItem.first(ObjectId.parse(_a)!),
   chooser: ActorId.parse('teams:t/p')!,
-  settings: ModelAndSignIn(
-    signIn: ModelSignInName.parse('anthropic-api')!,
+  settings: ModelAndAccount(
+    account: Account.parse('anthropic-api')!,
     model: ModelName.parse('claude-opus-5-5')!,
   ),
   effort: Effort.high,
@@ -49,7 +50,7 @@ void main() {
       'position': 0,
       'chooser': 'teams:t/p',
       'settings': {
-        'signIn': 'anthropic-api',
+        'account': 'anthropic-api',
         'model': 'claude-opus-5-5',
         'effort': 'high',
       },
