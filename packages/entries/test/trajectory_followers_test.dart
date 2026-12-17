@@ -631,7 +631,7 @@ void main() {
 
   group('a rules version', () {
     final table = {
-      'format': 'v4',
+      'format': 'v5',
       'startingModel': {'account': 'claude-team', 'model': 'claude-opus-5-5'},
       'people': <String, Object?>{},
       'rules': <Object?>[],

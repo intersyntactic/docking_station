@@ -18,8 +18,9 @@ import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show ProposalCheck;
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show Effort, ModelAndSignIn, ModelName, ModelSignInName;
+    show Effort, ModelAndAccount, ModelName;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
@@ -528,8 +529,8 @@ void _joinsAndChanges() {
       key: EventKey.parse('b')!,
       // An agent's card, say: never admitted as something said.
       on: SourceMessageId.parse('t1|card')!,
-      settings: ModelAndSignIn(
-        signIn: ModelSignInName.parse('cam-chatgpt')!,
+      settings: ModelAndAccount(
+        account: Account.parse('cam-chatgpt')!,
         model: ModelName.parse('gpt-6.2-sol')!,
       ),
       effort: Effort.high,
