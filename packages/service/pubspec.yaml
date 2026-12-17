@@ -18,7 +18,7 @@ dependencies:
   # packages/entries at the same commit.
   is_docking_station_entries: ^0.36.0
   is_conversation_vocabulary: ^0.13.0
-  is_flight_rules: ^0.28.0
+  is_flight_rules: ^0.29.0
   is_logbook_client: ^0.16.0
   # An entry's kind and a write's refusal, which is_logbook_client doesn't
   # re-export.
