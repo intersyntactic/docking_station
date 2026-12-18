@@ -17,7 +17,7 @@ dependencies:
   # The entries this service writes. The workspace resolves it to
   # packages/entries at the same commit.
   is_docking_station_entries: ^0.37.0
-  is_conversation_vocabulary: ^0.14.1
+  is_conversation_vocabulary: ^0.15.0
   is_flight_rules: ^0.33.1
   is_logbook_client: ^0.16.0
   # An entry's kind and a write's refusal, which is_logbook_client doesn't

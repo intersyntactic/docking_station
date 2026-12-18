@@ -9,12 +9,9 @@ import 'dart:typed_data';
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
-        AddressInExternalSystem,
-        BodyFieldName,
-        PinnedBodyFields,
+        AddressSource,
+        PinName,
         PostEndpoint,
-        PostsThroughDriverToAddress,
-        PostsWithPinnedBodyFields,
         encodePostEndpoint;
 
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
@@ -23,8 +20,6 @@ import 'package:is_docking_station_entries/trajectory_followers.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show DecidedBy, EntryId, MissionId, TrajectoryId;
-import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show Origin, WebPath;
 import 'package:test/test.dart';
 
 import 'decision_wire_test.dart'
@@ -218,36 +213,19 @@ void main() {
         trajectoryMakeup: makeup,
       );
 
-  PostsWithPinnedBodyFields pinned(
-    String origin,
-    String path,
-    Map<String, String> fields, {
-    required String textField,
-  }) {
-    final mustEqual = {
-      for (final MapEntry(:key, :value) in fields.entries)
-        BodyFieldName.parse(key)!: value,
-    };
-    return PostsWithPinnedBodyFields.at(
-      origin: Origin.parse(origin)!,
-      path: WebPath.parse(path)!,
-      pinned: PinnedBodyFields.pinning(
-        mustEqual,
-        textField: BodyFieldName.parse(textField)!,
-      )!,
-    )!;
-  }
+  PostEndpoint pinned(AddressSource platform, Map<String, String> pins) =>
+      PostEndpoint.of(platform, {
+        for (final MapEntry(:key, :value) in pins.entries)
+          PinName.parse(key)!: value,
+      })!;
 
-  test('reads an endpoint with pinned body fields, or through a driver, as '
-      'decodeDecision does', () {
+  test('reads an endpoint on each platform as decodeDecision does', () {
     for (final endpoint in <PostEndpoint>[
-      PostsThroughDriverToAddress(
-        AddressInExternalSystem.parse('whatsapp-linked:120363@g.us')!,
-      ),
-      pinned('https://slack.com', '/api/chat.postMessage', {
+      pinned(AddressSource.whatsappLinked, {'chat': '120363@g.us'}),
+      pinned(AddressSource.slack, {
         'channel': 'C0123ABCD',
         'thread_ts': '1700000000.000100',
-      }, textField: 'text'),
+      }),
     ]) {
       final decision = startsWith(endpoint);
       final full =
@@ -293,9 +271,7 @@ void main() {
       },
     ];
     final written = startsWith(
-      pinned('https://slack.com', '/api/chat.postMessage', {
-        'channel': 'D0123ABCD',
-      }, textField: 'text'),
+      pinned(AddressSource.slack, {'channel': 'D0123ABCD'}),
     );
     Uint8List withEndpoint(Object? endpoint) {
       final json = jsonDecode(utf8.decode(encodeDecision(written).$2));
@@ -510,9 +486,7 @@ void main() {
       _decision('event-admitted-to-mission', {
         ...good,
         'postEndpoint': encodePostEndpoint(
-          pinned('https://slack.com', '/api/chat.postMessage', {
-            'channel': 'C1',
-          }, textField: 'text'),
+          pinned(AddressSource.slack, {'channel': 'C1'}),
         ).asUncheckedMap(),
       }),
       // The one copy, inside the event, that isn't an endpoint: on a start,
