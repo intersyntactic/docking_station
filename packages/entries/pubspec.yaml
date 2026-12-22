@@ -25,7 +25,7 @@ dependencies:
   # The translated event an admission carries, a settings choice's parts and
   # the refusal types. Not re-exported: a package that names these types
   # depends on the vocabulary itself.
-  is_relayed_event_vocabulary: ^0.12.0
+  is_relayed_event_vocabulary: ^0.13.0
   is_node_vocabulary: ^0.1.0
 
 dev_dependencies:
