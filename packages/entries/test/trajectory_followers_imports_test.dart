@@ -45,12 +45,13 @@ const _allowedRelayedEventVocabularyFiles = {
 
 /// is_conversation_vocabulary also holds what people said, decoded from
 /// what strangers sent; trajectory_followers.dart may reach only its post
-/// endpoint library: the endpoint, its pin names (which import nothing),
-/// an address, and the closed set of reasons those refuse with, which
-/// imports nothing. None of them reads what people said.
+/// endpoint library: the endpoint, its pin and platform names (which
+/// import nothing), an address, and the closed set of reasons those refuse
+/// with, which imports nothing. None of them reads what people said.
 const _allowedConversationVocabularyFiles = {
   'post_endpoint.dart',
   'shape_names.dart',
+  'platform_name.dart',
   'address_in_external_system.dart',
   'refused.dart',
 };

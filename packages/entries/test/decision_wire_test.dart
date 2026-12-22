@@ -8,12 +8,12 @@ import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
-        AddressSource,
         ConversationKind,
         Deleted,
         Edited,
         InputFieldId,
         PinName,
+        PlatformName,
         PostEndpoint,
         ProposedCorrectionVerdict,
         ReceivedText,
@@ -41,7 +41,7 @@ final key = EventKey.parse('message:1')!;
 final from = ActorId.parse('teams:t/p')!;
 final bot = ActorId.parse('teams:t/bot:app')!;
 final message = SourceMessageId.parse('19:x;messageid=1|1')!;
-final postEndpoint = PostEndpoint.of(AddressSource.teams, {
+final postEndpoint = PostEndpoint.of(PlatformName.parse('teams')!, {
   PinName.parse('serviceUrl')!: 'https://smba.trafficmanager.net/amer/',
   PinName.parse('conversation')!: '19:x',
 })!;
@@ -373,7 +373,7 @@ void main() {
     expect(read(json(starts))?.postEndpoint, postEndpoint);
 
     final elsewhere = encodePostEndpoint(
-      PostEndpoint.of(AddressSource.teams, {
+      PostEndpoint.of(PlatformName.parse('teams')!, {
         PinName.parse('serviceUrl')!: 'https://elsewhere.example.com/',
         PinName.parse('conversation')!: '19:x',
       })!,

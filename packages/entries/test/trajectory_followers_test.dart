@@ -8,11 +8,7 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show
-        AddressSource,
-        PinName,
-        PostEndpoint,
-        encodePostEndpoint;
+    show PinName, PlatformName, PostEndpoint, encodePostEndpoint;
 
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
@@ -213,16 +209,16 @@ void main() {
         trajectoryMakeup: makeup,
       );
 
-  PostEndpoint pinned(AddressSource platform, Map<String, String> pins) =>
-      PostEndpoint.of(platform, {
+  PostEndpoint pinned(String platform, Map<String, String> pins) =>
+      PostEndpoint.of(PlatformName.parse(platform)!, {
         for (final MapEntry(:key, :value) in pins.entries)
           PinName.parse(key)!: value,
       })!;
 
   test('reads an endpoint on each platform as decodeDecision does', () {
     for (final endpoint in <PostEndpoint>[
-      pinned(AddressSource.whatsappLinked, {'chat': '120363@g.us'}),
-      pinned(AddressSource.slack, {
+      pinned('whatsapp-linked', {'chat': '120363@g.us'}),
+      pinned('slack', {
         'channel': 'C0123ABCD',
         'thread_ts': '1700000000.000100',
       }),
@@ -270,9 +266,7 @@ void main() {
         },
       },
     ];
-    final written = startsWith(
-      pinned(AddressSource.slack, {'channel': 'D0123ABCD'}),
-    );
+    final written = startsWith(pinned('slack', {'channel': 'D0123ABCD'}));
     Uint8List withEndpoint(Object? endpoint) {
       final json = jsonDecode(utf8.decode(encodeDecision(written).$2));
       if (json case {
@@ -485,9 +479,8 @@ void main() {
       // The second copy of the endpoint format 1 wrote beside the event.
       _decision('event-admitted-to-mission', {
         ...good,
-        'postEndpoint': encodePostEndpoint(
-          pinned(AddressSource.slack, {'channel': 'C1'}),
-        ).asUncheckedMap(),
+        'postEndpoint': encodePostEndpoint(pinned('slack', {'channel': 'C1'}))
+            .asUncheckedMap(),
       }),
       // The one copy, inside the event, that isn't an endpoint: on a start,
       // and on a join that starts a mission, which decodeDecision refuses
