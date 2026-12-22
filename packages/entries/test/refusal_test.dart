@@ -294,7 +294,7 @@ final _choice = CallSettingsChosen(
   event: DeliveryItem.first(ObjectId.parse('a' * 64)!),
   chooser: ActorId.parse('teams:t/p')!,
   settings: ModelAndAccount(
-    account: Account.parse('anthropic-api')!,
+    account: Account.parse('nick-claude-personal')!,
     model: ModelName.parse('claude-opus-5-5')!,
   ),
   effort: Effort.high,

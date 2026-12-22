@@ -21,7 +21,7 @@ final _choice = CallSettingsChosen(
   event: DeliveryItem.first(ObjectId.parse(_a)!),
   chooser: ActorId.parse('teams:t/p')!,
   settings: ModelAndAccount(
-    account: Account.parse('anthropic-api')!,
+    account: Account.parse('nick-claude-personal')!,
     model: ModelName.parse('claude-opus-5-5')!,
   ),
   effort: Effort.high,
@@ -50,7 +50,7 @@ void main() {
       'position': 0,
       'chooser': 'teams:t/p',
       'settings': {
-        'account': 'anthropic-api',
+        'account': 'nick-claude-personal',
         'model': 'claude-opus-5-5',
         'effort': 'high',
       },
