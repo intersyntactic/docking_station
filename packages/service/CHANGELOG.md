@@ -3,6 +3,15 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.28.1
+
+Locked on is_flight_rules 0.32.1 (with is_web_request_vocabulary 0.13.1 and
+is_web_address_vocabulary 0.4.4) for r4's docx reading. Writing a rules
+version now accepts a fetch row that reads Word text (`readsWordText`) and a
+query option named like `@microsoft.graph.conflictBehavior`, so deploy the
+flight director on 0.32.1 before writing a table that uses either: a 0.32.0
+reader refuses it.
+
 ## 0.28.0
 
 On is_docking_station_entries ^0.37.0, is_flight_rules ^0.32.0,
