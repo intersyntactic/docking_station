@@ -3,9 +3,9 @@
 Two agents that answer each other would loop forever. Nick's ruling (8 Dec): every
 agent-to-agent message carries a count of hops left, starting at 10; each hop takes one off;
 at zero the reply is refused; whenever a person speaks the count is full again. It ships with
-agent messaging. This is how the docking station, the airlock and agent_loop carry it.
+agent messaging. This is how the docking station, the flight director and agent_loop carry it.
 
-Status: drafted by docking-station; agent_loop's and the airlock's claims checked against their source by agent-loop-4c and airlock-39. §5's questions, §7's writer and §8's setting decided by Nick; §7 is a first answer to when a person is asked.
+Status: drafted by docking-station; agent_loop's claims checked against its source by agent-loop-4c. The flight director's were checked by airlock-39 against its source before the rename, and need checking against flight_director again. §5's questions, §7's writer and §8's setting decided by Nick; §7 is a first answer to when a person is asked.
 Not yet tempered.
 
 ## 1. One rule, read by two programs
@@ -15,10 +15,10 @@ logbook order**. Two programs record counts:
 
 - the docking station, on each message it admits (its **stamp**, `hopsLeft`, in the admission
   entry's body);
-- the airlock, on each reply it grants: **the latest count minus one**. At zero it refuses the
+- the flight director, on each reply it grants: **the latest count minus one**. At zero it refuses the
   reply.
 
-A person's message is stamped 10, so it resets the count by being the latest. The airlock and
+A person's message is stamped 10, so it resets the count by being the latest. The flight director and
 the station read the same rule from the same log, so a replay gives the same counts.
 
 "Before the entry" is by position, not by when a program happens to read. Two programs reading
@@ -49,18 +49,14 @@ A bot never raises a count. Only a person gives 10.
 posts in Slack, the relay brings it back, the station admits it to agent B's trajectory), the
 logbook already holds what A's trajectory posted: a `PostedMessage` with the id the platform gave
 it (a Slack `ts`, a `wamid`, a Bot Connector id). The station matches the echoed event's id to
-that record and takes the count of the trajectory that posted it. The airlock's posted record is
-per trajectory: it names the reply endpoint and the platform's id, not the inbound message being
-answered (airlock `trajectory.dart:341,354`; grants keyed per trajectory, `decide_reach.dart:75,206`).
-That is enough: no per-message link and no new field.
+that record and takes the count of the trajectory that posted it. The posted record is per
+trajectory: it names the reply endpoint and the platform's id, not the inbound message being
+answered, and grants are keyed per trajectory. That is enough: no per-message link and no new field.
 
-From the posted entry to its trajectory is one step today: the posted entry's `previous` is the
-airlock's decision on the action (airlock `airlock.dart:120,132-136`), whose body names the
-trajectory (`'trajectory'`, is_airlock_api `decision_entry.dart:47`, unchanged through 0.36.0).
-Once the airlock dispatches through the logbook (its step C), a reply driver posts and writes the
-outcome, and the chain is decision, then the driver's take, then the outcome. So the station walks
-back through `previous` until it reaches the decision, rather than one fixed step. The airlock and
-`airlock.dart` lines cited here are the shape before step C.
+From the posted entry to its trajectory: the flight director's decision on the action
+(`flight-director-decision-on-action`) names the trajectory, and a reply driver posts and writes
+the outcome, so the chain is decision, then the driver's take, then the outcome. The station walks
+back through `previous` until it reaches the decision, rather than one fixed step.
 
 **The echo can arrive before the posted record.** The platform's webhook can beat the API
 response into the logbook. The station waits for the posted record, up to a bound, before
@@ -136,26 +132,26 @@ so it fills the count to 10 as any person's message does. Nothing new is needed 
 
 This is a first answer: when to involve a person is still an open question for Nick in general.
 
-**The shape (with airlock-39 and logbook-3a).** The airlock never posts on its own account: every
-post today is a granted reply someone proposed, and after step C the airlock posts nothing at all.
-So the question is a request, of a kind of its own, `ask-whether-to-go-on`, that the airlock
+**The shape (with airlock-39 and logbook-3a).** The flight director never posts on its own account: every
+post is a granted reply someone proposed, posted by a reply driver, never by the flight director.
+So the question is a request, of a kind of its own, `ask-whether-to-go-on`, that the flight director
 grants:
 
-1. At zero, the airlock denies the agent's reply with its own denial reason, `HopsSpent`.
+1. At zero, the flight director denies the agent's reply with its own denial reason, `HopsSpent`.
 2. A request to ask is written on the trajectory. It carries nothing, not even the round count.
-3. The airlock grants it under rules of its own, and those rules are what make it safe:
+3. The flight director grants it under rules of its own, and those rules are what make it safe:
    - **No text in the request.** The wording is a template in flight_rules' rules table: plain
-     text with one placeholder, `{rounds}`, which the airlock fills from its own record of the
+     text with one placeholder, `{rounds}`, which the flight director fills from its own record of the
      stamp the count started from (10 after a person, 1 for a bot that opened the trajectory),
      never from the request. No platform markup, since it goes through the same
      per-platform reply writers as an agent's reply. Changing the wording is a new rules version,
      so the logbook records exactly what text was allowed out.
-   - **Only the conversation the loop is in.** The reply endpoint is the airlock's own record of
+   - **Only the conversation the loop is in.** The reply endpoint is the flight director's own record of
      the trajectory's admission. The request never supplies one.
-   - **Only at zero, once.** A request is granted only when the airlock's own record shows a
+   - **Only at zero, once.** A request is granted only when the flight director's own record shows a
      `HopsSpent` denial on this trajectory with no granted request and no person's stamp since. So
      it can't buy a post while hops are left, or a second one at the same zero. All of that is
-     state the airlock wrote or the station stamped; none of it comes from the request.
+     state the flight director wrote or the station stamped; none of it comes from the request.
    - **Not a hop.** The question is not counted and not refused at zero.
    - **It can't restart the loop.** Its echo comes back as a bot message placed by its decision,
      so it inherits the trajectory's latest count, 0. Only a person's answer refills it.
@@ -165,8 +161,8 @@ into the conversation the trajectory already answers. Who writes the request the
 and that decides the choice below.
 
 **Who writes the request: the station, (a) below (Nick, 12 Dec).** The logbook keeps nothing of who wrote an entry, only its
-kind, and only the trajectory's loop user may write on the trajectory (`not-owner` otherwise). An
-airlock Allow must name an entry inside a trajectory (`parent-unowned` otherwise), so the request
+kind, and only the trajectory's loop user may write on the trajectory (`not-owner` otherwise). A
+flight director's Allow must name an entry inside a trajectory (`parent-unowned` otherwise), so the request
 can't sit on the station's own chain either (logbook-3a, is_logbook 0.12.0's `_ownership`,
 `_refuseDecision`).
 
@@ -182,43 +178,43 @@ can't sit on the station's own chain either (logbook-3a, is_logbook 0.12.0's `_o
   text an agent wrote going out, and the request carries none. All an agent can get is the fixed
   question, at zero, once, with no refill, (§1's reason for the loop carrying nothing still holds).
   Under (a) the kind would also prove the station asked, which (b) gives up; nothing in rule 3
-  relies on it. The request sits on the trajectory's own chain, so the airlock takes the
+  relies on it. The request sits on the trajectory's own chain, so the flight director takes the
   trajectory from the logbook as for any proposal, with no trajectory read from a body. If
   agent_loop never asks, nobody is asked and the trajectory stays stopped: the safe failure.
 
   Its cost (agent-loop-4c, agent_loop at 3bb74d3): the loop reads a refused reply only as an
-  outcome whose reason is words. The airlock's decision already carries a typed reason (the sealed
-  `DenialReason`, is_airlock_api 0.39.0 `action.dart:724`), so the loop needs a `reads:` grant for
-  `airlock-decision-on-action`, and a new kind it writes, with restart handling for an ask owed
+  outcome whose reason is words. The flight director's decision already carries a typed reason (the sealed
+  `DenialReason`, is_flight_rules 0.32.0 `rulings.dart:107`), so the loop needs a `reads:` grant for
+  `flight-director-decision-on-action`, and a new kind it writes, with restart handling for an ask owed
   across a crash. And its liveness: whether a person is asked depends on the braked program working. A crashed,
   wedged or buggy loop is when a person is most wanted, and exactly when (b) stays silent. (b) is
   safe, but it isn't live.
 
-The airlock's part is the same in both: `HopsSpent`, and the grant rules in 3. Either way,
-`HopsSpent` is a new case of is_airlock_api's sealed `DenialReason`, which whoever writes the
-request reads from the airlock's decision. The station under (a) also needs a `reads:` grant for
-the airlock's decisions, and its own restart handling for an ask owed across a crash, as it already has for an
+The flight director's part is the same in both: `HopsSpent`, and the grant rules in 3. Either way,
+`HopsSpent` is a case of is_flight_rules' sealed `DenialReason`, which whoever writes the
+request reads from the flight director's decision. The station under (a) also needs a `reads:` grant for
+the flight director's decisions, and its own restart handling for an ask owed across a crash, as it already has for an
 owed `call-settings-chosen`.
 
-Ruled out: the airlock writing the request itself. That is the airlock approving its own
-proposal, so every check would rest on its own word with no second writer, and after step C the
-airlock writes only decisions.
+Ruled out: the flight director writing the request itself. That is the flight director approving its own
+proposal, so every check would rest on its own word with no second writer, and the flight director
+writes only decisions.
 
 (a) was chosen for liveness: a person is asked even when the agent's loop is the thing that is
 broken. airlock-39, agent-loop-4c and docking-station all leaned (a).
 
 What it takes, each in its own repo:
 
-- **is_airlock_api:** `HopsSpent({spentAt})`, a new case of `DenialReason` (0.40.0). `spentAt`
+- **is_flight_rules:** `HopsSpent({spentAt})`, a case of `DenialReason` (in 0.32.0). `spentAt`
   is the entry where the count reached zero: the first entry recording 0 since the count was last
   above 0. Later stamps that inherit 0, such as the question's own echo, don't move it.
 - **is_logbook:** the `attaches-as` sender-table line, letting the station's user write
   `ask-whether-to-go-on` as an attaching root on a trajectory, with the trajectory's open, closed
   and mission checks. A trust-boundary change.
-- **The airlock:** the count, the `HopsSpent` denial, and the grant rules in 3.
+- **The flight director:** the count, the `HopsSpent` denial, and the grant rules in 3.
 - **flight_rules:** the question's template, with `{rounds}`. With no template in the rules
-  table, the airlock denies the ask, so nobody is asked until an operator writes one.
-- **The station:** a `reads:` grant for `airlock-decision-on-action`. For the first `HopsSpent`
+  table, the flight director denies the ask, so nobody is asked until an operator writes one.
+- **The station:** a `reads:` grant for `flight-director-decision-on-action`. For the first `HopsSpent`
   denial in logbook order with a given `spentAt`, it writes the request as an attaching root
   whose parent is that denial, and whose body is that parent line and nothing else. The bytes are
   the same every time, so after a crash the station writes it again and the logbook answers
@@ -226,10 +222,10 @@ What it takes, each in its own repo:
   no request. A new zero means a new denial, so a new request.
 
 One question per zero is checked twice: the station writes one request per `spentAt`, and the
-airlock grants a request only if no Allow already names a request for the same `spentAt`.
+flight director grants a request only if no Allow already names a request for the same `spentAt`.
 
 **Who is asked:** the people in the conversation where the loop is, since that is the only reply
-endpoint the airlock holds. An operator elsewhere would need a new endpoint and a grant for it.
+endpoint the flight director holds. An operator elsewhere would need a new endpoint and a grant for it.
 When no person is in the conversation (two agents looping in an empty channel), nobody reads the
 question and the trajectory stays stopped. That is the safe failure.
 

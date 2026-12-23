@@ -152,7 +152,7 @@ Some translators remember earlier events:
 WhatsApp is out of r4, so r4's relays are Slack, GitHub and Teams. Its linked route has no relay
 today: the linked relay was deleted from whatsapp_linked_device
 (https://github.com/intersyntactic/whatsapp_linked_device/pull/35), and
-is_whatsapp_conversation_connector's own linked program isn't built. It joins this design only
+whatsapp_connector's own linked program isn't built. It joins this design only
 once that program (client, entry writer and translator) exists.
 
 **Memory is a fold over the log.** A translator's interface splits in two:
@@ -235,9 +235,9 @@ CI checks it.
 
 - relay-a2: is_relay runs the translator, the catch-up before opening the port, the entry's
   shape.
-- slack-relay-b7, github-relay-71: their relays. Each relay is the relay program inside its
-  conversation connector (is_slack_conversation_connector, is_teams_conversation_connector,
-  is_whatsapp_conversation_connector); GitHub's is github_relay.
+- slack-relay-b7, github-relay-71: their relays. Each relay is the `packages/relay/` member of its
+  platform's connector (is_slack_relay in slack_connector, is_teams_relay in teams_connector,
+  is_github_relay in github_connector).
 - teams-module-7e, slack-module-14, whatsapp-module-f8, whatsapp-linked-device-cf: each
   translator's memory and how it is rebuilt.
 - relayed-event-vocabulary-0a: the entry's format.
@@ -252,7 +252,7 @@ Nothing open.
 
 Settled: WhatsApp is out of r4: its Cloud relay is hand-rolled, not on is_relay
 (https://github.com/intersyntactic/whatsapp_module/issues/26), and its linked route has no relay
-(§7). Each relay moves into its conversation connector, with no alias for an old name. relay-a2 leads the relay half, and is_relay owns the catch-up (§7). A relay reading its own kind
+(§7). Each relay moves into its platform's connector, with no alias for an old name. relay-a2 leads the relay half, and is_relay owns the catch-up (§7). A relay reading its own kind
 needs only the sender-table line `reads: <relay-user> <source>-event`, no is_logbook change; a
 subscription naming an ungranted kind is refused whole, so the line goes live first (logbook-3a).
 The isolate time limit (§1) is relay-a2's task 58, after r4. Slack learns the
