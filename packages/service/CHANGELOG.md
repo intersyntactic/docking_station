@@ -9,8 +9,8 @@ On is_flight_rules ^0.32.2 (locked with is_web_request_vocabulary 0.13.2,
 is_web_address_vocabulary 0.4.5 and checked_json 0.7.7) for r4's
 documents. Writing a rules version now accepts a fetch row that reads a
 window of text (`readsText`, read by a named program release) and a
-`createFromBuiltBody` row, which creates by PUT and never replaces, and
-refuses a table written with 0.32.1's `readsWordText`. Deploy the flight
+`createFromBuiltBody` row, which creates by PUT and refuses to replace
+only as far as its operator named the site's option rightly, and refuses a table written with 0.32.1's `readsWordText`. Deploy the flight
 director on 0.32.2 before writing a table that uses either new row: an older
 reader refuses it.
 
