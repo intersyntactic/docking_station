@@ -38,3 +38,5 @@ plugins:
       no_json_object_check: true
       no_string_literal_compare: true
       no_visible_for_testing: true
+      no_format_exception_but_refusal: true
+      no_bound_catch_but_refusal: true
