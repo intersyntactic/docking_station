@@ -18,11 +18,11 @@ library;
 
 import 'dart:io';
 
-import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_flight_rules/is_flight_rules.dart' show RulesTable;
 import 'package:is_logbook_client/is_logbook_client.dart';
 
+import '../refusal_of_operator_file.dart';
 import '../write_rules_version.dart';
 
 const _required = {'read-socket', 'write-socket', 'rules-table'};
@@ -90,9 +90,11 @@ Future<int> runWriteRulesVersionCommand(
   }
   final RulesTable table;
   try {
-    table = RulesTable.fromJson(JsonObject.decode(text));
-  } on FormatException catch (e) {
-    return fail('the rules table is not one this reads: ${e.message}', 78);
+    table = readingOperatorFile(
+      () => RulesTable.fromJson(operatorFileAsObject(text)),
+    );
+  } on RefusalOfOperatorFile catch (e) {
+    return fail('the rules table is not one this reads: ${e.why}', 78);
   }
 
   final reader = LogbookReader(given['read-socket']!);

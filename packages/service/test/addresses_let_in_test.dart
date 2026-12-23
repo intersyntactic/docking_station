@@ -155,7 +155,7 @@ void main() {
 
   group('refuses a config with', () {
     void refuses(String text) =>
-        expect(() => _parse(text), throwsA(isA<FormatException>()));
+        expect(() => _parse(text), throwsA(isA<RefusalOfOperatorFile>()));
 
     test('a key it does not take', () {
       refuses(
@@ -204,7 +204,7 @@ void main() {
 
   group('refuses a makeup file with', () {
     void refuses(Object? json) =>
-        expect(() => _readMakeups(json), throwsA(isA<FormatException>()));
+        expect(() => _readMakeups(json), throwsA(isA<RefusalOfOperatorFile>()));
 
     test('a key it does not know, at the top or inside a makeup', () {
       refuses({..._makeupFile, 'note': 'x'});
@@ -255,9 +255,9 @@ void main() {
             'byMissionAddress': {_chat: _open, 'not-an-address': _open},
           }),
           throwsA(
-            isA<FormatException>().having(
-              (e) => e.message,
-              'message',
+            isA<RefusalOfOperatorFile>().having(
+              (e) => e.why,
+              'why',
               allOf(contains('byMissionAddress{0}'), isNot(contains('not-an'))),
             ),
           ),
@@ -285,7 +285,7 @@ void main() {
           '{"default": ${jsonEncode(_closed)}, "byMissionAddress": '
           '{"$_chat": $makeup, "$_chat": $makeup}}',
         ),
-        throwsA(isA<FormatException>()),
+        throwsA(isA<RefusalOfOperatorFile>()),
       );
     });
   });
