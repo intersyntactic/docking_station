@@ -5,11 +5,13 @@ from the `service/` folder as `docking_station_service` and are tagged
 
 ## 0.28.1
 
-Locked on is_flight_rules 0.32.1 (with is_web_request_vocabulary 0.13.1 and
-is_web_address_vocabulary 0.4.4) for r4's docx reading. Writing a rules
-version now accepts a fetch row that reads Word text (`readsWordText`) and a
-query option named like `@microsoft.graph.conflictBehavior`, so deploy the
-flight director on 0.32.1 before writing a table that uses either: a 0.32.0
+On is_flight_rules ^0.32.2 (locked with is_web_request_vocabulary 0.13.2,
+is_web_address_vocabulary 0.4.5 and checked_json 0.7.7) for r4's
+documents. Writing a rules version now accepts a fetch row that reads a
+window of text (`readsText`, read by a named program release) and a
+`createFromBuiltBody` row, which creates by PUT and never replaces, and
+refuses a table written with 0.32.1's `readsWordText`. Deploy the flight
+director on 0.32.2 before writing a table that uses either new row: an older
 reader refuses it.
 
 ## 0.28.0
