@@ -1,6 +1,5 @@
-/// Which format a decision entry is written in, so a field can be added
-/// reader first: every reader learns a new format, and only then does the
-/// docking station write it.
+/// Which format a decision entry is written in, so a reader refuses an entry
+/// of any format but the one this version of the docking station writes.
 library;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
