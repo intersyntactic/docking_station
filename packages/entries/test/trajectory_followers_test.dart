@@ -587,7 +587,7 @@ void main() {
       expect(
         _read(_decision('event-admitted-to-mission', json)),
         isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
-          (u) => u.why,
+          (u) => u.why.message,
           'why',
           contains(why),
         ),
@@ -638,7 +638,7 @@ void main() {
       expect(
         read,
         isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
-          (u) => u.why,
+          (u) => u.why.message,
           'why',
           allOf(equals('not a rules table'), isNot(contains('who'))),
         ),
@@ -701,7 +701,7 @@ void main() {
     expect(
       read,
       isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
-        (u) => u.why,
+        (u) => u.why.message,
         'why',
         allOf(
           equals('`trajectoryMakeup` is not a makeup'),

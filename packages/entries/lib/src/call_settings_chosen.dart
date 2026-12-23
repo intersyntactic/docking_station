@@ -14,9 +14,9 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndAccount;
 import 'package:is_relayed_event_vocabulary/call_settings.dart'
     show HowCallSettingsWereChosen, decodeCallSettings, encodeCallSettings;
-import 'package:is_relayed_event_vocabulary/refusal.dart'
-    show parsedOrRefused, refused;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId;
+import 'package:is_refusal_vocabulary/is_refusal_vocabulary.dart'
+    show Refusal, parsedOrRefused;
 
 import 'delivery_item.dart';
 import 'refusal.dart';
@@ -54,7 +54,7 @@ final class CallSettingsChosen {
   factory CallSettingsChosen.fromJson(JsonObject json) {
     if (json.raw(callSettingsChoiceFormatField) !=
         callSettingsChoiceFormatWritten) {
-      throw refused(DockingStationPart.choiceFormat);
+      throw Refusal.of(DockingStationPart.choiceFormat);
     }
     const fields = {
       callSettingsChoiceFormatField,
@@ -65,13 +65,13 @@ final class CallSettingsChosen {
       'how',
     };
     if (json.keys.length != fields.length || !fields.every(json.has)) {
-      throw refused(DockingStationPart.choiceFields);
+      throw Refusal.of(DockingStationPart.choiceFields);
     }
     final (settings, effort) = decodeCallSettings(json.raw('settings'));
     return CallSettingsChosen(
       event:
           DeliveryItem.readFields(json) ??
-          (throw refused(DockingStationPart.choiceEvent)),
+          (throw Refusal.of(DockingStationPart.choiceEvent)),
       chooser: parsedOrRefused(
         json,
         DockingStationPart.choiceChooser,

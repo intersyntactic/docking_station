@@ -30,6 +30,7 @@ const _allowed = {
   'is_model_vocabulary',
   'is_account_vocabulary',
   'is_relayed_event_vocabulary',
+  'is_refusal_vocabulary',
 };
 
 /// is_relayed_event_vocabulary holds the translated event and its decoder,

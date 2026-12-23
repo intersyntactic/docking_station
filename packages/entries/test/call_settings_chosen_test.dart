@@ -154,7 +154,7 @@ void main() {
       expect(
         _read(_entry(json)),
         isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
-          (u) => u.why,
+          (u) => u.why.message,
           'why',
           contains(why),
         ),

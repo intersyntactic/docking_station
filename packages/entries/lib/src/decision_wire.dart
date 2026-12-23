@@ -10,6 +10,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, SourceMessageId;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show Kind, SenderWritableKind;
+import 'package:is_refusal_vocabulary/is_refusal_vocabulary.dart' show Refusal;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show DecidedBy, MissionId, TrajectoryId;
@@ -244,7 +245,7 @@ AddressedEvent? _translatedEvent(JsonObject json) {
   try {
     return decodeTranslatedEvent(
       JsonObject.parse(json.raw('translatedEvent')) ??
-          (throw refused(DockingStationPart.translatedEvent)),
+          (throw Refusal.of(DockingStationPart.translatedEvent)),
     );
   } on FormatException {
     return null;

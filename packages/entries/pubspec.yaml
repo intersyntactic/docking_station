@@ -22,8 +22,10 @@ dependencies:
   # A settings choice's model, account and effort, spelled as the flight
   # director and flight_rules spell them.
   is_model_vocabulary: ^0.10.0
-  # The translated event an admission carries, a settings choice's parts and
-  # the refusal types. Not re-exported: a package that names these types
+  # The refusal every decoder here throws.
+  is_refusal_vocabulary: ^0.1.0
+  # The translated event an admission carries and a settings choice's parts.
+  # Not re-exported: a package that names these types
   # depends on the vocabulary itself.
   is_relayed_event_vocabulary: ^0.13.0
   is_node_vocabulary: ^0.1.0

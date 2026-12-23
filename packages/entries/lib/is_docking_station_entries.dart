@@ -10,8 +10,8 @@
 /// implements to make one, are is_relayed_event_vocabulary's, which a
 /// dependent imports itself; they are not exported here.
 ///
-/// A decoder here that refuses by throwing throws is_relayed_event_vocabulary's
-/// `RefusalHoldingNoSentText`, whose message names a [DockingStationPart] or
+/// A decoder here that refuses by throwing throws is_refusal_vocabulary's
+/// `Refusal`, whose message names a [DockingStationPart] or
 /// a part of the translated event and never repeats what the sender wrote.
 ///
 /// A follower of trajectories, which needs only where each event goes,

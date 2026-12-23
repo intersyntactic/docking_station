@@ -1,4 +1,5 @@
-import 'package:is_relayed_event_vocabulary/refusal.dart' show RefusablePart;
+import 'package:is_refusal_vocabulary/is_refusal_vocabulary.dart'
+    show RefusablePart;
 
 /// The parts of the docking station's own entries their decoders can
 /// refuse: a settings choice, and the parts of an admission that aren't the
