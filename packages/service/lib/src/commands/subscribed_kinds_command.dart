@@ -15,6 +15,7 @@ import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 
 import '../../is_docking_station_service.dart' show relayedEventSourcesIn;
 import '../close_by_operator.dart' show kindsAnOperatorCloseReads;
+import '../refusal_of_operator_file.dart' show RefusalOfOperatorFile;
 import '../run.dart' show kindsTheDockingStationReads;
 import '../write_rules_version.dart' show kindsARulesVersionWriteReads;
 
@@ -62,8 +63,8 @@ Future<int> printSubscribedKinds(
       sources: relayedEventSourcesIn(config),
       startKind: startKind,
     );
-  } on FormatException catch (e) {
-    err.writeln('abort: the config is not one this reads: ${e.message}');
+  } on RefusalOfOperatorFile catch (e) {
+    err.writeln('abort: the config is not one this reads: ${e.why}');
     return 78;
   }
   final byCommand = <String, Set<Kind>>{

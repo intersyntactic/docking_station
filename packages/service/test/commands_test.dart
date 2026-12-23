@@ -46,7 +46,7 @@ void main() {
       ]) {
         expect(
           () => relayedEventSourcesIn(bad),
-          throwsFormatException,
+          throwsA(isA<RefusalOfOperatorFile>()),
           reason: bad,
         );
       }

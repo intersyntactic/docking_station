@@ -28,6 +28,7 @@ import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import '../../is_docking_station_service.dart'
     show
         AddressesLetIn,
+        RefusalOfOperatorFile,
         StartsATurnWhenForTheAgent,
         TrajectoryMakeupByMissionAddress,
         relayedEventSourcesIn;
@@ -149,8 +150,8 @@ Future<T?> _read<T extends Object>(
   }
   try {
     return read(text);
-  } on FormatException catch (e) {
-    abort('$what is not one this reads: ${e.message}', 78);
+  } on RefusalOfOperatorFile catch (e) {
+    abort('$what is not one this reads: ${e.why}', 78);
     return null;
   }
 }

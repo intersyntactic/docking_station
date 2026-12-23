@@ -27,6 +27,7 @@ import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show ProposalCheck;
 
+import 'src/refusal_of_operator_file.dart';
 import 'src/rules.dart';
 
 export 'src/close_by_operator.dart';
@@ -36,6 +37,7 @@ export 'src/commands/subscribed_kinds_command.dart';
 export 'src/commands/write_rules_version_command.dart';
 export 'src/decide.dart';
 export 'src/decided.dart';
+export 'src/refusal_of_operator_file.dart';
 export 'src/rules.dart';
 export 'src/run.dart';
 export 'src/write_rules_version.dart';
@@ -59,14 +61,14 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
   AddressesLetIn._(this.addresses, this.makeups);
 
   /// The list in [config], the config file's contents, with [makeups] for
-  /// the missions it lets in. Throws a [FormatException] naming what is
+  /// the missions it lets in. Throws a [RefusalOfOperatorFile] naming what is
   /// wrong, including a makeup given for an address not on the list, which
   /// no mission could ever start with.
   factory AddressesLetIn.parse(
     String config, {
     required TrajectoryMakeupByMissionAddress makeups,
-  }) {
-    final json = _object(config, 'the config');
+  }) => readingOperatorFile(() {
+    final json = operatorFileAsObject(config);
     _onlyKeys(json, _configKeys, 'the config');
     final addresses = <AddressInExternalSystem>{};
     for (final (i, text) in json.strings('addressesLetIn').indexed) {
@@ -80,22 +82,22 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
             ),
           ));
       if (!addresses.add(address)) {
-        throw FormatException('$address is named twice');
+        throw RefusalOfOperatorFile('$address is named twice');
       }
     }
     if (addresses.isEmpty) {
-      throw const FormatException('addressesLetIn names no address');
+      throw const RefusalOfOperatorFile('addressesLetIn names no address');
     }
     for (final address in makeups.byMissionAddress.keys) {
       if (!addresses.contains(address)) {
-        throw FormatException(
+        throw RefusalOfOperatorFile(
           'the makeup file gives a makeup for $address, which '
           'addressesLetIn does not let in',
         );
       }
     }
     return AddressesLetIn._(Set.unmodifiable(addresses), makeups);
-  }
+  });
 
   /// The addresses on the list.
   final Set<AddressInExternalSystem> addresses;
@@ -122,14 +124,16 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
 /// `<makeup>` is what flight_rules' [TrajectoryMakeup.fromJson] reads. Read
 /// strictly: an unknown key at the top, a missing default, a key that isn't
 /// an address or is named twice, or a makeup that isn't one throws a
-/// [FormatException] naming the part, so a typo stops the service before
+/// [RefusalOfOperatorFile] naming the part, so a typo stops the service before
 /// any mission starts with it.
 final class TrajectoryMakeupByMissionAddress {
   TrajectoryMakeupByMissionAddress._(this.defaultMakeup, this.byMissionAddress);
 
   /// The makeup file's contents, [text], read strictly.
-  factory TrajectoryMakeupByMissionAddress.parse(String text) {
-    final json = _object(text, 'the makeup file');
+  factory TrajectoryMakeupByMissionAddress.parse(
+    String text,
+  ) => readingOperatorFile(() {
+    final json = operatorFileAsObject(text);
     _onlyKeys(json, const {'default', 'byMissionAddress'}, 'the makeup file');
     // Each given tool's proposal is checked by the flight director when it
     // is called; no published package evaluates a tool's fixed input here
@@ -168,7 +172,7 @@ final class TrajectoryMakeupByMissionAddress {
       defaultMakeup,
       Map.unmodifiable(byMissionAddress),
     );
-  }
+  });
 
   /// The makeup for a mission the file names no address for.
   final TrajectoryMakeup defaultMakeup;
@@ -217,10 +221,12 @@ const _configKeys = {'sources', 'addressesLetIn'};
 /// release of it.
 ///
 /// Read strictly: an unknown key, a name that isn't a source's, a source
-/// named twice, or an empty list throws a [FormatException] naming what is
-/// wrong, since a docking station reading no source decides nothing.
-Set<RelayedEventSource> relayedEventSourcesIn(String config) {
-  final json = _object(config, 'the config');
+/// named twice, or an empty list throws a [RefusalOfOperatorFile] naming what
+/// is wrong, since a docking station reading no source decides nothing.
+Set<RelayedEventSource> relayedEventSourcesIn(
+  String config,
+) => readingOperatorFile(() {
+  final json = operatorFileAsObject(config);
   _onlyKeys(json, _configKeys, 'the config');
   final sources = <RelayedEventSource>{};
   for (final (i, text) in json.strings('sources').indexed) {
@@ -233,28 +239,19 @@ Set<RelayedEventSource> relayedEventSourcesIn(String config) {
           ),
         ));
     if (!sources.add(source)) {
-      throw FormatException('the source ${source.value} is named twice');
+      throw RefusalOfOperatorFile('the source ${source.value} is named twice');
     }
   }
   if (sources.isEmpty) {
-    throw const FormatException('sources names no source');
+    throw const RefusalOfOperatorFile('sources names no source');
   }
   return Set.unmodifiable(sources);
-}
-
-/// [text] as a JSON object, refusing one that names a key twice.
-JsonObject _object(String text, String what) {
-  try {
-    return JsonObject.decode(text);
-  } on FormatException catch (e) {
-    throw FormatException('$what: ${e.message}');
-  }
-}
+});
 
 void _onlyKeys(JsonObject json, Set<String> allowed, String what) {
   for (final key in json.keys) {
     if (!allowed.contains(key)) {
-      throw FormatException('$what has a key it does not take: $key');
+      throw RefusalOfOperatorFile('$what has a key it does not take: $key');
     }
   }
 }
