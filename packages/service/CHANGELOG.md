@@ -3,6 +3,17 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.28.1
+
+On is_flight_rules ^0.32.2 (locked with is_web_request_vocabulary 0.13.2,
+is_web_address_vocabulary 0.4.5 and checked_json 0.7.7) for r4's
+documents. Writing a rules version now accepts a fetch row that reads a
+window of text (`readsText`, read by a named program release) and a
+`createFromBuiltBody` row, which creates by PUT and refuses to replace
+only as far as its operator named the site's option rightly, and refuses a table written with 0.32.1's `readsWordText`. Deploy the flight
+director on 0.32.2 before writing a table that uses either new row: an older
+reader refuses it.
+
 ## 0.28.0
 
 On is_docking_station_entries ^0.37.0, is_flight_rules ^0.32.0,
