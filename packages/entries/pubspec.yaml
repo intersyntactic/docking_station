@@ -23,7 +23,7 @@ dependencies:
   # director and flight_rules spell them.
   is_model_vocabulary: ^0.10.0
   # The refusal every decoder here throws.
-  is_refusal_vocabulary: ^0.1.0
+  is_refusal_vocabulary: ^0.2.0
   # The translated event an admission carries and a settings choice's parts.
   # Not re-exported: a package that names these types
   # depends on the vocabulary itself.

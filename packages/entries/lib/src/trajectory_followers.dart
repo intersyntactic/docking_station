@@ -620,25 +620,30 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
 /// [Refusal] when it is missing or isn't a makeup, and
 /// nothing else.
 M _makeup<M>(JsonObject json, M Function(JsonObject json) parse) =>
-    replacingForeignRefusal(DockingStationPart.trajectoryMakeupParsed, () {
-      final object =
-          JsonObject.parse(json.raw('trajectoryMakeup')) ??
-          (throw Refusal.of(DockingStationPart.trajectoryMakeup));
-      return parse(object);
-    });
+    replacingForeignRefusal(
+      const Refusal.of(DockingStationPart.trajectoryMakeupParsed),
+      () {
+        final object =
+            JsonObject.parse(json.raw('trajectoryMakeup')) ??
+            (throw Refusal.of(DockingStationPart.trajectoryMakeup));
+        return parse(object);
+      },
+    );
 
 /// The post endpoint [json]'s `translatedEvent` holds, decoded alone; null
 /// when the module named none. Throws a [Refusal] for one
 /// that isn't an endpoint, or a translated event that isn't an object, and
 /// nothing else.
-PostEndpoint? _postEndpoint(JsonObject json) =>
-    replacingForeignRefusal(DockingStationPart.translatedEventPostEndpoint, () {
-      final event =
-          JsonObject.parse(json.raw('translatedEvent')) ??
-          (throw Refusal.of(DockingStationPart.translatedEvent));
-      if (!event.has('postEndpoint')) return null;
-      return decodePostEndpoint(event.value('postEndpoint'));
-    });
+PostEndpoint? _postEndpoint(JsonObject json) => replacingForeignRefusal(
+  const Refusal.of(DockingStationPart.translatedEventPostEndpoint),
+  () {
+    final event =
+        JsonObject.parse(json.raw('translatedEvent')) ??
+        (throw Refusal.of(DockingStationPart.translatedEvent));
+    if (!event.has('postEndpoint')) return null;
+    return decodePostEndpoint(event.value('postEndpoint'));
+  },
+);
 
 /// The two addresses [json]'s `translatedEvent` holds as plain strings,
 /// read without decoding anything else in it; null when either is there but
