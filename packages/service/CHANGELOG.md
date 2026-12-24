@@ -3,6 +3,15 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.29.1
+
+On is_flight_rules ^0.33.1 (locked with is_program_request_vocabulary
+0.8.1) for the r4.1 deploy. Writing a rules version reads a `runProgram`
+row whose built-file route names its `contentType`, and refuses one that
+doesn't. The makeup file is read more strictly: a given tool that runs a
+program the makeup's `programsItMayRun` doesn't list is refused at start,
+where before only the flight director refused the run.
+
 ## 0.29.0
 
 On is_flight_rules ^0.33.0 and is_tool_definition_vocabulary ^0.13.2 for
