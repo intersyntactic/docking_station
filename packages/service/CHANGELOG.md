@@ -3,6 +3,20 @@ is built from, and a deploy names the tag. Versions up to 0.15.4 were built
 from the `service/` folder as `docking_station_service` and are tagged
 `docking_station_service-vX.Y.Z`.
 
+## 0.29.0
+
+On is_flight_rules ^0.33.0 and is_tool_definition_vocabulary ^0.13.2 for
+r4.1's documents on files (with is_conversation_vocabulary ^0.14.1, and
+is_program_request_vocabulary 0.8.0, is_web_request_vocabulary 0.14.0 and
+is_action_vocabulary 0.4.1 through flight_rules). A makeup may give a run
+tool, which names its program, so a makeup giving read_docx or write_docx
+is read rather than refused at start. Writing a rules version accepts
+`savesToFile` fetch rows, `runProgram` rows and `createFromBuiltFile` rows,
+and refuses a table written with 0.32.2's `readsText` or
+`createFromBuiltBody`. Deploy the flight director on 0.33.0 before writing
+a table that uses the new rows. A refused config, makeup file or rules
+table is now reported in plainer words.
+
 ## 0.28.1
 
 On is_flight_rules ^0.32.2 (locked with is_web_request_vocabulary 0.13.2,
