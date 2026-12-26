@@ -61,11 +61,15 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
   AddressesLetIn._(this.addresses, this.makeups);
 
   /// The list in [config], the config file's contents, with [makeups] for
-  /// the missions it lets in. Throws a [RefusalOfOperatorFile] naming what is
-  /// wrong, including a makeup given for an address not on the list, which
-  /// no mission could ever start with.
+  /// the missions it lets in, checked against [sources], the config's
+  /// sources as [relayedEventSourcesIn] read them. Throws a
+  /// [RefusalOfOperatorFile] naming what is wrong, including an address on a
+  /// platform none of [sources] is, which no delivery could ever name, and a
+  /// makeup given for an address not on the list, which no mission could
+  /// ever start with.
   factory AddressesLetIn.parse(
     String config, {
+    required Set<RelayedEventSource> sources,
     required TrajectoryMakeupByMissionAddress makeups,
   }) => readingOperatorFile(() {
     final json = operatorFileAsObject(config);
@@ -87,6 +91,17 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
     }
     if (addresses.isEmpty) {
       throw const RefusalOfOperatorFile('addressesLetIn names no address');
+    }
+    // A relay may name only addresses on its own platform, so an address on
+    // a platform no source is could never arrive.
+    final platforms = {for (final source in sources) source.platform};
+    for (final address in addresses) {
+      if (!platforms.contains(address.platform)) {
+        throw RefusalOfOperatorFile(
+          '$address is on the platform ${address.platform.value}, which no '
+          'source in sources is',
+        );
+      }
     }
     for (final address in makeups.byMissionAddress.keys) {
       if (!addresses.contains(address)) {

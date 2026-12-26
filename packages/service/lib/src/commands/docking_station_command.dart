@@ -104,7 +104,7 @@ Future<int> runDockingStationCommand(
   final addressesLetIn = await _read(
     given['config']!,
     'the config',
-    (text) => AddressesLetIn.parse(text, makeups: makeups),
+    (text) => AddressesLetIn.parse(text, sources: sources, makeups: makeups),
     abort,
   );
   if (addressesLetIn == null) return 78;

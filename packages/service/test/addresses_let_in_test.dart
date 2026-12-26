@@ -50,10 +50,23 @@ final _makeups = _readMakeups(_makeupFile);
 String _config(Object? addressesLetIn) =>
     jsonEncode({'addressesLetIn': addressesLetIn});
 
+/// The sources [_parse] checks a list against: `teams` alone, the platform
+/// every address here is on.
+final _teams = {RelayedEventSource.parse('teams')!};
+
 AddressesLetIn _parse(
   String config, {
+  Set<RelayedEventSource>? sources,
   TrajectoryMakeupByMissionAddress? makeups,
-}) => AddressesLetIn.parse(config, makeups: makeups ?? _makeups);
+}) => AddressesLetIn.parse(
+  config,
+  sources: sources ?? _teams,
+  makeups: makeups ?? _makeups,
+);
+
+Set<RelayedEventSource> _sources(List<String> names) => {
+  for (final name in names) RelayedEventSource.parse(name)!,
+};
 
 /// Something said at [address], in [containing], [forTheAgent] or not.
 MessageSaid _said(
@@ -199,6 +212,46 @@ void main() {
     test('a makeup for an address it does not let in', () {
       // The makeup file names _chat; this list lets in only the channel.
       refuses(_config([_channel]));
+    });
+
+    test('an address on a platform no source is, naming it', () {
+      for (final (address, platform) in [
+        ('team:19:chat@thread.v2', 'team'),
+        ('slack:C0123', 'slack'),
+        ('whatsapp:chat:1', 'whatsapp'),
+      ]) {
+        expect(
+          () => _parse(_config([_chat, address])),
+          throwsA(
+            isA<RefusalOfOperatorFile>().having(
+              (e) => '$e',
+              'message',
+              allOf(contains(address), contains('platform $platform,')),
+            ),
+          ),
+          reason: address,
+        );
+      }
+    });
+  });
+
+  group('takes a list whose every address is on a source\'s platform', () {
+    test('with sources no address is on, such as a relay feeding only '
+        'files', () {
+      final list = _parse(
+        _config([_chat]),
+        sources: _sources(['teams', 'slack', 'github']),
+      );
+      expect(list.addresses, {AddressInExternalSystem.parse(_chat)});
+    });
+
+    test('with addresses on several platforms, each a source', () {
+      const whatsApp = 'whatsapp-business:chat:1502234819641860';
+      final list = _parse(
+        _config([_chat, whatsApp]),
+        sources: _sources(['teams', 'whatsapp-business']),
+      );
+      expect(list.addresses, hasLength(2));
     });
   });
 
