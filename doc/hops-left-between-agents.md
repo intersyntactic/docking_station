@@ -254,16 +254,17 @@ declares an address's speakers to be people, beside `addressesLetIn`, and there 
 conversation with a repeating bot gives the loop back, on that conversation only.
 
 ```json
-"addressesLetIn": ["whatsapp:chat:<phone id>:<user>"],
-"addressesWhoseSpeakersArePeople": ["whatsapp:chat:<phone id>:<user>"]
+"addressesLetIn": ["whatsapp-business:chat:<business number id>:<user id>"],
+"addressesWhoseSpeakersArePeople": ["whatsapp-business:chat:<business number id>:<user id>"]
 ```
 
 - It changes only `notKnown`. A message its module marks as a bot is stamped as a bot on a listed
   address too, so a platform that can tell keeps the last word.
 - It is matched on the admitted event's address, exactly as `addressesLetIn` is. WhatsApp's two
-  routes write different address forms (the Cloud route `whatsapp:chat:…` and `whatsapp:group:…`,
-  the linked route `LinkedChat.address()`), so whoever fills it in for a deployment takes the exact
-  addresses from whatsapp_module, never types them from memory.
+  routes write different address forms (the Cloud route `whatsapp-business:chat:…` and
+  `whatsapp-business:group:…` from whatsapp_business_connector, the linked route `whatsapp-linked:…`
+  from whatsapp_connector), so whoever fills it in for a deployment takes the exact addresses from
+  the connector, never types them from memory.
 - An address listed here but not in `addressesLetIn` does nothing, since its messages are never
   admitted. The station refuses such a config at start rather than leave a line that looks like it
   works.

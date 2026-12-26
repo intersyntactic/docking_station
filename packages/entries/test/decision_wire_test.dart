@@ -12,7 +12,9 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         Deleted,
         Edited,
         InputFieldId,
-        PostsUnderWebAddress,
+        PinName,
+        PlatformName,
+        PostEndpoint,
         ProposedCorrectionVerdict,
         ReceivedText,
         SourceMessageId,
@@ -27,8 +29,6 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
-import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show AddressPrefix, Origin, PathPrefix;
 import 'package:test/test.dart';
 
 final _a = 'a' * 64, _b = 'b' * 64, _c = 'c' * 64;
@@ -41,12 +41,10 @@ final key = EventKey.parse('message:1')!;
 final from = ActorId.parse('teams:t/p')!;
 final bot = ActorId.parse('teams:t/bot:app')!;
 final message = SourceMessageId.parse('19:x;messageid=1|1')!;
-final postEndpoint = PostsUnderWebAddress(
-  AddressPrefix.of(
-    Origin.parse('https://smba.trafficmanager.net')!,
-    PathPrefix.parse('/amer/v3/conversations/19:x/activities/')!,
-  ),
-);
+final postEndpoint = PostEndpoint.of(PlatformName.parse('teams')!, {
+  PinName.parse('serviceUrl')!: 'https://smba.trafficmanager.net/amer/',
+  PinName.parse('conversation')!: '19:x',
+})!;
 
 final said = MessageSaid(
   addressInExternalSystem: addressInExternalSystem,
@@ -349,10 +347,9 @@ void main() {
       '"conversationKind":"group-chat","forTheAgent":"mentions-the-agent",'
       '"key":"message:1","node":{"author":"teams:t/p","shape":"UserSaid",'
       '"source":"19:x;messageid=1|1","text":"hi"},'
-      '"postEndpoint":{"addressPrefix":'
-      '{"origin":"https://smba.trafficmanager.net",'
-      '"pathPrefix":"/amer/v3/conversations/19:x/activities/"},'
-      '"case":"under-web-address"}},'
+      '"postEndpoint":{"pinned":{"conversation":"19:x",'
+      '"serviceUrl":"https://smba.trafficmanager.net/amer/"},'
+      '"platform":"teams"}},'
       '"startsTrajectory":true,"startsMission":true,'
       '"trajectoryMakeup":{"tools":"all"},"startsTurn":true}',
     );
@@ -376,12 +373,10 @@ void main() {
     expect(read(json(starts))?.postEndpoint, postEndpoint);
 
     final elsewhere = encodePostEndpoint(
-      PostsUnderWebAddress(
-        AddressPrefix.of(
-          Origin.parse('https://elsewhere.example.com')!,
-          PathPrefix.parse('/')!,
-        ),
-      ),
+      PostEndpoint.of(PlatformName.parse('teams')!, {
+        PinName.parse('serviceUrl')!: 'https://elsewhere.example.com/',
+        PinName.parse('conversation')!: '19:x',
+      })!,
     );
     for (final bad in [
       // The copy format 1 wrote beside the translated event, agreeing or not.
@@ -393,15 +388,12 @@ void main() {
     }
   });
 
-  test('a post endpoint with an extra field, on it or in its address '
-      'prefix, is refused', () {
+  test('a post endpoint with an extra field, or with no pins, is '
+      'refused', () {
     final good = encodePostEndpoint(postEndpoint);
-    final prefix = good.object('addressPrefix');
     for (final endpoint in [
       good.withFields({'extra': 1}),
-      good.withFields({
-        'addressPrefix': prefix.withFields({'extra': 1}),
-      }),
+      good.withFields({'pinned': <String, Object?>{}}),
     ]) {
       final entry = jsonDecode(
         utf8.decode(

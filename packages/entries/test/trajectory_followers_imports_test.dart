@@ -30,6 +30,7 @@ const _allowed = {
   'is_model_vocabulary',
   'is_account_vocabulary',
   'is_relayed_event_vocabulary',
+  'is_refusal_vocabulary',
 };
 
 /// is_relayed_event_vocabulary holds the translated event and its decoder,
@@ -45,20 +46,14 @@ const _allowedRelayedEventVocabularyFiles = {
 
 /// is_conversation_vocabulary also holds what people said, decoded from
 /// what strangers sent; trajectory_followers.dart may reach only its post
-/// endpoint (with its pinned fields and their names), and what that entry
-/// point exports: an address, and what a driver sends (the post's own
-/// text, checked only for being blank, and the opaque key the enforcer
-/// sets), and the closed set of reasons those refuse with, which imports
-/// nothing. None of them reads what people said.
+/// endpoint library: the endpoint, its pin and platform names (which
+/// import nothing), an address, and the closed set of reasons those refuse
+/// with, which imports nothing. None of them reads what people said.
 const _allowedConversationVocabularyFiles = {
   'post_endpoint.dart',
-  'post_endpoint_case.dart',
-  'pinned_endpoint_fields.dart',
-  'body_field_name.dart',
+  'shape_names.dart',
+  'platform_name.dart',
   'address_in_external_system.dart',
-  'send_to_address.dart',
-  'post_text.dart',
-  'grant_to_post_key.dart',
   'refused.dart',
 };
 

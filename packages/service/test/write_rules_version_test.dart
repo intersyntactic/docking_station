@@ -19,9 +19,10 @@ import 'package:test/test.dart';
 RulesTable _table(String model) => RulesTable.fromJson(
   JsonObject.decode(
     jsonEncode({
-      'format': 'v5',
+      'format': 'v6',
       'startingModel': {'account': 'team', 'model': model},
       'people': <String, Object?>{},
+      'postShapes': <String, Object?>{},
       'rules': <Object?>[],
       'askWhetherToGoOn': 'That took {rounds} rounds. Shall I go on?',
     }),
