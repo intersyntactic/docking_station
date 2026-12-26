@@ -17,18 +17,18 @@ dependencies:
   # The entries this service writes. The workspace resolves it to
   # packages/entries at the same commit.
   is_docking_station_entries: ^0.37.0
-  is_conversation_vocabulary: ^0.16.0
-  is_flight_rules: ^0.33.1
+  is_conversation_vocabulary: ^0.17.0
+  is_flight_rules: ^0.34.0
   is_logbook_client: ^0.16.0
   # An entry's kind and a write's refusal, which is_logbook_client doesn't
   # re-export.
   is_logbook_vocabulary: ^0.11.0
   # A relayed delivery's source and translations, read from its head, and
   # the translated event an admission carries.
-  is_relayed_event_vocabulary: ^0.12.0
+  is_relayed_event_vocabulary: ^0.13.0
   is_node_vocabulary: ^0.1.0
   # ProposalCheck, which is_flight_rules' TrajectoryMakeup.fromJson takes.
-  is_tool_definition_vocabulary: ^0.13.2
+  is_tool_definition_vocabulary: ^0.14.1
 
 dev_dependencies:
   # Tests build a settings choice's model, account and effort.

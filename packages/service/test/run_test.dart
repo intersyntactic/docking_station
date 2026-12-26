@@ -142,14 +142,14 @@ final class _Logbook {
 
   /// A delivery of one event from [source], whose bytes are [what] as JSON,
   /// recorded as its relay records it: with [_translate]'s translation of it.
-  Entry recordEvent(Map<String, Object?> what, {String source = 'test'}) =>
+  Entry recordEvent(Map<String, Object?> what, {String source = 'teams'}) =>
       recordDelivery([what], source: source);
 
   /// A delivery of [items] from [source], one event each, recorded as its
   /// relay records it: with [_translate]'s translation of each, in order.
   Entry recordDelivery(
     List<Map<String, Object?>> items, {
-    String source = 'test',
+    String source = 'teams',
   }) {
     final (kind, body) = encodeRelayedDelivery(
       RelayedEvent(
@@ -313,8 +313,8 @@ final class _EverySaid implements TurnRule {
   bool startsTurn(MessageSaid said, WhereSaidGoes where) => true;
 }
 
-/// The sources the docking station reads in these tests: `test` alone.
-final _sources = {RelayedEventSource.parse('test')!};
+/// The sources the docking station reads in these tests: `teams` alone, the platform every address here is on.
+final _sources = {RelayedEventSource.parse('teams')!};
 
 Future<void> _run(_Logbook logbook, {List<String>? notes}) => runDockingStation(
   subscribe: logbook.subscribe,
@@ -616,7 +616,7 @@ void main() {
       'read', () async {
     final logbook = _Logbook();
     final x = logbook.add(
-      'test-event',
+      'teams-event',
       null,
       utf8.encode('{"receivedAt":"2026-11-16T00:00:00.000Z"}\nnot read'),
     );
@@ -639,18 +639,18 @@ void main() {
   });
 
   group('a delivery whose head is in a newer format than this reads', () {
-    final newer = utf8.encode('{"headFormat":4,"somethingNew":true}\nnot read');
+    final newer = utf8.encode('{"headFormat":5,"somethingNew":true}\nnot read');
     Matcher stopsAt(ObjectId entry) => isA<RelayedHeadNewerThanThisReads>()
         .having((e) => e.entry, 'entry', entry)
-        .having((e) => e.format, 'format', 4)
-        .having((e) => e.newestThisReads, 'newestThisReads', 3);
+        .having((e) => e.format, 'format', 5)
+        .having((e) => e.newestThisReads, 'newestThisReads', 4);
 
     test(
       'met while catching up, stops it before anything is decided',
       () async {
         final logbook = _Logbook();
         logbook.recordEvent({'said': 'hello', 'key': 'a'});
-        final x = logbook.add('test-event', null, newer);
+        final x = logbook.add('teams-event', null, newer);
         logbook.recordEvent({'said': 'again', 'key': 'b'});
 
         await expectLater(_run(logbook), throwsA(stopsAt(x.id)));
@@ -666,7 +666,7 @@ void main() {
       await pumpEventQueue();
       final a = logbook.recordEvent({'said': 'hello', 'key': 'a'});
       await pumpEventQueue();
-      final x = logbook.add('test-event', null, newer);
+      final x = logbook.add('teams-event', null, newer);
 
       await expectLater(running, throwsA(stopsAt(x.id)));
       expect(logbook.decisions.map((d) => d.event), [a.id]);
@@ -758,7 +758,7 @@ void main() {
   test('the start entry\'s kind is no event\'s, decision\'s, rules '
       'version\'s or settings choice\'s', () async {
     for (final kind in [
-      'test-event',
+      'teams-event',
       'teams-event',
       'event-admitted-to-mission',
       'event-not-admitted-to-mission',
