@@ -18,10 +18,10 @@ dependencies:
   # Addresses and where posts go, declared there alone, so every package
   # shares one type.
   is_conversation_vocabulary: ^0.17.0
-  is_logbook_vocabulary: ^0.11.0
+  is_logbook_vocabulary: ^0.12.0
   # A settings choice's model, account and effort, spelled as the flight
   # director and flight_rules spell them.
-  is_model_vocabulary: ^0.10.0
+  is_model_vocabulary: ^0.11.1
   # The refusal every decoder here throws.
   is_refusal_vocabulary: ^0.2.0
   # The translated event an admission carries and a settings choice's parts.

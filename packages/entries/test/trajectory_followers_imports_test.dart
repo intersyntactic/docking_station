@@ -18,7 +18,10 @@ import 'package:test/test.dart';
 /// director already reads, and decodes nothing people said in a
 /// conversation. is_account_vocabulary, under it for the account a choice
 /// names, parses account and bot-pool names by one pattern and imports
-/// nothing.
+/// nothing. is_logbook_vocabulary, under is_model_vocabulary for the entries
+/// that stream a call's text, reads the logbook's own framing (entry ids,
+/// kinds, takes), which the flight director reads directly too, and decodes
+/// nothing people said.
 const _allowed = {
   'checked_json',
   'meta',
@@ -31,6 +34,7 @@ const _allowed = {
   'is_account_vocabulary',
   'is_relayed_event_vocabulary',
   'is_refusal_vocabulary',
+  'is_logbook_vocabulary',
 };
 
 /// is_relayed_event_vocabulary holds the translated event and its decoder,
@@ -48,13 +52,15 @@ const _allowedRelayedEventVocabularyFiles = {
 /// what strangers sent; trajectory_followers.dart may reach only its post
 /// endpoint library: the endpoint, its pin and platform names (which
 /// import nothing), an address, the id a server gave a post (which imports
-/// nothing), and the closed set of reasons those refuse with, which imports
+/// nothing), the sha256 of an approval card's secret (which imports only
+/// is_content_id), and the closed set of reasons those refuse with, which imports
 /// nothing. None of them reads what people said.
 const _allowedConversationVocabularyFiles = {
   'post_endpoint.dart',
   'shape_names.dart',
   'platform_name.dart',
   'address_in_external_system.dart',
+  'approval_card_secret_sha256.dart',
   'refused.dart',
   'server_assigned_message_id.dart',
 };

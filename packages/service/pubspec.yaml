@@ -19,10 +19,10 @@ dependencies:
   is_docking_station_entries: ^0.38.0
   is_conversation_vocabulary: ^0.17.0
   is_flight_rules: ^0.34.0
-  is_logbook_client: ^0.16.0
+  is_logbook_client: ^0.17.0
   # An entry's kind and a write's refusal, which is_logbook_client doesn't
   # re-export.
-  is_logbook_vocabulary: ^0.11.0
+  is_logbook_vocabulary: ^0.12.0
   # A relayed delivery's source and translations, read from its head, and
   # the translated event an admission carries.
   is_relayed_event_vocabulary: ^0.13.0
@@ -33,6 +33,6 @@ dependencies:
 dev_dependencies:
   # Tests build a settings choice's model, account and effort.
   is_account_vocabulary: ^0.2.0
-  is_model_vocabulary: ^0.10.0
+  is_model_vocabulary: ^0.11.1
   lints: ^6.1.0
   test: ^1.33.0

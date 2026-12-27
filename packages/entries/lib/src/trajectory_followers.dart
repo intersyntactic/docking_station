@@ -39,6 +39,7 @@ import 'package:is_relayed_event_vocabulary/translated_event_case.dart';
 import 'package:is_conversation_vocabulary/post_endpoint.dart'
     show
         AddressInExternalSystem,
+        ApprovalCardSecretSha256,
         PostEndpoint,
         ServerAssignedMessageId,
         decodePostEndpoint;
@@ -124,8 +125,10 @@ final class EventGoesOnTrajectory<M, T>
 
 /// The entry admits [event], a person's verdict, onto [trajectory]: [from]
 /// judged the post the agent showed them whose server-given id is [to], as
-/// [verdict]. Only the verdict's kind is read: a proposed correction's
-/// inputs are what the person typed, and stay unread.
+/// [verdict], pressing a button whose secret has the sha256
+/// [approvalCardSecretSha256]. Each button of a card has its own secret, so
+/// a follower compares the hash with that of the button [verdict] names:
+/// matching either one would let a refusal's secret approve.
 final class VerdictGoesOnTrajectory<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
   const VerdictGoesOnTrajectory({
@@ -134,6 +137,7 @@ final class VerdictGoesOnTrajectory<M, T>
     required this.trajectory,
     required this.from,
     required this.to,
+    required this.approvalCardSecretSha256,
     required this.verdict,
   });
 
@@ -142,15 +146,15 @@ final class VerdictGoesOnTrajectory<M, T>
   final TrajectoryId trajectory;
   final ActorId from;
   final ServerAssignedMessageId to;
+  final ApprovalCardSecretSha256 approvalCardSecretSha256;
   final ShownMessageVerdictKind verdict;
 }
 
-/// Which verdict a person gave on a post they were shown, by the verdict's
-/// `shape`, and nothing else of it.
+/// Which verdict a person gave on a post they were shown: one for each
+/// button an approval card has.
 enum ShownMessageVerdictKind {
   approved('ApprovedVerdict'),
-  heldOff('HeldOffVerdict'),
-  proposedCorrection('ProposedCorrectionVerdict');
+  heldOff('HeldOffVerdict');
 
   const ShownMessageVerdictKind(this.shape);
 
@@ -276,7 +280,8 @@ enum TrajectoryFollowersSentence implements RefusableSentence {
     'a close is a `trajectory-closed` entry, never an admission',
   ),
   verdictNotRead(
-    'a verdict whose `from`, `to` or `verdict` shape is not one this reads',
+    'a verdict whose `from`, `to`, `approvalCardSecretSha256` or `verdict` '
+    'is not one this reads',
   );
 
   const TrajectoryFollowersSentence(this.sentence);
@@ -454,10 +459,10 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
   };
 }
 
-/// The verdict [json]'s `translatedEvent` holds, as its `from`, `to` and
-/// the `shape` of its `verdict`; null when any is not one this reads. The
-/// verdict holds exactly the fields its shape has, as `decodeDecision`
-/// reads it, and a proposed correction's `inputs` is an object left unread.
+/// The verdict [json]'s `translatedEvent` holds, as its `from`, `to`,
+/// `approvalCardSecretSha256` and the `shape` of its `verdict`; null when any
+/// is not one this reads. The verdict holds exactly the fields its shape has, as `decodeDecision`
+/// reads it.
 VerdictGoesOnTrajectory<M, T>? _verdict<M, T>(
   JsonObject json,
   ObjectId event,
@@ -468,20 +473,21 @@ VerdictGoesOnTrajectory<M, T>? _verdict<M, T>(
   if (translated == null) return null;
   final from = _id(translated, 'from', ActorId.parse);
   final to = _id(translated, 'to', ServerAssignedMessageId.parse);
+  final secretSha256 = _id(
+    translated,
+    'approvalCardSecretSha256',
+    ApprovalCardSecretSha256.parse,
+  );
   final verdictJson = JsonObject.parse(translated.raw('verdict'));
   final verdict = switch (verdictJson?.raw('shape')) {
     final String shape => ShownMessageVerdictKind.parse(shape),
     _ => null,
   };
-  final exactlyItsFields = switch (verdict) {
-    ShownMessageVerdictKind.approved ||
-    ShownMessageVerdictKind.heldOff => verdictJson?.keys.length == 1,
-    ShownMessageVerdictKind.proposedCorrection =>
-      verdictJson?.keys.length == 2 &&
-          JsonObject.parse(verdictJson?.raw('inputs')) != null,
-    null => false,
-  };
-  if (from == null || to == null || verdict == null || !exactlyItsFields) {
+  if (from == null ||
+      to == null ||
+      secretSha256 == null ||
+      verdict == null ||
+      verdictJson?.keys.length != 1) {
     return null;
   }
   return VerdictGoesOnTrajectory(
@@ -490,6 +496,7 @@ VerdictGoesOnTrajectory<M, T>? _verdict<M, T>(
     trajectory: trajectory,
     from: from,
     to: to,
+    approvalCardSecretSha256: secretSha256,
     verdict: verdict,
   );
 }

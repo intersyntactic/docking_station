@@ -9,7 +9,8 @@ the docking_station_api repo; versions up to 0.3.0 were published as
 ## 0.38.0
 
 Breaking, for r5, on is_conversation_vocabulary ^0.17.0,
-is_relayed_event_vocabulary ^0.13.0 and is_refusal_vocabulary ^0.2.0:
+is_relayed_event_vocabulary ^0.13.0, is_refusal_vocabulary ^0.2.0,
+is_logbook_vocabulary ^0.12.0 and is_model_vocabulary ^0.11.1:
 - A relay records one entry for each event it translated, so a decision,
   an admission and a settings choice name their event by that entry's hash
   alone, `"event": <hex>`, an `ObjectId`. `DeliveryItem` and the
@@ -32,11 +33,11 @@ is_relayed_event_vocabulary ^0.13.0 and is_refusal_vocabulary ^0.2.0:
   earlier. Its wire is unchanged: the translated event and `trajectory`.
 - For followers of trajectories, a verdict reads as
   `VerdictGoesOnTrajectory`: the trajectory, `from`, `to` (the post's
-  server-given id) and the verdict's kind (`ShownMessageVerdictKind`:
-  approved, held off or a proposed correction). A correction's inputs are
-  what the person typed, and stay unread. Both readers refuse a verdict
-  whose `from`, `to` or verdict shape is not one they read, or whose
-  verdict holds other fields than its shape has.
+  server-given id), `approvalCardSecretSha256` (the sha256 of the secret
+  the pressed button brought back) and the verdict's kind
+  (`ShownMessageVerdictKind`: approved or held off). Both readers refuse a verdict
+  whose `from`, `to`, secret hash or verdict shape is not one they read,
+  or whose verdict holds other fields than its shape has.
 
 ## 0.37.0
 

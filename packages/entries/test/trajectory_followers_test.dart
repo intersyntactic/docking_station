@@ -8,12 +8,7 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show
-        PinName,
-        PlatformName,
-        PostEndpoint,
-        VerdictOnShownMessage,
-        encodePostEndpoint;
+    show CardButton, PinName, PlatformName, PostEndpoint, encodePostEndpoint;
 
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
@@ -30,6 +25,7 @@ import 'decision_wire_test.dart'
         everyDecisionTrajectory,
         event,
         joined,
+        judged,
         makeup,
         said;
 
@@ -113,6 +109,10 @@ void main() {
             expect(verdict.by, full.by);
             expect(verdict.from, translatedEvent.from);
             expect(verdict.to, translatedEvent.to);
+            expect(
+              verdict.approvalCardSecretSha256,
+              translatedEvent.approvalCardSecretSha256,
+            );
             expect(
               verdict.verdict.shape,
               translatedEvent.verdict.toJson().raw('shape'),
@@ -748,20 +748,25 @@ void main() {
     );
   });
 
-  test('a verdict kind is each verdict shape is_conversation_vocabulary '
-      'writes, and no other', () {
-    expect({
-      for (final kind in ShownMessageVerdictKind.values) kind.shape,
-    }, VerdictOnShownMessage.shapeNames);
+  test('a verdict kind is what each approval card button says, and no '
+      'other', () {
+    expect(
+      {for (final kind in ShownMessageVerdictKind.values) kind.shape},
+      {
+        for (final button in CardButton.values)
+          judged(button).verdict.toJson().raw('shape'),
+      },
+    );
   });
 
-  test('a verdict whose `from`, `to` or verdict shape is not one this reads '
+  test('a verdict whose `from`, `to`, secret hash or verdict is not one this '
+      'reads '
       'is refused by both readers', () {
     final verdicts = [
       for (final decision in everyDecision(DecidedBy.rules))
         if (decision is ShownMessageJudgedOnTrajectory) decision,
     ];
-    expect(verdicts, hasLength(3));
+    expect(verdicts, hasLength(CardButton.values.length));
     final (kind, body) = encodeDecision(verdicts.first);
     final written =
         jsonDecode(utf8.decode(body)) as Map<String, Object?>; // cast-ok: test
@@ -770,6 +775,9 @@ void main() {
     for (final broken in <Map<String, Object?>>[
       {...translated, 'from': 'not an actor'},
       {...translated, 'to': ''},
+      {...translated}..remove('approvalCardSecretSha256'),
+      {...translated, 'approvalCardSecretSha256': '5E' * 32},
+      {...translated, 'approvalCardSecretSha256': '5e' * 31},
       {
         ...translated,
         'verdict': {'shape': 'ShrugVerdict'},
@@ -780,11 +788,10 @@ void main() {
       },
       {
         ...translated,
-        'verdict': {'shape': 'ProposedCorrectionVerdict'},
-      },
-      {
-        ...translated,
-        'verdict': {'shape': 'ProposedCorrectionVerdict', 'inputs': 'x'},
+        'verdict': {
+          'shape': 'ProposedCorrectionVerdict',
+          'inputs': <String, Object?>{},
+        },
       },
     ]) {
       final json = {...written, 'translatedEvent': broken};
@@ -799,17 +806,5 @@ void main() {
         reason: '$broken',
       );
     }
-  });
-
-  test('a proposed correction reads as its kind, and none of what the '
-      'person typed reaches the follower', () {
-    final correction = everyDecision(DecidedBy.rules)
-        .whereType<ShownMessageJudgedOnTrajectory>()
-        .last;
-    final read = _read(
-      _entry(correction),
-    ) as VerdictGoesOnTrajectory<JsonObject, JsonObject>;
-    expect(read.verdict, ShownMessageVerdictKind.proposedCorrection);
-    expect('${read.from}${read.to}${read.verdict}', isNot(contains('typed')));
   });
 }

@@ -8,21 +8,18 @@ import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
-        ApprovedVerdict,
+        ApprovalCardSecretSha256,
+        CardButton,
         ConversationKind,
         Deleted,
         Edited,
-        HeldOffVerdict,
-        InputFieldId,
         PinName,
         PlatformName,
         PostEndpoint,
-        ProposedCorrectionVerdict,
         ReceivedText,
         ServerAssignedMessageId,
         SourceMessageId,
         UserSaid,
-        VerdictOnShownMessage,
         encodePostEndpoint;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
@@ -141,7 +138,7 @@ final translatedEvents = <AdmissibleEvent>[
     change: const Deleted(),
   ),
   joined,
-  judged(correction),
+  judged(CardButton.approve),
   PersonChoseCallSettings(
     addressInExternalSystem: addressInExternalSystem,
     containingAddress: containingAddress,
@@ -196,15 +193,11 @@ SaidOnTrajectory _saidOn(
 /// The post a verdict judges, by the id its server gave it.
 final judgedPost = ServerAssignedMessageId.parse('card-1')!;
 
-/// A proposed correction, whose input is what the person typed.
-final correction = ProposedCorrectionVerdict({
-  InputFieldId.parse('note')!: ReceivedText.withBadCharactersReplaced(
-    'typed-by-the-person',
-  ),
-});
+/// The sha256 of the secret the pressed button brought back.
+final secretSha256 = ApprovalCardSecretSha256.parse('5e' * 32)!;
 
-/// A verdict on [judgedPost], as [verdict].
-ShownMessageJudged judged(VerdictOnShownMessage verdict) => ShownMessageJudged(
+/// A verdict on [judgedPost], given by pressing [button].
+ShownMessageJudged judged(CardButton button) => ShownMessageJudged(
   addressInExternalSystem: addressInExternalSystem,
   containingAddress: containingAddress,
   addressedTo: bot,
@@ -212,7 +205,8 @@ ShownMessageJudged judged(VerdictOnShownMessage verdict) => ShownMessageJudged(
   from: from,
   key: key,
   to: judgedPost,
-  verdict: verdict,
+  approvalCardSecretSha256: secretSha256,
+  button: button,
 );
 
 /// The mission and trajectory [everyDecision]'s decisions name.
@@ -236,15 +230,11 @@ List<AdmissionDecision> everyDecision(DecidedBy by) {
           translatedEvent: about,
           trajectory: trajectory,
         ),
-    for (final verdict in [
-      const ApprovedVerdict(),
-      const HeldOffVerdict(),
-      correction,
-    ])
+    for (final button in CardButton.values)
       ShownMessageJudgedOnTrajectory(
         event,
         by: by,
-        translatedEvent: judged(verdict),
+        translatedEvent: judged(button),
         trajectory: trajectory,
       ),
     JoinIntoMission(event, by: by, translatedEvent: joined, mission: mission),
