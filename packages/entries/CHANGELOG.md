@@ -26,6 +26,16 @@ is_relayed_event_vocabulary ^0.13.0 and is_refusal_vocabulary ^0.2.0:
   `Refusal`, not a `String`, and `RefusalHoldingNoSentText` is gone.
 - Platforms are names, not a closed set, and a post endpoint is a platform
   and its pins.
+- A person's verdict on a post the agent showed them is its own admission,
+  `ShownMessageJudgedOnTrajectory`, since a verdict now names the post by
+  the id its server gave it (`ServerAssignedMessageId`), not a message said
+  earlier. Its wire is unchanged: the translated event and `trajectory`.
+- For followers of trajectories, a verdict reads as
+  `VerdictGoesOnTrajectory`: the trajectory, `from`, `to` (the post's
+  server-given id) and the verdict's kind (`ShownMessageVerdictKind`:
+  approved, held off or a proposed correction). A correction's inputs are
+  what the person typed, and stay unread. Both readers refuse a verdict
+  whose `from`, `to` or verdict shape is not one they read.
 
 ## 0.37.0
 

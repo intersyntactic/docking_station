@@ -8,17 +8,21 @@ import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
+        ApprovedVerdict,
         ConversationKind,
         Deleted,
         Edited,
+        HeldOffVerdict,
         InputFieldId,
         PinName,
         PlatformName,
         PostEndpoint,
         ProposedCorrectionVerdict,
         ReceivedText,
+        ServerAssignedMessageId,
         SourceMessageId,
         UserSaid,
+        VerdictOnShownMessage,
         encodePostEndpoint;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
@@ -137,20 +141,7 @@ final translatedEvents = <AdmissibleEvent>[
     change: const Deleted(),
   ),
   joined,
-  ShownMessageJudged(
-    addressInExternalSystem: addressInExternalSystem,
-    containingAddress: containingAddress,
-    addressedTo: bot,
-    postEndpoint: postEndpoint,
-    from: from,
-    key: key,
-    to: message,
-    verdict: ProposedCorrectionVerdict({
-      InputFieldId.parse('note')!: ReceivedText.withBadCharactersReplaced(
-        'not yet',
-      ),
-    }),
-  ),
+  judged(correction),
   PersonChoseCallSettings(
     addressInExternalSystem: addressInExternalSystem,
     containingAddress: containingAddress,
@@ -202,6 +193,28 @@ SaidOnTrajectory _saidOn(
   startsTurn: startsTurn,
 );
 
+/// The post a verdict judges, by the id its server gave it.
+final judgedPost = ServerAssignedMessageId.parse('card-1')!;
+
+/// A proposed correction, whose input is what the person typed.
+final correction = ProposedCorrectionVerdict({
+  InputFieldId.parse('note')!: ReceivedText.withBadCharactersReplaced(
+    'typed-by-the-person',
+  ),
+});
+
+/// A verdict on [judgedPost], as [verdict].
+ShownMessageJudged judged(VerdictOnShownMessage verdict) => ShownMessageJudged(
+  addressInExternalSystem: addressInExternalSystem,
+  containingAddress: containingAddress,
+  addressedTo: bot,
+  postEndpoint: postEndpoint,
+  from: from,
+  key: key,
+  to: judgedPost,
+  verdict: verdict,
+);
+
 /// The mission and trajectory [everyDecision]'s decisions name.
 final everyDecisionMission = MissionId.parse(_b)!;
 final everyDecisionTrajectory = TrajectoryId.parse(_c)!;
@@ -223,6 +236,17 @@ List<AdmissionDecision> everyDecision(DecidedBy by) {
           translatedEvent: about,
           trajectory: trajectory,
         ),
+    for (final verdict in [
+      const ApprovedVerdict(),
+      const HeldOffVerdict(),
+      correction,
+    ])
+      ShownMessageJudgedOnTrajectory(
+        event,
+        by: by,
+        translatedEvent: judged(verdict),
+        trajectory: trajectory,
+      ),
     JoinIntoMission(event, by: by, translatedEvent: joined, mission: mission),
     JoinStartsMission(
       event,

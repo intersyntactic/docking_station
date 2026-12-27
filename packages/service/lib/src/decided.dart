@@ -196,7 +196,8 @@ final class DecidedSoFar {
           how: chose.how,
         );
       case SaidOnTrajectory(:final trajectory) ||
-          EventAboutEarlierMessageOnTrajectory(:final trajectory):
+          EventAboutEarlierMessageOnTrajectory(:final trajectory) ||
+          ShownMessageJudgedOnTrajectory(:final trajectory):
         on = trajectory;
       case SaidStartsTrajectory(:final mission, :final trajectoryMakeup):
         final started = on = TrajectoryId.parse(entry.hex)!;

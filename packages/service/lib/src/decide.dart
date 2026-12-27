@@ -102,7 +102,7 @@ AdmissionDecision decide(
       };
     case ShownMessageJudged():
       return switch (decided.trajectoryOf(addressInExternalSystem)) {
-        final trajectory? => EventAboutEarlierMessageOnTrajectory(
+        final trajectory? => ShownMessageJudgedOnTrajectory(
           event,
           by: by,
           translatedEvent: admissible,

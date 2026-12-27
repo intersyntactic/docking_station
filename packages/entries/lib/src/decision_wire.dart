@@ -45,7 +45,8 @@ import 'refusal.dart';
           json
             ..['trajectoryMakeup'] = trajectoryMakeup
             ..['startsTurn'] = true;
-        case EventAboutEarlierMessageOnTrajectory(:final trajectory):
+        case EventAboutEarlierMessageOnTrajectory(:final trajectory) ||
+            ShownMessageJudgedOnTrajectory(:final trajectory):
           json['trajectory'] = trajectory.hex;
         case JoinIntoMission(:final mission):
           json['mission'] = mission.hex;
@@ -310,6 +311,14 @@ EventAdmittedToMission? _admitted(
         event,
         by: by,
         translatedEvent: about,
+        trajectory: trajectory,
+      );
+    case final ShownMessageJudged judged:
+      if (trajectory == null || !exactly({'trajectory'})) return null;
+      return ShownMessageJudgedOnTrajectory(
+        event,
+        by: by,
+        translatedEvent: judged,
         trajectory: trajectory,
       );
     case final ActorsJoinedAddress joined:

@@ -8,7 +8,12 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show PinName, PlatformName, PostEndpoint, encodePostEndpoint;
+    show
+        PinName,
+        PlatformName,
+        PostEndpoint,
+        VerdictOnShownMessage,
+        encodePostEndpoint;
 
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
@@ -96,6 +101,22 @@ void main() {
             expect(on.trajectory, trajectory, reason: reason);
             expect(on.event, event);
             expect(on.by, full.by);
+          case ShownMessageJudgedOnTrajectory(
+            :final trajectory,
+            :final event,
+            :final translatedEvent,
+          ):
+            final verdict =
+                narrow as VerdictGoesOnTrajectory<JsonObject, JsonObject>;
+            expect(verdict.trajectory, trajectory, reason: reason);
+            expect(verdict.event, event);
+            expect(verdict.by, full.by);
+            expect(verdict.from, translatedEvent.from);
+            expect(verdict.to, translatedEvent.to);
+            expect(
+              verdict.verdict.shape,
+              translatedEvent.verdict.toJson().raw('shape'),
+            );
           case JoinAdmitted():
             final joins = narrow as EventJoinsMission<JsonObject, JsonObject>;
             expect(joins.mission, switch (full) {
@@ -147,6 +168,7 @@ void main() {
     expect(seen, {
       TrajectoryStarts<JsonObject, JsonObject>,
       EventGoesOnTrajectory<JsonObject, JsonObject>,
+      VerdictGoesOnTrajectory<JsonObject, JsonObject>,
       EventJoinsMission<JsonObject, JsonObject>,
       EventNotAdmittedRead<JsonObject, JsonObject>,
       MissionEndedRead<JsonObject, JsonObject>,
@@ -724,5 +746,58 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('a verdict kind is each verdict shape is_conversation_vocabulary '
+      'writes, and no other', () {
+    expect({
+      for (final kind in ShownMessageVerdictKind.values) kind.shape,
+    }, VerdictOnShownMessage.shapeNames);
+  });
+
+  test('a verdict whose `from`, `to` or verdict shape is not one this reads '
+      'is refused by both readers', () {
+    final verdicts = [
+      for (final decision in everyDecision(DecidedBy.rules))
+        if (decision is ShownMessageJudgedOnTrajectory) decision,
+    ];
+    expect(verdicts, hasLength(3));
+    final (kind, body) = encodeDecision(verdicts.first);
+    final written =
+        jsonDecode(utf8.decode(body)) as Map<String, Object?>; // cast-ok: test
+    final translated =
+        written['translatedEvent'] as Map<String, Object?>; // cast-ok: test
+    for (final broken in <Map<String, Object?>>[
+      {...translated, 'from': 'not an actor'},
+      {...translated, 'to': ''},
+      {
+        ...translated,
+        'verdict': {'shape': 'ShrugVerdict'},
+      },
+    ]) {
+      final json = {...written, 'translatedEvent': broken};
+      expect(
+        decodeDecision(kind, Uint8List.fromList(utf8.encode(jsonEncode(json)))),
+        isNull,
+        reason: '$broken',
+      );
+      expect(
+        _read(_raw(kind.name, json)),
+        isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>(),
+        reason: '$broken',
+      );
+    }
+  });
+
+  test('a proposed correction reads as its kind, and none of what the '
+      'person typed reaches the follower', () {
+    final correction = everyDecision(DecidedBy.rules)
+        .whereType<ShownMessageJudgedOnTrajectory>()
+        .last;
+    final read = _read(
+      _entry(correction),
+    ) as VerdictGoesOnTrajectory<JsonObject, JsonObject>;
+    expect(read.verdict, ShownMessageVerdictKind.proposedCorrection);
+    expect('${read.from}${read.to}${read.verdict}', isNot(contains('typed')));
   });
 }

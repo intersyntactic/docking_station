@@ -27,7 +27,7 @@ import 'dart:typed_data';
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
-    show DecidedBy, EntryId, MissionId, TrajectoryId;
+    show ActorId, DecidedBy, EntryId, MissionId, TrajectoryId;
 
 import 'package:is_refusal_vocabulary/is_refusal_vocabulary.dart';
 // The case of a translated event alone: the package's main library also
@@ -37,7 +37,11 @@ import 'package:is_relayed_event_vocabulary/translated_event_case.dart';
 // The post endpoint alone: the package's main library also decodes what
 // people said, which the flight director must never load.
 import 'package:is_conversation_vocabulary/post_endpoint.dart'
-    show AddressInExternalSystem, PostEndpoint, decodePostEndpoint;
+    show
+        AddressInExternalSystem,
+        PostEndpoint,
+        ServerAssignedMessageId,
+        decodePostEndpoint;
 
 import 'call_settings_chosen.dart';
 import 'event_entry.dart';
@@ -116,6 +120,47 @@ final class EventGoesOnTrajectory<M, T>
   final ObjectId event;
   final DecidedBy by;
   final TrajectoryId trajectory;
+}
+
+/// The entry admits [event], a person's verdict, onto [trajectory]: [from]
+/// judged the post the agent showed them whose server-given id is [to], as
+/// [verdict]. Only the verdict's kind is read: a proposed correction's
+/// inputs are what the person typed, and stay unread.
+final class VerdictGoesOnTrajectory<M, T>
+    extends DecisionReadForTrajectoryFollowers<M, T> {
+  const VerdictGoesOnTrajectory({
+    required this.event,
+    required this.by,
+    required this.trajectory,
+    required this.from,
+    required this.to,
+    required this.verdict,
+  });
+
+  final ObjectId event;
+  final DecidedBy by;
+  final TrajectoryId trajectory;
+  final ActorId from;
+  final ServerAssignedMessageId to;
+  final ShownMessageVerdictKind verdict;
+}
+
+/// Which verdict a person gave on a post they were shown, by the verdict's
+/// `shape`, and nothing else of it.
+enum ShownMessageVerdictKind {
+  approved('ApprovedVerdict'),
+  heldOff('HeldOffVerdict'),
+  proposedCorrection('ProposedCorrectionVerdict');
+
+  const ShownMessageVerdictKind(this.shape);
+
+  /// The verdict's `shape`, as is_conversation_vocabulary writes it.
+  final String shape;
+
+  static final _byShape = {for (final kind in values) kind.shape: kind};
+
+  /// The kind [shape] names; null for any other string.
+  static ShownMessageVerdictKind? parse(String shape) => _byShape[shape];
 }
 
 /// The entry admits [event] into [mission] and starts no trajectory: a
@@ -229,6 +274,9 @@ enum TrajectoryFollowersSentence implements RefusableSentence {
   ),
   closeAsAdmission(
     'a close is a `trajectory-closed` entry, never an admission',
+  ),
+  verdictNotRead(
+    'a verdict whose `from`, `to` or `verdict` shape is not one this reads',
   );
 
   const TrajectoryFollowersSentence(this.sentence);
@@ -406,6 +454,34 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
   };
 }
 
+/// The verdict [json]'s `translatedEvent` holds, as its `from`, `to` and
+/// the `shape` of its `verdict` alone; null when any is not one this reads.
+VerdictGoesOnTrajectory<M, T>? _verdict<M, T>(
+  JsonObject json,
+  ObjectId event,
+  DecidedBy by,
+  TrajectoryId trajectory,
+) {
+  final translated = JsonObject.parse(json.raw('translatedEvent'));
+  if (translated == null) return null;
+  final from = _id(translated, 'from', ActorId.parse);
+  final to = _id(translated, 'to', ServerAssignedMessageId.parse);
+  final verdict = switch (JsonObject.parse(translated.raw('verdict'))
+      ?.raw('shape')) {
+    final String shape => ShownMessageVerdictKind.parse(shape),
+    _ => null,
+  };
+  if (from == null || to == null || verdict == null) return null;
+  return VerdictGoesOnTrajectory(
+    event: event,
+    by: by,
+    trajectory: trajectory,
+    from: from,
+    to: to,
+    verdict: verdict,
+  );
+}
+
 /// [json]'s [field], read by [parse]; null when it isn't one.
 T? _id<T>(JsonObject json, String field, T? Function(String) parse) =>
     switch (json.raw(field)) {
@@ -569,8 +645,19 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
           TrajectoryFollowersSentence.changeOrVerdictOnNoTrajectory,
         );
       }
-      return unlessExactly(AdmissionFields.changeOrVerdictOnTrajectory) ??
-          EventGoesOnTrajectory(event: event, by: by, trajectory: trajectory);
+      if (unlessExactly(AdmissionFields.changeOrVerdictOnTrajectory)
+          case final notExactly?) {
+        return notExactly;
+      }
+      if (eventCase != TranslatedEventCase.shownMessageJudged) {
+        return EventGoesOnTrajectory(
+          event: event,
+          by: by,
+          trajectory: trajectory,
+        );
+      }
+      return _verdict(json, event, by, trajectory) ??
+          unreadable(TrajectoryFollowersSentence.verdictNotRead);
 
     // A join, into a mission or starting one, and never a trajectory.
     case TranslatedEventCase.actorsJoinedAddress:

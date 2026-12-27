@@ -181,6 +181,7 @@ sealed class EventAdmittedToMission extends AdmissionDecision
     JoinStartsMission() => translatedEvent.postEndpoint,
     SaidOnTrajectory() ||
     EventAboutEarlierMessageOnTrajectory() ||
+    ShownMessageJudgedOnTrajectory() ||
     JoinIntoMission() => null,
   };
 
@@ -191,11 +192,12 @@ sealed class EventAdmittedToMission extends AdmissionDecision
   EventKey get key => translatedEvent.key;
   ActorId? get from => translatedEvent.from;
 
-  /// The message it says, changes or judges; null for a join.
+  /// The message it says or changes; null for a join, and for a verdict,
+  /// which names the post judged by the id its server gave it.
   SourceMessageId? get message => switch (translatedEvent) {
     MessageSaid(:final message) => message,
     EventAboutEarlierMessage(:final earlierMessage) => earlierMessage,
-    ActorsJoinedAddress() => null,
+    ShownMessageJudged() || ActorsJoinedAddress() => null,
   };
 }
 
@@ -266,8 +268,8 @@ final class SaidStartsTrajectory extends MessageSaidAdmitted {
   bool get startsTurn => true;
 }
 
-/// A change to, or a verdict on, a message said earlier, on [trajectory],
-/// the one already at its address. It never starts one.
+/// A change to a message said earlier, or a settings choice, on
+/// [trajectory], the one already at its address. It never starts one.
 ///
 ///     ..., "trajectory": <id>
 final class EventAboutEarlierMessageOnTrajectory
@@ -281,6 +283,23 @@ final class EventAboutEarlierMessageOnTrajectory
 
   @override
   final EventAboutEarlierMessage translatedEvent;
+  final TrajectoryId trajectory;
+}
+
+/// A person's verdict on a post the agent showed them, on [trajectory], the
+/// one open at its address. It never starts one.
+///
+///     ..., "trajectory": <id>
+final class ShownMessageJudgedOnTrajectory extends EventAdmittedToMission {
+  const ShownMessageJudgedOnTrajectory(
+    super.event, {
+    required super.by,
+    required this.translatedEvent,
+    required this.trajectory,
+  });
+
+  @override
+  final ShownMessageJudged translatedEvent;
   final TrajectoryId trajectory;
 }
 
