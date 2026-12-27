@@ -774,6 +774,18 @@ void main() {
         ...translated,
         'verdict': {'shape': 'ShrugVerdict'},
       },
+      {
+        ...translated,
+        'verdict': {'shape': 'ApprovedVerdict', 'inputs': <String, Object?>{}},
+      },
+      {
+        ...translated,
+        'verdict': {'shape': 'ProposedCorrectionVerdict'},
+      },
+      {
+        ...translated,
+        'verdict': {'shape': 'ProposedCorrectionVerdict', 'inputs': 'x'},
+      },
     ]) {
       final json = {...written, 'translatedEvent': broken};
       expect(

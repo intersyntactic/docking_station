@@ -455,7 +455,9 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
 }
 
 /// The verdict [json]'s `translatedEvent` holds, as its `from`, `to` and
-/// the `shape` of its `verdict` alone; null when any is not one this reads.
+/// the `shape` of its `verdict`; null when any is not one this reads. The
+/// verdict holds exactly the fields its shape has, as `decodeDecision`
+/// reads it, and a proposed correction's `inputs` is an object left unread.
 VerdictGoesOnTrajectory<M, T>? _verdict<M, T>(
   JsonObject json,
   ObjectId event,
@@ -466,12 +468,22 @@ VerdictGoesOnTrajectory<M, T>? _verdict<M, T>(
   if (translated == null) return null;
   final from = _id(translated, 'from', ActorId.parse);
   final to = _id(translated, 'to', ServerAssignedMessageId.parse);
-  final verdict = switch (JsonObject.parse(translated.raw('verdict'))
-      ?.raw('shape')) {
+  final verdictJson = JsonObject.parse(translated.raw('verdict'));
+  final verdict = switch (verdictJson?.raw('shape')) {
     final String shape => ShownMessageVerdictKind.parse(shape),
     _ => null,
   };
-  if (from == null || to == null || verdict == null) return null;
+  final exactlyItsFields = switch (verdict) {
+    ShownMessageVerdictKind.approved ||
+    ShownMessageVerdictKind.heldOff => verdictJson?.keys.length == 1,
+    ShownMessageVerdictKind.proposedCorrection =>
+      verdictJson?.keys.length == 2 &&
+          JsonObject.parse(verdictJson?.raw('inputs')) != null,
+    null => false,
+  };
+  if (from == null || to == null || verdict == null || !exactlyItsFields) {
+    return null;
+  }
   return VerdictGoesOnTrajectory(
     event: event,
     by: by,
