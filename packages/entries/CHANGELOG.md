@@ -6,6 +6,27 @@ Versions 0.3.0 to 0.30.0 were published as
 the docking_station_api repo; versions up to 0.3.0 were published as
 `is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
 
+## 0.38.0
+
+Breaking, for r5, on is_conversation_vocabulary ^0.17.0,
+is_relayed_event_vocabulary ^0.13.0 and is_refusal_vocabulary ^0.2.0:
+- A relay records one entry for each event it translated, so a decision,
+  an admission and a settings choice name their event by that entry's hash
+  alone, `"event": <hex>`, an `ObjectId`. `DeliveryItem` and the
+  `position` field are gone, as is the `eventNotADeliveryItem` reason
+  (now `eventNotAnEntry`).
+- Decision format 5 and settings-choice format 3. Each reader refuses
+  every earlier format, and an entry with a `position`.
+- `TranslatorFoundNothing` and its `translator-found-nothing` reason are
+  gone: a relay writes no entry for a delivery it found nothing in.
+  `RelayedEventUnreadable` is an entry of the relay's that the docking
+  station can't read.
+- Refusals are is_refusal_vocabulary's sealed `Refusal`, made only from
+  this package's fixed words. `UnreadableForTrajectoryFollowers.why` is a
+  `Refusal`, not a `String`, and `RefusalHoldingNoSentText` is gone.
+- Platforms are names, not a closed set, and a post endpoint is a platform
+  and its pins.
+
 ## 0.37.0
 
 Breaking, on is_model_vocabulary ^0.10.0, is_conversation_vocabulary

@@ -40,7 +40,7 @@ import 'package:is_conversation_vocabulary/post_endpoint.dart'
     show AddressInExternalSystem, PostEndpoint, decodePostEndpoint;
 
 import 'call_settings_chosen.dart';
-import 'delivery_item.dart';
+import 'event_entry.dart';
 import 'decision_format.dart';
 import 'operator_name.dart';
 import 'refusal.dart';
@@ -83,8 +83,8 @@ final class TrajectoryStarts<M, T>
     required this.postEndpoint,
   });
 
-  /// The event admitted: its delivery entry and its position there.
-  final DeliveryItem event;
+  /// The event admitted: the relay's entry that holds it.
+  final ObjectId event;
   final DecidedBy by;
   final TrajectoryId trajectory;
   final MissionId mission;
@@ -113,7 +113,7 @@ final class EventGoesOnTrajectory<M, T>
     required this.trajectory,
   });
 
-  final DeliveryItem event;
+  final ObjectId event;
   final DecidedBy by;
   final TrajectoryId trajectory;
 }
@@ -128,13 +128,13 @@ final class EventJoinsMission<M, T>
     required this.mission,
   });
 
-  final DeliveryItem event;
+  final ObjectId event;
   final DecidedBy by;
   final MissionId mission;
 }
 
 /// An `event-not-admitted-to-mission` entry: nothing came of its event.
-/// Only its format, `event`, `position` and `by` are checked.
+/// Only its format, `event` and `by` are checked.
 final class EventNotAdmittedRead<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
   const EventNotAdmittedRead();
@@ -198,10 +198,10 @@ enum TrajectoryFollowersSentence implements RefusableSentence {
   decisionFormatNotRead('`$decisionFormatField` is not a format this reads'),
   byNotWhoDecided('`by` is not who decided'),
   notACloseByAnOperator('not a close by an operator'),
-  eventNotADeliveryItem('`event` and `position` are not a delivery item'),
+  eventNotAnEntry('`event` is not an entry hash'),
   rulesVersionReadAsDecision('a rules version read as a decision'),
   settingsChoiceReadAsDecision('a settings choice read as a decision'),
-  notAMissionEnded('not a mission ended: `event`, `position`, `by`, `mission`'),
+  notAMissionEnded('not a mission ended: `event`, `by`, `mission`'),
   notACloseAPersonAskedFor('not a close a person asked for'),
   noCaseThisReads('`translatedEvent` names no case this reads'),
   trajectoryNotAnId('`trajectory` is not an id'),
@@ -237,8 +237,8 @@ enum TrajectoryFollowersSentence implements RefusableSentence {
   final String sentence;
 }
 
-/// The fields an admission of each shape has, beside `event`, `position`,
-/// `by` and `translatedEvent`, as `decodeDecision` reads each case. Its
+/// The fields an admission of each shape has, beside `event`, `by` and
+/// `translatedEvent`, as `decodeDecision` reads each case. Its
 /// sentence, when an entry has others, is built from these constants alone.
 enum AdmissionFields implements RefusableSentence {
   onTrajectory({'trajectory', 'startsTurn'}),
@@ -264,7 +264,7 @@ enum AdmissionFields implements RefusableSentence {
 
   @override
   String get sentence =>
-      'not exactly `event`, `position`, `by`, `translatedEvent`, '
+      'not exactly `event`, `by`, `translatedEvent`, '
       '${fields.map((f) => '`$f`').join(', ')}';
 }
 
@@ -368,9 +368,9 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
     return _closedByOperator(by, json) ??
         unreadable(TrajectoryFollowersSentence.notACloseByAnOperator);
   }
-  final event = DeliveryItem.readFields(json);
+  final event = eventEntryIn(json);
   if (event == null) {
-    return unreadable(TrajectoryFollowersSentence.eventNotADeliveryItem);
+    return unreadable(TrajectoryFollowersSentence.eventNotAnEntry);
   }
 
   return switch (kind) {
@@ -395,7 +395,7 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
       'mission',
       MissionId.parse,
     )) {
-      final mission? when json.keys.length == 4 => MissionEndedRead(
+      final mission? when json.keys.length == 3 => MissionEndedRead(
         mission: mission,
       ),
       _ => unreadable(TrajectoryFollowersSentence.notAMissionEnded),
@@ -430,7 +430,7 @@ TrajectoryClosedRead<M, T>? _closedBecausePersonAsked<M, T>(JsonObject json) {
       eventCase == null ||
       TranslatedEventCase.parse(eventCase) !=
           TranslatedEventCase.personAskedToCloseTrajectory ||
-      json.keys.length != 6) {
+      json.keys.length != 5) {
     return null;
   }
   return TrajectoryClosedRead(trajectory: trajectory, mission: mission);
@@ -458,7 +458,7 @@ TrajectoryClosedRead<M, T>? _closedByOperator<M, T>(
 
 DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
   EntryId entry,
-  DeliveryItem event,
+  ObjectId event,
   DecidedBy by,
   JsonObject json,
   M Function(JsonObject json) trajectoryMakeup,
@@ -469,7 +469,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
 
   UnreadableForTrajectoryFollowers<M, T>? unlessExactly(AdmissionFields shape) {
     final fields = shape.fields;
-    if (json.keys.length == 4 + fields.length && fields.every(json.has)) {
+    if (json.keys.length == 3 + fields.length && fields.every(json.has)) {
       return null;
     }
     return UnreadableForTrajectoryFollowers(Refusal.because(shape));

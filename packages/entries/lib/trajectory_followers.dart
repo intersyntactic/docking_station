@@ -4,6 +4,6 @@
 library;
 
 export 'src/call_settings_chosen.dart';
-export 'src/delivery_item.dart';
+export 'src/event_entry.dart';
 export 'src/refusal.dart' show DockingStationPart;
 export 'src/trajectory_followers.dart';

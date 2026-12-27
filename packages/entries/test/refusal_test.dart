@@ -22,7 +22,7 @@ import 'decision_wire_test.dart' show event, makeup, said, translatedEvents;
 const _sent = 'SENT-TEXT-7f3a';
 
 final _choice = CallSettingsChosen(
-  event: DeliveryItem.first(ObjectId.parse('a' * 64)!),
+  event: ObjectId.parse('a' * 64)!,
   chooser: ActorId.parse('teams:t/p')!,
   settings: ModelAndAccount(
     account: Account.parse('nick-claude-personal')!,

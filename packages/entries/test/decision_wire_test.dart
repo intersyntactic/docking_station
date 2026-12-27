@@ -32,7 +32,7 @@ import 'package:is_node_vocabulary/is_node_vocabulary.dart'
 import 'package:test/test.dart';
 
 final _a = 'a' * 64, _b = 'b' * 64, _c = 'c' * 64;
-final event = DeliveryItem(ObjectId.parse(_a)!, 2);
+final event = ObjectId.parse(_a)!;
 final addressInExternalSystem = AddressInExternalSystem.parse(
   'teams:19:x;messageid=1',
 )!;
@@ -250,7 +250,6 @@ List<AdmissionDecision> everyDecision(DecidedBy by) {
       addressInExternalSystem: addressInExternalSystem,
       key: key,
     ),
-    TranslatorFoundNothing(event, by: by),
     RelayedEventUnreadable(event, by: by),
     DuplicateEvent(
       event,
@@ -339,8 +338,8 @@ void main() {
     expect(entry.$1, DockingStationEntryKind.eventAdmittedToMission);
     expect(
       _text(entry),
-      '{"decisionFormat":4,'
-      '"event":"$_a","position":2,"by":"rules","translatedEvent":{'
+      '{"decisionFormat":5,'
+      '"event":"$_a","by":"rules","translatedEvent":{'
       '"addressInExternalSystem":"teams:19:x;messageid=1",'
       '"addressedTo":"teams:t/bot:app","byAPerson":"said-by-a-person",'
       '"case":"message-said","containingAddress":"teams:19:x",'
@@ -464,15 +463,15 @@ void main() {
         by: DecidedBy.rules,
         addressInExternalSystem: addressInExternalSystem,
         key: key,
-        of: DeliveryItem.first(ObjectId.parse(_b)!),
+        of: ObjectId.parse(_b)!,
       ),
     );
     expect(entry.$1, DockingStationEntryKind.eventNotAdmittedToMission);
     expect(
       _text(entry),
-      '{"decisionFormat":4,"event":"$_a","position":2,"by":"rules","why":"duplicate-event",'
+      '{"decisionFormat":5,"event":"$_a","by":"rules","why":"duplicate-event",'
       '"addressInExternalSystem":"teams:19:x;messageid=1","key":"message:1",'
-      '"of":{"event":"$_b","position":0}}',
+      '"of":"$_b"}',
     );
   });
 
@@ -488,7 +487,7 @@ void main() {
     expect(entry.$1, DockingStationEntryKind.trajectoryClosed);
     expect(
       _text(entry),
-      '{"decisionFormat":4,"by":"person","trajectory":"$_c","mission":"$_b",'
+      '{"decisionFormat":5,"by":"person","trajectory":"$_c","mission":"$_b",'
       '"operator":"nick","reason":"clearing test trajectories"}',
     );
     expect(
@@ -523,7 +522,6 @@ void main() {
         (jsonDecode(_text(encodeDecision(decision))) as Map)['why'] as String;
     expect(
       [
-        why(TranslatorFoundNothing(event, by: DecidedBy.rules)),
         why(RelayedEventUnreadable(event, by: DecidedBy.rules)),
         for (final decline in [
           AddressNotAdmittedToMission.new,
@@ -542,7 +540,6 @@ void main() {
           ),
       ],
       [
-        'translator-found-nothing',
         'relayed-event-unreadable',
         'address-not-admitted-to-mission',
         'said-starts-no-turn',
@@ -613,9 +610,8 @@ void main() {
       'byAPerson': 'not-known',
     };
     final good = {
-      'decisionFormat': 4,
+      'decisionFormat': 5,
       'event': _a,
-      'position': 2,
       'by': 'rules',
       'translatedEvent': translatedEvent,
       'trajectory': _c,
@@ -647,16 +643,15 @@ void main() {
     expect(decodeDecision(joinKind, bytes(join)), isNotNull);
     final closeAskedJson = encodeTranslatedEvent(closeAsked).asUncheckedMap();
     final closed = {
-      'decisionFormat': 4,
+      'decisionFormat': 5,
       'event': _a,
-      'position': 2,
       'by': 'rules',
       'translatedEvent': closeAskedJson,
       'trajectory': _c,
       'mission': _b,
     };
     final byOperator = {
-      'decisionFormat': 4,
+      'decisionFormat': 5,
       'by': 'person',
       'trajectory': _c,
       'mission': _b,
@@ -803,9 +798,8 @@ void main() {
         DockingStationEntryKind.eventNotAdmittedToMission,
         {
           'event': _a,
-          'position': 2,
           'by': 'rules',
-          'why': 'translator-found-nothing',
+          'why': 'relayed-event-unreadable',
           'key': 'k',
         },
       ),
@@ -815,7 +809,7 @@ void main() {
       ),
       (
         DockingStationEntryKind.eventNotAdmittedToMission,
-        {'event': _a, 'why': 'translator-found-nothing'},
+        {'event': _a, 'why': 'relayed-event-unreadable'},
       ),
       (DockingStationEntryKind.missionEnded, {'event': _a, 'by': 'rules'}),
       (
@@ -832,7 +826,7 @@ void main() {
       ),
       (
         Kind.parse('event')!,
-        {'event': _a, 'by': 'rules', 'why': 'translator-found-nothing'},
+        {'event': _a, 'by': 'rules', 'why': 'relayed-event-unreadable'},
       ),
       // A close is never admitted, and only a close closes a trajectory.
       (

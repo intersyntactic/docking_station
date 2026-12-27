@@ -22,6 +22,6 @@ library;
 export 'src/call_settings_chosen.dart';
 export 'src/decision.dart';
 export 'src/decision_wire.dart';
-export 'src/delivery_item.dart';
+export 'src/event_entry.dart';
 export 'src/operator_name.dart';
 export 'src/refusal.dart' show DockingStationPart;
