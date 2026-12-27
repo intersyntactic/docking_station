@@ -148,16 +148,20 @@ final class _Logbook {
   List<Entry> recordDelivery(
     List<Map<String, Object?>> items, {
     String source = 'teams',
-  }) => [
-    for (final (kind, body) in encodeRelayedTranslations(
-      RelayedEvent(
-        source: RelayedEventSource.parse(source)!,
-        bytes: Uint8List.fromList(utf8.encode(jsonEncode(items))),
-      ),
-      Translations.of([for (final what in items) _translate(what)])!,
-    ))
-      add(kind.name, null, body),
-  ];
+  }) => switch (encodeRelayedTranslations(
+    RelayedEvent(
+      source: RelayedEventSource.parse(source)!,
+      bytes: Uint8List.fromList(utf8.encode(jsonEncode(items))),
+    ),
+    Translations.of([for (final what in items) _translate(what)])!,
+  )) {
+    EntriesToWrite(:final entries) => [
+      for (final (kind, body) in entries) add(kind.name, null, body),
+    ],
+    TranslationNamesAnotherPlatform(:final item) => throw StateError(
+      'item $item names a platform other than $source',
+    ),
+  };
 
   /// The start entry, as setup writes it: with no previous, and the first
   /// thing a decision names as previous.
@@ -550,7 +554,9 @@ void main() {
   test('a delivery from a source not in its config is never received, so '
       'never decided', () async {
     final logbook = _Logbook();
-    logbook.recordEvent({'said': 'hi', 'key': 'x'}, source: 'elsewhere');
+    // Its relay vouches only for its own platform, so its body is never
+    // reached: the station doesn't subscribe to its kind.
+    logbook.add('elsewhere-event', null, utf8.encode('{}'));
     await _runToEnd(logbook);
 
     expect(logbook.sent, isEmpty);
