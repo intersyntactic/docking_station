@@ -23,8 +23,9 @@ import 'package:is_logbook_client/is_logbook_client.dart'
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show Kind, SenderWritableKind;
-// The translations alone: the package's other readers parse a delivery's
-// evidence, what an outsider sent, which the docking station never reads.
+// A relay's entry holds one translated event and never what an outsider
+// sent.
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show DecidedBy;
 import 'package:is_relayed_event_vocabulary/relayed_translation.dart';
 
 import 'decide.dart';
@@ -43,12 +44,12 @@ final class LogbookNoRestartChanges implements Exception {
   String toString() => 'LogbookNoRestartChanges: $why';
 }
 
-/// Why [runDockingStation] stopped at the delivery [entry]: its head is in
+/// Why [runDockingStation] stopped at the relay's entry [entry]: it is in
 /// [format], newer than [newestThisReads], the newest this build reads. The
-/// head may be good, so nothing from it or after it is decided; a build
+/// entry may be good, so nothing from it or after it is decided; a build
 /// that reads [format] decides it, and what follows, from the logbook.
-final class RelayedHeadNewerThanThisReads implements Exception {
-  const RelayedHeadNewerThanThisReads({
+final class RelayedTranslationNewerThanThisReads implements Exception {
+  const RelayedTranslationNewerThanThisReads({
     required this.entry,
     required this.format,
     required this.newestThisReads,
@@ -60,7 +61,7 @@ final class RelayedHeadNewerThanThisReads implements Exception {
 
   @override
   String toString() =>
-      'RelayedHeadNewerThanThisReads: the delivery ${entry.hex} has head '
+      'RelayedTranslationNewerThanThisReads: the entry ${entry.hex} is in '
       'format $format; this build reads up to $newestThisReads';
 }
 
@@ -83,14 +84,12 @@ Set<Kind> kindsTheDockingStationReads({
 /// should: the caller treats a return as the logbook going away.
 ///
 /// It reads the logbook from its start, subscribing with [subscribe] to the
-/// relayed deliveries of [sources], each the entries of that source's kind,
+/// relayed events of [sources], each the entries of that source's kind,
 /// its decisions, the rules versions and its start entry, the one entry of
-/// [startKind]. A delivery's relay recorded its translations in it, one for
-/// each event the delivery held; the docking station reads only those,
-/// never the evidence beside them. Each translation is a delivery item,
-/// named by the entry and its position, and each decision is taken into a
+/// [startKind]. A relay records one entry for each event it translated, so
+/// an event is named by its entry, and each decision is taken into a
 /// [DecidedSoFar]. Once the subscription has caught up and at least one rules
-/// version is in, each item after the start entry with no
+/// version is in, each relay's entry after the start entry with no
 /// decision is decided under [missions] and [turns], in order, and sent with
 /// [send], naming the decision before it as previous, or the start entry for
 /// the first; so is each event after that, as it comes. A settings choice
@@ -107,11 +106,10 @@ Set<Kind> kindsTheDockingStationReads({
 ///
 /// The start entry is written once, at setup, by whoever sets the docking
 /// station up, never by the docking station: two of them starting at once
-/// would each write one. A delivery before it is never decided. A delivery
-/// whose head is broken under a format this reads is decided as one
-/// [RelayedEventUnreadable] at position 0, and noted. One whose head is in
-/// a newer format stops it with a [RelayedHeadNewerThanThisReads], before
-/// anything from it is decided. With no start entry
+/// would each write one. A relay's entry before it is never decided. One
+/// broken under a format this reads is decided [RelayedEventUnreadable], and
+/// noted. One in a newer format stops it with a
+/// [RelayedTranslationNewerThanThisReads], before it is decided. With no start entry
 /// yet, nothing is decided until one comes. A second start entry, or a decision before the
 /// first, stops it: there is one start entry, and nothing resets what was
 /// decided.
@@ -162,10 +160,9 @@ Future<void> runDockingStation({
   final decided = DecidedSoFar();
   // The start entry, once it has come.
   ObjectId? start;
-  // Each delivery item after the start entry read but not yet decided, with
-  // its translation, in the logbook's order, and for a delivery whose head
-  // couldn't be read, why, to note once it is decided.
-  final waiting = <DeliveryItem, (Translation, String?)>{};
+  // Each relay's entry after the start entry read but not yet decided, as
+  // read, in the logbook's order.
+  final waiting = <ObjectId, _EntryReadOrRefused>{};
 
   // Sends [body] after the decisions' tip, [what] naming it in a stop.
   // Null when another docking station has written first: what it wrote
@@ -203,15 +200,17 @@ Future<void> runDockingStation({
         continue;
       }
       if (waiting.isEmpty) return;
-      final MapEntry(key: event, value: (translation, unreadableWhy)) =
-          waiting.entries.first;
-      final decision = decide(
-        event,
-        translation,
-        decided,
-        missions: missions,
-        turns: turns,
-      );
+      final MapEntry(key: event, value: read) = waiting.entries.first;
+      final decision = switch (read) {
+        _Read(:final translation) => decide(
+          event,
+          translation.event,
+          decided,
+          missions: missions,
+          turns: turns,
+        ),
+        _Refused() => RelayedEventUnreadable(event, by: DecidedBy.rules),
+      };
       final (kind, body) = encodeDecision(decision);
       final entry = await sendAfterTip(
         kind,
@@ -222,11 +221,14 @@ Future<void> runDockingStation({
       if (entry == null) return;
       decided.take(entry, decision);
       waiting.remove(event);
-      // Noted once, as decided: a relay on the head format this reads never
-      // writes such a head. A relay on an older one does, so relays move to
-      // a new head format before the station that reads only it starts.
-      if (unreadableWhy != null) {
-        note('ERROR: $event: $unreadableWhy; decided relayed-event-unreadable');
+      // Noted once, as decided: a relay on the format this reads never
+      // writes such an entry. A relay on an older one does, so relays move to
+      // a new format before the station that reads only it starts.
+      if (read case _Refused(:final why)) {
+        note(
+          'ERROR: ${event.hex}: it could not be read: $why; '
+          'decided relayed-event-unreadable',
+        );
       }
     }
   }
@@ -264,15 +266,9 @@ Future<void> runDockingStation({
         }
         decided.takeChoice(id, choice);
       case Entry(:final id, :final kind) when eventKinds.contains(kind):
-        // A delivery before the start entry is never decided.
+        // A relay's entry before the start entry is never decided.
         if (start == null) break;
-        for (final (position, (translation, why)) in _translations(
-          id,
-          kind,
-          item.body,
-        ).indexed) {
-          waiting[DeliveryItem(id, position)] = (translation, why);
-        }
+        waiting[id] = _readRelayed(id, kind, item.body);
       case Entry(:final id, :final kind) when kind == startKind:
         if (start != null) {
           throw LogbookNoRestartChanges(
@@ -312,32 +308,40 @@ Future<void> runDockingStation({
   }
 }
 
-/// The translations the relay recorded in the delivery [entry] of [kind],
-/// in order, each with null; or, when its head is broken under a format
-/// this reads, a single [Unreadable] with why, to be noted once it is
-/// decided. A head in a newer format throws [RelayedHeadNewerThanThisReads]:
-/// it may be good, so nothing is decided from it. The evidence after the
-/// head is never read.
-List<(Translation, String?)> _translations(
-  ObjectId entry,
-  Kind kind,
-  Uint8List body,
-) => switch (RelayedTranslation.read(entry, kind, body)) {
-  null => throw StateError('$kind was subscribed to but is no delivery kind'),
-  EntryRead(value: final read) => [
-    for (final translation in read.translations.items) (translation, null),
-  ],
-  // Its message holds none of the sender's text.
-  EntryRefused(:final refusal) => [
-    (const Unreadable(), 'its head could not be read: ${refusal.message}'),
-  ],
-  EntryHeadNewerThanThisReads(:final format, :final newestThisReads) =>
-    throw RelayedHeadNewerThanThisReads(
-      entry: entry,
-      format: format,
-      newestThisReads: newestThisReads,
-    ),
-};
+/// A relay's entry as read: its one translated event, or why it can't be.
+sealed class _EntryReadOrRefused {
+  const _EntryReadOrRefused();
+}
+
+final class _Read extends _EntryReadOrRefused {
+  const _Read(this.translation);
+  final RelayedTranslation translation;
+}
+
+final class _Refused extends _EntryReadOrRefused {
+  const _Refused(this.why);
+
+  /// The refusal's message, which holds none of the sender's text.
+  final String why;
+}
+
+/// The relay's [entry] of [kind] as read. An entry in a newer format throws
+/// [RelayedTranslationNewerThanThisReads]: it may be good, so nothing is
+/// decided from it.
+_EntryReadOrRefused _readRelayed(ObjectId entry, Kind kind, Uint8List body) =>
+    switch (RelayedTranslation.read(entry, kind, body)) {
+      null => throw StateError(
+        '$kind was subscribed to but is no relayed kind',
+      ),
+      EntryRead(:final value) => _Read(value),
+      EntryRefused(:final refusal) => _Refused(refusal.message),
+      EntryFormatNewerThanThisReads(:final format, :final newestThisReads) =>
+        throw RelayedTranslationNewerThanThisReads(
+          entry: entry,
+          format: format,
+          newestThisReads: newestThisReads,
+        ),
+    };
 
 /// Writes [line] to standard error, where the service manager's journal
 /// keeps it.

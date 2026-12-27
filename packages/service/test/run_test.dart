@@ -33,17 +33,11 @@ import 'package:test/test.dart';
 final ann = ActorId.parse('teams:t/p')!;
 final chat = AddressInExternalSystem.parse('teams:chat')!;
 
-/// The delivery entry a decision was decided at; every decision these tests
+/// The relay's entry a decision was decided at; every decision these tests
 /// send has one.
 extension on AdmissionDecision {
   ObjectId get event => switch (this) {
-    DecidedAtEvent(:final event) => event.entry,
-    _ => throw StateError('$this was decided at no event'),
-  };
-
-  /// Where in its delivery entry's list of translations.
-  int get position => switch (this) {
-    DecidedAtEvent(:final event) => event.position,
+    DecidedAtEvent(:final event) => event,
     _ => throw StateError('$this was decided at no event'),
   };
 }
@@ -141,28 +135,29 @@ final class _Logbook {
   }
 
   /// A delivery of one event from [source], whose bytes are [what] as JSON,
-  /// recorded as its relay records it: with [_translate]'s translation of it.
-  Entry recordEvent(Map<String, Object?> what, {String source = 'teams'}) =>
-      recordDelivery([what], source: source);
+  /// recorded as its relay records it: one entry, of [_translate]'s
+  /// translation of it.
+  Entry recordEvent(Map<String, Object?> what, {String source = 'teams'}) {
+    final [entry] = recordDelivery([what], source: source);
+    return entry;
+  }
 
   /// A delivery of [items] from [source], one event each, recorded as its
-  /// relay records it: with [_translate]'s translation of each, in order.
-  Entry recordDelivery(
+  /// relay records it: an entry for each item [_translate] translates, in
+  /// order, and none for the rest.
+  List<Entry> recordDelivery(
     List<Map<String, Object?>> items, {
     String source = 'teams',
-  }) {
-    final (kind, body) = encodeRelayedDelivery(
+  }) => [
+    for (final (kind, body) in encodeRelayedTranslations(
       RelayedEvent(
         source: RelayedEventSource.parse(source)!,
-        receivedAt: DateTime.utc(2026, 11, 16),
         bytes: Uint8List.fromList(utf8.encode(jsonEncode(items))),
       ),
-      translations: Translations.of([
-        for (final what in items) _translate(what),
-      ])!,
-    );
-    return add(kind.name, null, body);
-  }
+      Translations.of([for (final what in items) _translate(what)])!,
+    ))
+      add(kind.name, null, body),
+  ];
 
   /// The start entry, as setup writes it: with no previous, and the first
   /// thing a decision names as previous.
@@ -359,7 +354,7 @@ PersonChoseCallSettings _chose(String model, String key) =>
 /// The entry [_chose] owes once admitted at [event].
 CallSettingsChosen _choiceAt(ObjectId event, String model) =>
     CallSettingsChosen(
-      event: DeliveryItem.first(event),
+      event: event,
       chooser: ann,
       settings: ModelAndAccount(
         account: _account,
@@ -371,7 +366,7 @@ CallSettingsChosen _choiceAt(ObjectId event, String model) =>
 
 SaidStartsTrajectory _startsChat(ObjectId event, String key) =>
     SaidStartsTrajectory(
-      DeliveryItem.first(event),
+      event,
       by: DecidedBy.rules,
       translatedEvent: MessageSaid(
         addressInExternalSystem: chat,
@@ -495,7 +490,7 @@ void main() {
     final a = logbook.recordEvent({'said': 'again', 'key': 'a'});
     logbook.beforeNextSend = () => logbook.decideElsewhere(
       SaidStartsNoTurn(
-        DeliveryItem.first(a.id),
+        a.id,
         by: DecidedBy.rules,
         addressInExternalSystem: chat,
         key: EventKey.parse('a')!,
@@ -561,10 +556,11 @@ void main() {
     expect(logbook.sent, isEmpty);
   });
 
-  test('a delivery of several events decides each, in order, each naming '
-      'its position', () async {
+  test('a delivery of several events is an entry for each its relay '
+      'translated, each decided in order; what it found nothing in or could '
+      'not read leaves no entry and no decision', () async {
     final logbook = _Logbook();
-    final d = logbook.recordDelivery([
+    final [one, two] = logbook.recordDelivery([
       {'said': 'one', 'key': 'a'},
       {'typing': true},
       {'unreadable': true},
@@ -576,74 +572,51 @@ void main() {
     final decisions = [for (final (_, decision) in logbook.sent) decision];
     expect(
       [for (final decision in decisions) decision.event],
-      [d.id, d.id, d.id, d.id],
+      [one.id, two.id],
     );
-    expect([for (final decision in decisions) decision.position], [0, 1, 2, 3]);
     expect(decisions[0], isA<SaidStartsTrajectory>());
-    expect(decisions[1], isA<TranslatorFoundNothing>());
-    expect(decisions[2], isA<RelayedEventUnreadable>());
-    expect(decisions[3], isA<SaidOnTrajectory>());
-    // The relay marked one unreadable: nothing to note here.
+    expect(decisions[1], isA<SaidOnTrajectory>());
     expect(notes.where((n) => n.startsWith('ERROR')), isEmpty);
   });
 
-  test('a delivery whose relay found nothing to admit is decided so', () async {
-    final logbook = _Logbook();
-    final x = logbook.recordEvent({'typing': true});
-    await _runToEnd(logbook);
-
-    final [(_, decision)] = logbook.sent;
-    expect(decision, isA<TranslatorFoundNothing>());
-    expect((decision.event, decision.position), (x.id, 0));
-  });
-
-  test('a delivery its relay marked unreadable is decided unreadable, and '
-      'what comes after it is decided as ever', () async {
-    final logbook = _Logbook();
-    final a = logbook.recordEvent({'said': 'hello', 'key': 'a'});
-    final x = logbook.recordEvent({'unreadable': true});
-    final b = logbook.recordEvent({'said': 'again', 'key': 'b'});
-    await _runToEnd(logbook);
-
-    final decisions = [for (final (_, d) in logbook.sent) d];
-    expect(decisions.map((d) => d.event), [a.id, x.id, b.id]);
-    expect(decisions[1], isA<RelayedEventUnreadable>());
-    expect(decisions[2], isA<SaidOnTrajectory>());
-  });
-
-  test('a delivery whose head can\'t be read is decided unreadable at '
-      'position 0, once, with an error line, and its evidence is never '
-      'read', () async {
+  test('an entry that can\'t be read is decided unreadable, once, with an '
+      'error line holding none of its text, and what comes after it is '
+      'decided as ever', () async {
     final logbook = _Logbook();
     final x = logbook.add(
       'teams-event',
       null,
-      utf8.encode('{"receivedAt":"2026-11-16T00:00:00.000Z"}\nnot read'),
+      utf8.encode('{"translationFormat":5,"event":"not read"}'),
     );
+    final b = logbook.recordEvent({'said': 'again', 'key': 'b'});
     final notes = <String>[];
     await _runToEnd(logbook, notes: notes);
 
-    final [(_, decision)] = logbook.sent;
-    expect(decision, isA<RelayedEventUnreadable>());
-    expect((decision.event, decision.position), (x.id, 0));
+    final decisions = [for (final (_, d) in logbook.sent) d];
+    expect(decisions.map((d) => d.event), [x.id, b.id]);
+    expect(decisions[0], isA<RelayedEventUnreadable>());
+    expect(decisions[1], isA<SaidStartsTrajectory>());
     final errors = notes.where((n) => n.startsWith('ERROR')).toList();
     expect(errors, hasLength(1));
     expect(
       errors.single,
       allOf(
-        startsWith('ERROR: ${x.id.hex}#0: its head could not be read'),
+        startsWith('ERROR: ${x.id.hex}: it could not be read'),
         endsWith('; decided relayed-event-unreadable'),
         isNot(contains('not read')),
       ),
     );
   });
 
-  group('a delivery whose head is in a newer format than this reads', () {
-    final newer = utf8.encode('{"headFormat":5,"somethingNew":true}\nnot read');
-    Matcher stopsAt(ObjectId entry) => isA<RelayedHeadNewerThanThisReads>()
-        .having((e) => e.entry, 'entry', entry)
-        .having((e) => e.format, 'format', 5)
-        .having((e) => e.newestThisReads, 'newestThisReads', 4);
+  group('an entry in a newer format than this reads', () {
+    final newer = utf8.encode(
+      '{"translationFormat":6,"somethingNew":"not read"}',
+    );
+    Matcher stopsAt(ObjectId entry) =>
+        isA<RelayedTranslationNewerThanThisReads>()
+            .having((e) => e.entry, 'entry', entry)
+            .having((e) => e.format, 'format', 6)
+            .having((e) => e.newestThisReads, 'newestThisReads', 5);
 
     test(
       'met while catching up, stops it before anything is decided',
@@ -839,7 +812,7 @@ void main() {
       final b = logbook.recordEvent({'said': 'again', 'key': 'b'});
       logbook.beforeNextSend = () => logbook.decideElsewhere(
         SaidStartsNoTurn(
-          DeliveryItem.first(b.id),
+          b.id,
           by: DecidedBy.rules,
           addressInExternalSystem: chat,
           key: EventKey.parse('b')!,
@@ -862,7 +835,7 @@ void main() {
       logbook
         ..decideElsewhere(
           EventAboutEarlierMessageOnTrajectory(
-            DeliveryItem.first(chose.id),
+            chose.id,
             by: DecidedBy.rules,
             translatedEvent: _chose('gpt-6.2-sol', 'b'),
             trajectory: started,
@@ -943,7 +916,7 @@ void main() {
       expect(
         admitted,
         isA<EventAboutEarlierMessageOnTrajectory>()
-            .having((a) => a.event, 'event', DeliveryItem.first(chose.id))
+            .having((a) => a.event, 'event', chose.id)
             .having(
               (a) => a.trajectory.hex,
               'trajectory',
@@ -958,11 +931,7 @@ void main() {
       expect(started, isA<SaidStartsTrajectory>());
       expect(
         after,
-        isA<SaidOnTrajectory>().having(
-          (s) => s.event,
-          'event',
-          DeliveryItem.first(later.id),
-        ),
+        isA<SaidOnTrajectory>().having((s) => s.event, 'event', later.id),
       );
 
       final [(choiceId, choice)] = logbook.choices;
@@ -987,7 +956,7 @@ void main() {
         isA<SettingsChoiceHasNoTrajectory>().having(
           (s) => s.event,
           'event',
-          DeliveryItem.first(chose.id),
+          chose.id,
         ),
       ]);
       expect(logbook.sentChoices, isEmpty);
@@ -1002,7 +971,7 @@ void main() {
       final trajectory = TrajectoryId.parse(logbook.decisionEntries.first.hex)!;
       logbook.decideElsewhere(
         EventAboutEarlierMessageOnTrajectory(
-          DeliveryItem.first(chose.id),
+          chose.id,
           by: DecidedBy.rules,
           translatedEvent: _chose('gpt-6.2-sol', 'b'),
           trajectory: trajectory,
@@ -1024,7 +993,7 @@ void main() {
       final trajectory = TrajectoryId.parse(logbook.decisionEntries.first.hex)!;
       logbook.decideElsewhere(
         EventAboutEarlierMessageOnTrajectory(
-          DeliveryItem.first(chose.id),
+          chose.id,
           by: DecidedBy.rules,
           translatedEvent: _chose('gpt-6.2-sol', 'b'),
           trajectory: trajectory,
@@ -1050,7 +1019,7 @@ void main() {
       final trajectory = TrajectoryId.parse(logbook.decisionEntries.first.hex)!;
       logbook.decideElsewhere(
         EventAboutEarlierMessageOnTrajectory(
-          DeliveryItem.first(chose.id),
+          chose.id,
           by: DecidedBy.rules,
           translatedEvent: _chose('gpt-6.2-sol', 'b'),
           trajectory: trajectory,

@@ -83,7 +83,7 @@ void main() {
     );
     final decided = DecidedSoFar();
     final events = [for (final name in 'ABCD'.split('')) _hash(name)];
-    final ofs = <DeliveryItem>[];
+    final ofs = <ObjectId>[];
     for (final (i, event) in events.indexed) {
       final decision = _decideAt(
         event,
@@ -97,7 +97,7 @@ void main() {
     }
     // A third copy is where naming the copy before shows: two copies name
     // the first either way.
-    final first = DeliveryItem.first(events[0]);
+    final first = events[0];
     expect(ofs, [first, first, first]);
   });
 
@@ -251,7 +251,7 @@ void main() {
     decided.take(
       _hash('end'),
       MissionEnded(
-        DeliveryItem.first(_hash('asked to end')),
+        _hash('asked to end'),
         by: DecidedBy.person,
         mission: mission,
       ),
@@ -558,10 +558,4 @@ AdmissionDecision _decideAt(
   DecidedSoFar decided, {
   required DecidesWhichAddressStartsAMission missions,
   required TurnRule turns,
-}) => decide(
-  DeliveryItem.first(event),
-  Translated(translated),
-  decided,
-  missions: missions,
-  turns: turns,
-);
+}) => decide(event, translated, decided, missions: missions, turns: turns);

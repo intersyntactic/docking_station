@@ -2,11 +2,10 @@
 
 The docking station is the core piece that lets the outside world into
 trajectories. Something outside, such as Teams, sends bytes unasked. Its
-relay translates each delivery and records it in the logbook as one entry:
-its translations, one for each event it held, then the evidence they came
-from. The docking station reads the translations from the logbook in order
-and decides, for each event, whether it comes in and where it goes. It never
-reads the evidence.
+relay translates each delivery and records one entry in the logbook for
+each event it found: the translated event and the hash of the bytes it came
+from, never the bytes. The docking station reads those entries in order and
+decides, for each event, whether it comes in and where it goes.
 
 It is the flight director's opposite. The flight director decides what leaves a trajectory
 for the world. The docking station decides what comes into one. On the way
@@ -50,17 +49,15 @@ Adding a source is a line there, a sender-table line for its relay and a
 ## How a relay takes part: it translates, and decides nothing
 
 A relay, such as the Teams relay, runs its source's translator
-(`TranslatesRelayedEvents`) on each delivery and records the translations
-with the evidence. Each translation is a translated event, nothing to admit,
-or unreadable. The docking station decides each one, named by the delivery
-entry and its position in the list, and the relay never learns where
-anything went. The cases a translated event names are in
+(`TranslatesRelayedEvents`) on each delivery and records an entry for each
+translated event. What it found nothing in, or couldn't read, leaves no
+entry. The docking station decides each entry, named by its hash, and the
+relay never learns where anything went. The cases a translated event names are in
 is_relayed_event_vocabulary.
 
 A translator keeps nothing from one delivery to the next: bytes in,
-translations out. A relay's delivery entry is a head line (its format, when
-it arrived and the translations) and then the evidence, and the docking
-station reads the head alone. A decision that needs an earlier event, such
+translations out. A relay's entry holds no clock and no stranger's bytes,
+so the same delivery translated again writes the same entries. A decision that needs an earlier event, such
 as naming a quoted person, is the docking station's to make from what it
 has read in logbook order.
 
