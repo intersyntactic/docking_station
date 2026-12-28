@@ -127,7 +127,7 @@ Future<int> runDockingStationCommand(
     );
   } on LogbookNoRestartChanges catch (e) {
     return abort(e.why, 65);
-  } on RelayedHeadNewerThanThisReads catch (e) {
+  } on RelayedTranslationNewerThanThisReads catch (e) {
     return abort('stopped until a newer build is deployed: $e', 69);
   }
   return abort('stopped: the logbook\'s subscription ended', 1);

@@ -10,12 +10,16 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, SourceMessageId;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show Kind, SenderWritableKind;
+import 'package:is_refusal_vocabulary/is_refusal_vocabulary.dart' show Refusal;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show DecidedBy, MissionId, TrajectoryId;
 
 import 'decision.dart';
-import 'delivery_item.dart';
+
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
+
+import 'event_entry.dart';
 import 'decision_format.dart';
 import 'operator_name.dart';
 import 'refusal.dart';
@@ -24,7 +28,7 @@ import 'refusal.dart';
 (SenderWritableKind, Uint8List) encodeDecision(AdmissionDecision decision) {
   final json = <String, Object?>{
     decisionFormatField: decisionFormatWritten,
-    if (decision case DecidedAtEvent(:final event)) ...event.toFields(),
+    if (decision case DecidedAtEvent(:final event)) eventField: event.hex,
     'by': decision.by.name,
   };
   switch (decision) {
@@ -41,7 +45,8 @@ import 'refusal.dart';
           json
             ..['trajectoryMakeup'] = trajectoryMakeup
             ..['startsTurn'] = true;
-        case EventAboutEarlierMessageOnTrajectory(:final trajectory):
+        case EventAboutEarlierMessageOnTrajectory(:final trajectory) ||
+            ShownMessageJudgedOnTrajectory(:final trajectory):
           json['trajectory'] = trajectory.hex;
         case JoinIntoMission(:final mission):
           json['mission'] = mission.hex;
@@ -84,11 +89,10 @@ import 'refusal.dart';
       }
       switch (decision) {
         case DuplicateEvent(:final of):
-          json['of'] = of.toJson();
+          json['of'] = of.hex;
         case ChangeToUnadmittedMessage(:final message):
           json['message'] = message.value;
-        case TranslatorFoundNothing() ||
-            RelayedEventUnreadable() ||
+        case RelayedEventUnreadable() ||
             AddressNotAdmittedToMission() ||
             SaidStartsNoTurn() ||
             JudgedMessageHasNoTrajectory() ||
@@ -121,7 +125,6 @@ String _why(EventNotAdmittedToMission declined) =>
 
 /// Why an event was not admitted, as the `why` field writes it.
 enum _NotAdmittedWhy {
-  translatorFoundNothing('translator-found-nothing'),
   relayedEventUnreadable('relayed-event-unreadable'),
   duplicateEvent('duplicate-event'),
   addressNotAdmittedToMission('address-not-admitted-to-mission'),
@@ -144,7 +147,6 @@ enum _NotAdmittedWhy {
 
   static _NotAdmittedWhy of(EventNotAdmittedToMission declined) =>
       switch (declined) {
-        TranslatorFoundNothing() => translatorFoundNothing,
         RelayedEventUnreadable() => relayedEventUnreadable,
         DuplicateEvent() => duplicateEvent,
         AddressNotAdmittedToMission() => addressNotAdmittedToMission,
@@ -174,7 +176,7 @@ AdmissionDecision? decodeDecision(Kind kind, Uint8List body) {
   if (kind == DockingStationEntryKind.trajectoryClosed && !json.has('event')) {
     return _closedByOperator(by, json);
   }
-  final event = DeliveryItem.readFields(json);
+  final event = eventEntryIn(json);
   if (event == null) return null;
   if (kind == DockingStationEntryKind.eventAdmittedToMission) {
     return _admitted(event, by, json);
@@ -184,7 +186,7 @@ AdmissionDecision? decodeDecision(Kind kind, Uint8List body) {
   }
   if (kind == DockingStationEntryKind.missionEnded) {
     final mission = _read(json.raw('mission'), MissionId.parse);
-    if (mission == null || json.keys.length != 4) return null;
+    if (mission == null || json.keys.length != 3) return null;
     return MissionEnded(event, by: by, mission: mission);
   }
   if (kind == DockingStationEntryKind.trajectoryClosed) {
@@ -194,7 +196,7 @@ AdmissionDecision? decodeDecision(Kind kind, Uint8List body) {
 }
 
 TrajectoryClosedBecausePersonAsked? _closed(
-  DeliveryItem event,
+  ObjectId event,
   DecidedBy by,
   JsonObject json,
 ) {
@@ -204,7 +206,7 @@ TrajectoryClosedBecausePersonAsked? _closed(
   if (translatedEvent is! PersonAskedToCloseTrajectory ||
       trajectory == null ||
       mission == null ||
-      json.keys.length != 6) {
+      json.keys.length != 5) {
     return null;
   }
   return TrajectoryClosedBecausePersonAsked(
@@ -244,7 +246,7 @@ AddressedEvent? _translatedEvent(JsonObject json) {
   try {
     return decodeTranslatedEvent(
       JsonObject.parse(json.raw('translatedEvent')) ??
-          (throw refused(DockingStationPart.translatedEvent)),
+          (throw Refusal.of(DockingStationPart.translatedEvent)),
     );
   } on FormatException {
     return null;
@@ -257,14 +259,14 @@ DecidedBy? _decidedBy(String name) => DecidedBy.values.asNameMap()[name];
 /// The admission [json] writes: each case's fields, and only those, for the
 /// one kind of event that case holds. Any other combination is null.
 EventAdmittedToMission? _admitted(
-  DeliveryItem event,
+  ObjectId event,
   DecidedBy by,
   JsonObject json,
 ) {
-  // The case's own fields are these, beside `event`, `position`, `by` and
+  // The case's own fields are these, beside `event`, `by` and
   // `translatedEvent`.
   bool exactly(Set<String> fields) =>
-      json.keys.length == 4 + fields.length && fields.every(json.has);
+      json.keys.length == 3 + fields.length && fields.every(json.has);
   final trajectory = _read(json.raw('trajectory'), TrajectoryId.parse);
   final trajectoryMakeup = JsonObject.parse(json.raw('trajectoryMakeup'));
   final startsTurn = json.raw('startsTurn');
@@ -311,6 +313,14 @@ EventAdmittedToMission? _admitted(
         translatedEvent: about,
         trajectory: trajectory,
       );
+    case final ShownMessageJudged judged:
+      if (trajectory == null || !exactly({'trajectory'})) return null;
+      return ShownMessageJudgedOnTrajectory(
+        event,
+        by: by,
+        translatedEvent: judged,
+        trajectory: trajectory,
+      );
     case final ActorsJoinedAddress joined:
       if (_read(json.raw('mission'), MissionId.parse) case final mission?
           when exactly({'mission'})) {
@@ -351,7 +361,7 @@ EventAdmittedToMission? _admitted(
 }
 
 EventNotAdmittedToMission? _notAdmitted(
-  DeliveryItem event,
+  ObjectId event,
   DecidedBy by,
   JsonObject json,
 ) {
@@ -359,7 +369,6 @@ EventNotAdmittedToMission? _notAdmitted(
   if (why == null) return null;
   // The reasons with no address: the event never became one.
   final unaddressed = switch (why) {
-    _NotAdmittedWhy.translatorFoundNothing => TranslatorFoundNothing.new,
     _NotAdmittedWhy.relayedEventUnreadable => RelayedEventUnreadable.new,
     _NotAdmittedWhy.duplicateEvent ||
     _NotAdmittedWhy.addressNotAdmittedToMission ||
@@ -370,7 +379,7 @@ EventNotAdmittedToMission? _notAdmitted(
     _NotAdmittedWhy.changeToUnadmittedMessage => null,
   };
   if (unaddressed != null) {
-    return json.keys.length == 4 ? unaddressed(event, by: by) : null;
+    return json.keys.length == 3 ? unaddressed(event, by: by) : null;
   }
   final addressInExternalSystem = _read(
     json.raw('addressInExternalSystem'),
@@ -379,12 +388,11 @@ EventNotAdmittedToMission? _notAdmitted(
   final key = _read(json.raw('key'), EventKey.parse);
   if (addressInExternalSystem == null || key == null) return null;
   switch (why) {
-    case _NotAdmittedWhy.translatorFoundNothing ||
-        _NotAdmittedWhy.relayedEventUnreadable:
+    case _NotAdmittedWhy.relayedEventUnreadable:
       return null;
     case _NotAdmittedWhy.duplicateEvent:
-      final of = DeliveryItem.fromJson(json.raw('of'));
-      if (of == null || json.keys.length != 7) return null;
+      final of = _read(json.raw('of'), ObjectId.parse);
+      if (of == null || json.keys.length != 6) return null;
       return DuplicateEvent(
         event,
         by: by,
@@ -394,7 +402,7 @@ EventNotAdmittedToMission? _notAdmitted(
       );
     case _NotAdmittedWhy.changeToUnadmittedMessage:
       final message = _read(json.raw('message'), SourceMessageId.parse);
-      if (message == null || json.keys.length != 7) return null;
+      if (message == null || json.keys.length != 6) return null;
       return ChangeToUnadmittedMessage(
         event,
         by: by,
@@ -403,7 +411,7 @@ EventNotAdmittedToMission? _notAdmitted(
         message: message,
       );
     case _NotAdmittedWhy.addressNotAdmittedToMission:
-      if (json.keys.length != 6) return null;
+      if (json.keys.length != 5) return null;
       return AddressNotAdmittedToMission(
         event,
         by: by,
@@ -411,7 +419,7 @@ EventNotAdmittedToMission? _notAdmitted(
         key: key,
       );
     case _NotAdmittedWhy.saidStartsNoTurn:
-      if (json.keys.length != 6) return null;
+      if (json.keys.length != 5) return null;
       return SaidStartsNoTurn(
         event,
         by: by,
@@ -419,7 +427,7 @@ EventNotAdmittedToMission? _notAdmitted(
         key: key,
       );
     case _NotAdmittedWhy.judgedMessageHasNoTrajectory:
-      if (json.keys.length != 6) return null;
+      if (json.keys.length != 5) return null;
       return JudgedMessageHasNoTrajectory(
         event,
         by: by,
@@ -427,7 +435,7 @@ EventNotAdmittedToMission? _notAdmitted(
         key: key,
       );
     case _NotAdmittedWhy.settingsChoiceHasNoTrajectory:
-      if (json.keys.length != 6) return null;
+      if (json.keys.length != 5) return null;
       return SettingsChoiceHasNoTrajectory(
         event,
         by: by,
@@ -435,7 +443,7 @@ EventNotAdmittedToMission? _notAdmitted(
         key: key,
       );
     case _NotAdmittedWhy.closeAskedForTrajectoryNotOpenAtAddress:
-      if (json.keys.length != 6) return null;
+      if (json.keys.length != 5) return null;
       return CloseAskedForTrajectoryNotOpenAtAddress(
         event,
         by: by,

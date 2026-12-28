@@ -34,7 +34,8 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
 
-import 'delivery_item.dart';
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
+
 import 'operator_name.dart';
 
 /// The kinds of entry the docking station's programs send: a decision per
@@ -123,8 +124,8 @@ sealed class AdmissionDecision {
 
 /// A decision about the event at [event].
 sealed class DecidedAtEvent implements AdmissionDecision {
-  /// The event decided: its delivery entry and its position there.
-  DeliveryItem get event;
+  /// The event decided: the relay's entry that holds it.
+  ObjectId get event;
 }
 
 /// [event], translated as [translatedEvent], admitted to a mission. The case
@@ -138,7 +139,7 @@ sealed class DecidedAtEvent implements AdmissionDecision {
 ///
 /// The entry, of kind `event-admitted-to-mission`:
 ///
-///     {"event": <hex>, "position": <n>, "by": <who>,
+///     {"event": <hex>, "by": <who>,
 ///      "translatedEvent": <translated event>,
 ///      ...the case's own fields}
 ///
@@ -166,7 +167,7 @@ sealed class EventAdmittedToMission extends AdmissionDecision
   const EventAdmittedToMission(this.event, {required super.by});
 
   @override
-  final DeliveryItem event;
+  final ObjectId event;
 
   AdmissibleEvent get translatedEvent;
 
@@ -180,6 +181,7 @@ sealed class EventAdmittedToMission extends AdmissionDecision
     JoinStartsMission() => translatedEvent.postEndpoint,
     SaidOnTrajectory() ||
     EventAboutEarlierMessageOnTrajectory() ||
+    ShownMessageJudgedOnTrajectory() ||
     JoinIntoMission() => null,
   };
 
@@ -190,11 +192,12 @@ sealed class EventAdmittedToMission extends AdmissionDecision
   EventKey get key => translatedEvent.key;
   ActorId? get from => translatedEvent.from;
 
-  /// The message it says, changes or judges; null for a join.
+  /// The message it says or changes; null for a join, and for a verdict,
+  /// which names the post judged by the id its server gave it.
   SourceMessageId? get message => switch (translatedEvent) {
     MessageSaid(:final message) => message,
     EventAboutEarlierMessage(:final earlierMessage) => earlierMessage,
-    ActorsJoinedAddress() => null,
+    ShownMessageJudged() || ActorsJoinedAddress() => null,
   };
 }
 
@@ -265,8 +268,8 @@ final class SaidStartsTrajectory extends MessageSaidAdmitted {
   bool get startsTurn => true;
 }
 
-/// A change to, or a verdict on, a message said earlier, on [trajectory],
-/// the one already at its address. It never starts one.
+/// A change to a message said earlier, or a settings choice, on
+/// [trajectory], the one already at its address. It never starts one.
 ///
 ///     ..., "trajectory": <id>
 final class EventAboutEarlierMessageOnTrajectory
@@ -280,6 +283,23 @@ final class EventAboutEarlierMessageOnTrajectory
 
   @override
   final EventAboutEarlierMessage translatedEvent;
+  final TrajectoryId trajectory;
+}
+
+/// A person's verdict on a post the agent showed them, on [trajectory], the
+/// one open at its address. It never starts one.
+///
+///     ..., "trajectory": <id>
+final class ShownMessageJudgedOnTrajectory extends EventAdmittedToMission {
+  const ShownMessageJudgedOnTrajectory(
+    super.event, {
+    required super.by,
+    required this.translatedEvent,
+    required this.trajectory,
+  });
+
+  @override
+  final ShownMessageJudged translatedEvent;
   final TrajectoryId trajectory;
 }
 
@@ -337,12 +357,12 @@ final class JoinStartsMission extends JoinAdmitted {
 ///
 /// The entry, of kind `mission-ended`:
 ///
-///     {"event": <hex>, "position": <n>, "by": <who>, "mission": <id>}
+///     {"event": <hex>, "by": <who>, "mission": <id>}
 final class MissionEnded extends AdmissionDecision implements DecidedAtEvent {
   const MissionEnded(this.event, {required super.by, required this.mission});
 
   @override
-  final DeliveryItem event;
+  final ObjectId event;
   final MissionId mission;
 }
 
@@ -370,7 +390,7 @@ sealed class TrajectoryClosed extends AdmissionDecision {
 /// Anyone at the address may close it, so it is decided [DecidedBy.rules],
 /// and [translatedEvent] says who asked.
 ///
-///     {"event": <hex>, "position": <n>, "by": <who>,
+///     {"event": <hex>, "by": <who>,
 ///      "translatedEvent": <translated event>,
 ///      "trajectory": <id>, "mission": <id>}
 final class TrajectoryClosedBecausePersonAsked extends TrajectoryClosed
@@ -384,7 +404,7 @@ final class TrajectoryClosedBecausePersonAsked extends TrajectoryClosed
   });
 
   @override
-  final DeliveryItem event;
+  final ObjectId event;
   final PersonAskedToCloseTrajectory translatedEvent;
 }
 
@@ -420,10 +440,10 @@ final class TrajectoryClosedByOperator extends TrajectoryClosed {
 ///
 /// The entry, of kind `event-not-admitted-to-mission`:
 ///
-///     {"event": <hex>, "position": <n>, "by": <who>, "why": <case>,
+///     {"event": <hex>, "by": <who>, "why": <case>,
 ///      ...the case's own fields}
 ///
-/// `<case>` is `translator-found-nothing`, `relayed-event-unreadable`,
+/// `<case>` is `relayed-event-unreadable`,
 /// `duplicate-event`, `address-not-admitted-to-mission`,
 /// `said-starts-no-turn`, `judged-message-has-no-trajectory`,
 /// `settings-choice-has-no-trajectory`,
@@ -434,17 +454,11 @@ sealed class EventNotAdmittedToMission extends AdmissionDecision
   const EventNotAdmittedToMission(this.event, {required super.by});
 
   @override
-  final DeliveryItem event;
+  final ObjectId event;
 }
 
-/// The module's translator found nothing to admit.
-final class TranslatorFoundNothing extends EventNotAdmittedToMission {
-  const TranslatorFoundNothing(super.event, {required super.by});
-}
-
-/// The relayed event can't be read: its relay's envelope isn't what a relay
-/// records, or its module's translator said it can't read the body. Nothing of
-/// the event, nor why, is kept.
+/// The relay's entry can't be read: it isn't what a relay records. Nothing
+/// of the entry, nor why, is kept.
 final class RelayedEventUnreadable extends EventNotAdmittedToMission {
   const RelayedEventUnreadable(super.event, {required super.by});
 }
@@ -466,7 +480,7 @@ sealed class NotAdmittedKeyedEvent extends EventNotAdmittedToMission {
 
 /// [key] in [addressInExternalSystem] was decided already, at the event [of]:
 /// its relay recorded one thing twice, as two events with one key.
-/// `"of": {"event": <hex>, "position": <n>}`.
+/// `"of": <hex>`.
 final class DuplicateEvent extends NotAdmittedKeyedEvent {
   const DuplicateEvent(
     super.event, {
@@ -476,7 +490,7 @@ final class DuplicateEvent extends NotAdmittedKeyedEvent {
     required this.of,
   });
 
-  final DeliveryItem of;
+  final ObjectId of;
 }
 
 /// [addressInExternalSystem]'s mission hasn't started, and the docking

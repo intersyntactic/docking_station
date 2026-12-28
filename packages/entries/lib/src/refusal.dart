@@ -1,4 +1,5 @@
-import 'package:is_relayed_event_vocabulary/refusal.dart' show RefusablePart;
+import 'package:is_refusal_vocabulary/is_refusal_vocabulary.dart'
+    show RefusablePart;
 
 /// The parts of the docking station's own entries their decoders can
 /// refuse: a settings choice, and the parts of an admission that aren't the
@@ -8,10 +9,9 @@ enum DockingStationPart implements RefusablePart {
   choiceFormat('choiceFormat', 'a format this reads'),
   choiceFields(
     'choice',
-    'exactly `choiceFormat`, `event`, `position`, `chooser`, `settings`, '
-        '`how`',
+    'exactly `choiceFormat`, `event`, `chooser`, `settings`, `how`',
   ),
-  choiceEvent('event', 'an entry hash, with a whole number `position`'),
+  choiceEvent('event', 'an entry hash'),
   choiceChooser('chooser', 'an actor'),
   trajectoryMakeup('trajectoryMakeup', 'a JSON object'),
   trajectoryMakeupParsed('trajectoryMakeup', 'a makeup'),

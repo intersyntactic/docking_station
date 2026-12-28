@@ -2,6 +2,7 @@
 library;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show missionAddress;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show DecidedBy;
@@ -12,11 +13,10 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'decided.dart';
 import 'rules.dart';
 
-/// What the docking station decides about the event at [event], which its
-/// relay's translator recorded as [translation], given everything [decided]
-/// so far. [Unreadable] is a delivery the translator couldn't read, or one
-/// whose head the docking station couldn't; [NothingToAdmit] is one it read
-/// and found nothing in.
+/// What the docking station decides about [addressed], the event its relay
+/// recorded in the entry [event], given everything [decided] so far. An
+/// entry the docking station can't read is no event, and is decided
+/// [RelayedEventUnreadable] where it is read.
 ///
 /// In order: an event whose key was decided already is a [DuplicateEvent]. A
 /// close closes its address's trajectory. A change goes where the message it
@@ -30,22 +30,13 @@ import 'rules.dart';
 /// Every decision it makes is [DecidedBy.rules]: nothing here asks the
 /// person.
 AdmissionDecision decide(
-  DeliveryItem event,
-  Translation translation,
+  ObjectId event,
+  AddressedEvent addressed,
   DecidedSoFar decided, {
   required DecidesWhichAddressStartsAMission missions,
   required TurnRule turns,
 }) {
   const by = DecidedBy.rules;
-  final AddressedEvent addressed;
-  switch (translation) {
-    case Unreadable():
-      return RelayedEventUnreadable(event, by: by);
-    case NothingToAdmit():
-      return TranslatorFoundNothing(event, by: by);
-    case Translated(:final event):
-      addressed = event;
-  }
   final AddressedEvent(:addressInExternalSystem, :key) = addressed;
   if (decided.decidedAt(addressInExternalSystem, key) case final first?) {
     return DuplicateEvent(
@@ -111,7 +102,7 @@ AdmissionDecision decide(
       };
     case ShownMessageJudged():
       return switch (decided.trajectoryOf(addressInExternalSystem)) {
-        final trajectory? => EventAboutEarlierMessageOnTrajectory(
+        final trajectory? => ShownMessageJudgedOnTrajectory(
           event,
           by: by,
           translatedEvent: admissible,

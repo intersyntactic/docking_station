@@ -18,7 +18,9 @@ import 'package:test/test.dart';
 /// director already reads, and decodes nothing people said in a
 /// conversation. is_account_vocabulary, under it for the account a choice
 /// names, parses account and bot-pool names by one pattern and imports
-/// nothing.
+/// nothing. is_logbook_vocabulary, under is_model_vocabulary for the entries
+/// that stream a call's text, reads the logbook's own framing, which the
+/// flight director reads directly too, and decodes nothing people said.
 const _allowed = {
   'checked_json',
   'meta',
@@ -30,6 +32,8 @@ const _allowed = {
   'is_model_vocabulary',
   'is_account_vocabulary',
   'is_relayed_event_vocabulary',
+  'is_refusal_vocabulary',
+  'is_logbook_vocabulary',
 };
 
 /// is_relayed_event_vocabulary holds the translated event and its decoder,
@@ -45,21 +49,36 @@ const _allowedRelayedEventVocabularyFiles = {
 
 /// is_conversation_vocabulary also holds what people said, decoded from
 /// what strangers sent; trajectory_followers.dart may reach only its post
-/// endpoint (with its pinned fields and their names), and what that entry
-/// point exports: an address, and what a driver sends (the post's own
-/// text, checked only for being blank, and the opaque key the enforcer
-/// sets), and the closed set of reasons those refuse with, which imports
-/// nothing. None of them reads what people said.
+/// endpoint library: the endpoint, its pin and platform names (which
+/// import nothing), an address, the id a server gave a post (which imports
+/// nothing), the sha256 of an approval card's secret (which imports only
+/// is_content_id), and the closed set of reasons those refuse with, which
+/// imports nothing. None of them reads what people said.
 const _allowedConversationVocabularyFiles = {
   'post_endpoint.dart',
-  'post_endpoint_case.dart',
-  'pinned_endpoint_fields.dart',
-  'body_field_name.dart',
+  'shape_names.dart',
+  'platform_name.dart',
   'address_in_external_system.dart',
-  'send_to_address.dart',
-  'post_text.dart',
-  'grant_to_post_key.dart',
+  'approval_card_secret_sha256.dart',
   'refused.dart',
+  'server_assigned_message_id.dart',
+};
+
+/// is_logbook_vocabulary's files, each named so that one added later is read
+/// before the flight director reaches it. They parse entry kinds, user ids,
+/// which kinds each user may send, the heads of attached, decision and take
+/// bodies, and the logbook's answers to a write. The rest of a body is passed
+/// on as unread bytes.
+const _allowedLogbookVocabularyFiles = {
+  'is_logbook_vocabulary.dart',
+  'attached_body.dart',
+  'body_lines.dart',
+  'dispatch.dart',
+  'kind.dart',
+  'kinds_each_user_may_send.dart',
+  'take_body.dart',
+  'user_id.dart',
+  'write_answer.dart',
 };
 
 /// The files of this package trajectory_followers.dart may reach: itself,
@@ -69,7 +88,7 @@ const _allowedConversationVocabularyFiles = {
 const _allowedOwnFiles = {
   'trajectory_followers.dart',
   'call_settings_chosen.dart',
-  'delivery_item.dart',
+  'event_entry.dart',
   'operator_name.dart',
   'decision_format.dart',
   'refusal.dart',
@@ -173,6 +192,15 @@ void main() {
       relayedEvent.difference(_allowedRelayedEventVocabularyFiles),
       isEmpty,
       reason: '$relayedEvent',
+    );
+    final logbook = seen
+        .where((f) => packageOf(f) == 'is_logbook_vocabulary')
+        .map((f) => f.pathSegments.last)
+        .toSet();
+    expect(
+      logbook.difference(_allowedLogbookVocabularyFiles),
+      isEmpty,
+      reason: '$logbook',
     );
   });
 }

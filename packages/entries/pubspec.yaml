@@ -2,7 +2,7 @@ name: is_docking_station_entries
 description: >-
   The logbook entries the docking station writes: its
   admission decisions and settings choices, and how each is encoded.
-version: 0.37.0
+version: 0.38.0
 repository: https://github.com/intersyntactic/docking_station
 issue_tracker: https://github.com/intersyntactic/docking_station/issues
 
@@ -12,25 +12,25 @@ resolution: workspace
 
 dependencies:
   checked_json: ^0.7.6
-  # trajectory_followers.dart takes ObjectId from here alone, so the flight
-  # director that imports it reaches no logbook code at all.
+  # Where trajectory_followers.dart takes ObjectId from.
   is_content_id: ^0.2.1
   # Addresses and where posts go, declared there alone, so every package
   # shares one type.
-  is_conversation_vocabulary: ^0.14.0
-  is_logbook_vocabulary: ^0.11.0
+  is_conversation_vocabulary: ^0.17.0
+  is_logbook_vocabulary: ^0.12.0
   # A settings choice's model, account and effort, spelled as the flight
-  # director and flight_rules spell them.
-  is_model_vocabulary: ^0.10.0
-  # The translated event an admission carries, a settings choice's parts and
-  # the refusal types. Not re-exported: a package that names these types
+  # director and flight_rules spell them. Through it trajectory_followers.dart
+  # reaches is_logbook_vocabulary, whose files the import test names.
+  is_model_vocabulary: ^0.11.1
+  # The refusal every decoder here throws.
+  is_refusal_vocabulary: ^0.2.0
+  # The translated event an admission carries and a settings choice's parts.
+  # Not re-exported: a package that names these types
   # depends on the vocabulary itself.
-  is_relayed_event_vocabulary: ^0.12.0
+  is_relayed_event_vocabulary: ^0.13.0
   is_node_vocabulary: ^0.1.0
 
 dev_dependencies:
-  analyzer: ^14.7.0
   is_account_vocabulary: ^0.2.0
-  is_web_address_vocabulary: ^0.4.2
   lints: ^6.1.0
   test: ^1.33.0

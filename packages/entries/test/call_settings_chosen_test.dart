@@ -18,10 +18,10 @@ import 'package:test/test.dart';
 final _a = 'a' * 64, _b = 'b' * 64, _c = 'c' * 64;
 
 final _choice = CallSettingsChosen(
-  event: DeliveryItem.first(ObjectId.parse(_a)!),
+  event: ObjectId.parse(_a)!,
   chooser: ActorId.parse('teams:t/p')!,
   settings: ModelAndAccount(
-    account: Account.parse('anthropic-api')!,
+    account: Account.parse('nick-claude-personal')!,
     model: ModelName.parse('claude-opus-5-5')!,
   ),
   effort: Effort.high,
@@ -45,12 +45,11 @@ DecisionReadForTrajectoryFollowers<JsonObject, JsonObject> _read(
 void main() {
   test('is written as agreed with the flight director', () {
     expect(_choice.toJson(), {
-      'choiceFormat': 2,
+      'choiceFormat': 3,
       'event': _a,
-      'position': 0,
       'chooser': 'teams:t/p',
       'settings': {
-        'account': 'anthropic-api',
+        'account': 'nick-claude-personal',
         'model': 'claude-opus-5-5',
         'effort': 'high',
       },
@@ -114,7 +113,7 @@ void main() {
     final bad = <Object?, String>{
       good.without(const {'choiceFormat'}):
           '`choiceFormat` is not a format this reads',
-      good.withFields({'choiceFormat': 1}):
+      good.withFields({'choiceFormat': 2}):
           '`choiceFormat` is not a format this reads',
       good.withFields({'decisionFormat': 2}): 'not exactly',
       good.withFields({'extra': 1}): 'not exactly',
@@ -154,7 +153,7 @@ void main() {
       expect(
         _read(_entry(json)),
         isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
-          (u) => u.why,
+          (u) => u.why.message,
           'why',
           contains(why),
         ),

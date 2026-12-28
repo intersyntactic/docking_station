@@ -8,13 +8,16 @@ import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
+        ApprovalCardSecretSha256,
+        CardButton,
         ConversationKind,
         Deleted,
         Edited,
-        InputFieldId,
-        PostsUnderWebAddress,
-        ProposedCorrectionVerdict,
+        PinName,
+        PlatformName,
+        PostEndpoint,
         ReceivedText,
+        ServerAssignedMessageId,
         SourceMessageId,
         UserSaid,
         encodePostEndpoint;
@@ -27,12 +30,10 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, DecidedBy, MissionId, TrajectoryId;
-import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show AddressPrefix, Origin, PathPrefix;
 import 'package:test/test.dart';
 
 final _a = 'a' * 64, _b = 'b' * 64, _c = 'c' * 64;
-final event = DeliveryItem(ObjectId.parse(_a)!, 2);
+final event = ObjectId.parse(_a)!;
 final addressInExternalSystem = AddressInExternalSystem.parse(
   'teams:19:x;messageid=1',
 )!;
@@ -41,12 +42,10 @@ final key = EventKey.parse('message:1')!;
 final from = ActorId.parse('teams:t/p')!;
 final bot = ActorId.parse('teams:t/bot:app')!;
 final message = SourceMessageId.parse('19:x;messageid=1|1')!;
-final postEndpoint = PostsUnderWebAddress(
-  AddressPrefix.of(
-    Origin.parse('https://smba.trafficmanager.net')!,
-    PathPrefix.parse('/amer/v3/conversations/19:x/activities/')!,
-  ),
-);
+final postEndpoint = PostEndpoint.of(PlatformName.parse('teams')!, {
+  PinName.parse('serviceUrl')!: 'https://smba.trafficmanager.net/amer/',
+  PinName.parse('conversation')!: '19:x',
+})!;
 
 final said = MessageSaid(
   addressInExternalSystem: addressInExternalSystem,
@@ -139,20 +138,7 @@ final translatedEvents = <AdmissibleEvent>[
     change: const Deleted(),
   ),
   joined,
-  ShownMessageJudged(
-    addressInExternalSystem: addressInExternalSystem,
-    containingAddress: containingAddress,
-    addressedTo: bot,
-    postEndpoint: postEndpoint,
-    from: from,
-    key: key,
-    to: message,
-    verdict: ProposedCorrectionVerdict({
-      InputFieldId.parse('note')!: ReceivedText.withBadCharactersReplaced(
-        'not yet',
-      ),
-    }),
-  ),
+  judged(CardButton.approve),
   PersonChoseCallSettings(
     addressInExternalSystem: addressInExternalSystem,
     containingAddress: containingAddress,
@@ -204,6 +190,25 @@ SaidOnTrajectory _saidOn(
   startsTurn: startsTurn,
 );
 
+/// The post a verdict judges, by the id its server gave it.
+final judgedPost = ServerAssignedMessageId.parse('card-1')!;
+
+/// The sha256 of the secret the pressed button brought back.
+final secretSha256 = ApprovalCardSecretSha256.parse('5e' * 32)!;
+
+/// A verdict on [judgedPost], given by pressing [button].
+ShownMessageJudged judged(CardButton button) => ShownMessageJudged(
+  addressInExternalSystem: addressInExternalSystem,
+  containingAddress: containingAddress,
+  addressedTo: bot,
+  postEndpoint: postEndpoint,
+  from: from,
+  key: key,
+  to: judgedPost,
+  approvalCardSecretSha256: secretSha256,
+  button: button,
+);
+
 /// The mission and trajectory [everyDecision]'s decisions name.
 final everyDecisionMission = MissionId.parse(_b)!;
 final everyDecisionTrajectory = TrajectoryId.parse(_c)!;
@@ -225,6 +230,13 @@ List<AdmissionDecision> everyDecision(DecidedBy by) {
           translatedEvent: about,
           trajectory: trajectory,
         ),
+    for (final button in CardButton.values)
+      ShownMessageJudgedOnTrajectory(
+        event,
+        by: by,
+        translatedEvent: judged(button),
+        trajectory: trajectory,
+      ),
     JoinIntoMission(event, by: by, translatedEvent: joined, mission: mission),
     JoinStartsMission(
       event,
@@ -252,7 +264,6 @@ List<AdmissionDecision> everyDecision(DecidedBy by) {
       addressInExternalSystem: addressInExternalSystem,
       key: key,
     ),
-    TranslatorFoundNothing(event, by: by),
     RelayedEventUnreadable(event, by: by),
     DuplicateEvent(
       event,
@@ -341,18 +352,17 @@ void main() {
     expect(entry.$1, DockingStationEntryKind.eventAdmittedToMission);
     expect(
       _text(entry),
-      '{"decisionFormat":4,'
-      '"event":"$_a","position":2,"by":"rules","translatedEvent":{'
+      '{"decisionFormat":5,'
+      '"event":"$_a","by":"rules","translatedEvent":{'
       '"addressInExternalSystem":"teams:19:x;messageid=1",'
       '"addressedTo":"teams:t/bot:app","byAPerson":"said-by-a-person",'
       '"case":"message-said","containingAddress":"teams:19:x",'
       '"conversationKind":"group-chat","forTheAgent":"mentions-the-agent",'
       '"key":"message:1","node":{"author":"teams:t/p","shape":"UserSaid",'
       '"source":"19:x;messageid=1|1","text":"hi"},'
-      '"postEndpoint":{"addressPrefix":'
-      '{"origin":"https://smba.trafficmanager.net",'
-      '"pathPrefix":"/amer/v3/conversations/19:x/activities/"},'
-      '"case":"under-web-address"}},'
+      '"postEndpoint":{"pinned":{"conversation":"19:x",'
+      '"serviceUrl":"https://smba.trafficmanager.net/amer/"},'
+      '"platform":"teams"}},'
       '"startsTrajectory":true,"startsMission":true,'
       '"trajectoryMakeup":{"tools":"all"},"startsTurn":true}',
     );
@@ -376,12 +386,10 @@ void main() {
     expect(read(json(starts))?.postEndpoint, postEndpoint);
 
     final elsewhere = encodePostEndpoint(
-      PostsUnderWebAddress(
-        AddressPrefix.of(
-          Origin.parse('https://elsewhere.example.com')!,
-          PathPrefix.parse('/')!,
-        ),
-      ),
+      PostEndpoint.of(PlatformName.parse('teams')!, {
+        PinName.parse('serviceUrl')!: 'https://elsewhere.example.com/',
+        PinName.parse('conversation')!: '19:x',
+      })!,
     );
     for (final bad in [
       // The copy format 1 wrote beside the translated event, agreeing or not.
@@ -393,15 +401,12 @@ void main() {
     }
   });
 
-  test('a post endpoint with an extra field, on it or in its address '
-      'prefix, is refused', () {
+  test('a post endpoint with an extra field, or with no pins, is '
+      'refused', () {
     final good = encodePostEndpoint(postEndpoint);
-    final prefix = good.object('addressPrefix');
     for (final endpoint in [
       good.withFields({'extra': 1}),
-      good.withFields({
-        'addressPrefix': prefix.withFields({'extra': 1}),
-      }),
+      good.withFields({'pinned': <String, Object?>{}}),
     ]) {
       final entry = jsonDecode(
         utf8.decode(
@@ -472,15 +477,15 @@ void main() {
         by: DecidedBy.rules,
         addressInExternalSystem: addressInExternalSystem,
         key: key,
-        of: DeliveryItem.first(ObjectId.parse(_b)!),
+        of: ObjectId.parse(_b)!,
       ),
     );
     expect(entry.$1, DockingStationEntryKind.eventNotAdmittedToMission);
     expect(
       _text(entry),
-      '{"decisionFormat":4,"event":"$_a","position":2,"by":"rules","why":"duplicate-event",'
+      '{"decisionFormat":5,"event":"$_a","by":"rules","why":"duplicate-event",'
       '"addressInExternalSystem":"teams:19:x;messageid=1","key":"message:1",'
-      '"of":{"event":"$_b","position":0}}',
+      '"of":"$_b"}',
     );
   });
 
@@ -496,7 +501,7 @@ void main() {
     expect(entry.$1, DockingStationEntryKind.trajectoryClosed);
     expect(
       _text(entry),
-      '{"decisionFormat":4,"by":"person","trajectory":"$_c","mission":"$_b",'
+      '{"decisionFormat":5,"by":"person","trajectory":"$_c","mission":"$_b",'
       '"operator":"nick","reason":"clearing test trajectories"}',
     );
     expect(
@@ -531,7 +536,6 @@ void main() {
         (jsonDecode(_text(encodeDecision(decision))) as Map)['why'] as String;
     expect(
       [
-        why(TranslatorFoundNothing(event, by: DecidedBy.rules)),
         why(RelayedEventUnreadable(event, by: DecidedBy.rules)),
         for (final decline in [
           AddressNotAdmittedToMission.new,
@@ -550,7 +554,6 @@ void main() {
           ),
       ],
       [
-        'translator-found-nothing',
         'relayed-event-unreadable',
         'address-not-admitted-to-mission',
         'said-starts-no-turn',
@@ -621,9 +624,8 @@ void main() {
       'byAPerson': 'not-known',
     };
     final good = {
-      'decisionFormat': 4,
+      'decisionFormat': 5,
       'event': _a,
-      'position': 2,
       'by': 'rules',
       'translatedEvent': translatedEvent,
       'trajectory': _c,
@@ -655,16 +657,15 @@ void main() {
     expect(decodeDecision(joinKind, bytes(join)), isNotNull);
     final closeAskedJson = encodeTranslatedEvent(closeAsked).asUncheckedMap();
     final closed = {
-      'decisionFormat': 4,
+      'decisionFormat': 5,
       'event': _a,
-      'position': 2,
       'by': 'rules',
       'translatedEvent': closeAskedJson,
       'trajectory': _c,
       'mission': _b,
     };
     final byOperator = {
-      'decisionFormat': 4,
+      'decisionFormat': 5,
       'by': 'person',
       'trajectory': _c,
       'mission': _b,
@@ -811,9 +812,8 @@ void main() {
         DockingStationEntryKind.eventNotAdmittedToMission,
         {
           'event': _a,
-          'position': 2,
           'by': 'rules',
-          'why': 'translator-found-nothing',
+          'why': 'relayed-event-unreadable',
           'key': 'k',
         },
       ),
@@ -823,7 +823,7 @@ void main() {
       ),
       (
         DockingStationEntryKind.eventNotAdmittedToMission,
-        {'event': _a, 'why': 'translator-found-nothing'},
+        {'event': _a, 'why': 'relayed-event-unreadable'},
       ),
       (DockingStationEntryKind.missionEnded, {'event': _a, 'by': 'rules'}),
       (
@@ -840,7 +840,7 @@ void main() {
       ),
       (
         Kind.parse('event')!,
-        {'event': _a, 'by': 'rules', 'why': 'translator-found-nothing'},
+        {'event': _a, 'by': 'rules', 'why': 'relayed-event-unreadable'},
       ),
       // A close is never admitted, and only a close closes a trajectory.
       (

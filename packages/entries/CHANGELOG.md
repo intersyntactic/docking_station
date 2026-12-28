@@ -6,6 +6,48 @@ Versions 0.3.0 to 0.30.0 were published as
 the docking_station_api repo; versions up to 0.3.0 were published as
 `is_admission_vocabulary` and are tagged `is_admission_vocabulary-vX.Y.Z`.
 
+## 0.38.0
+
+Breaking, for r5, on is_conversation_vocabulary ^0.17.0,
+is_relayed_event_vocabulary ^0.13.0, is_refusal_vocabulary ^0.2.0,
+is_logbook_vocabulary ^0.12.0 and is_model_vocabulary ^0.11.1:
+- A relay records one entry for each event it translated, so a decision,
+  an admission and a settings choice name their event by that entry's hash
+  alone, `"event": <hex>`, an `ObjectId`. `DeliveryItem` and the
+  `position` field are gone, as is the `eventNotADeliveryItem` reason
+  (now `eventNotAnEntry`).
+- Decision format 5 and settings-choice format 3. Each reader refuses
+  every earlier format, and an entry with a `position`.
+- `TranslatorFoundNothing` and its `translator-found-nothing` reason are
+  gone: a relay writes no entry for a delivery it found nothing in.
+  `RelayedEventUnreadable` is an entry of the relay's that the docking
+  station can't read.
+- Refusals are is_refusal_vocabulary's sealed `Refusal`, made only from
+  this package's fixed words. `UnreadableForTrajectoryFollowers.why` is a
+  `Refusal`, not a `String`, and `RefusalHoldingNoSentText` is gone.
+- Platforms are names, not a closed set, and a post endpoint is a platform
+  and its pins.
+- A person's verdict on a post the agent showed them is its own admission,
+  `ShownMessageJudgedOnTrajectory`, since a verdict now names the post by
+  the id its server gave it (`ServerAssignedMessageId`), not a message said
+  earlier. Its wire is unchanged: the translated event and `trajectory`.
+- For followers of trajectories, a verdict reads as
+  `VerdictGoesOnTrajectory`: the trajectory, `from`, `to` (the post's
+  server-given id), `approvalCardSecretSha256` (the sha256 of the secret
+  the pressed button brought back) and the verdict's kind
+  (`ShownMessageVerdictKind`: approved or held off). Both readers refuse a verdict
+  whose `from`, `to`, secret hash or verdict shape is not one they read,
+  or whose verdict holds other fields than its shape has.
+- For followers of trajectories, an entry that can't be read says what it
+  was. `UnreadableForTrajectoryFollowers` is sealed:
+  `UnreadableTrajectoryStart` names the one trajectory whose makeup, post
+  endpoint or addresses can't be read, and its mission, `UnreadableRulesVersion` is a rules
+  table that can't be, and `OtherEntryUnreadable` is any other entry, by its
+  `kind`. A follower can refuse one trajectory, or start none, rather than
+  stop.
+- For followers of trajectories, a join's makeup is no longer parsed, so one
+  that can't be read doesn't make the join unreadable.
+
 ## 0.37.0
 
 Breaking, on is_model_vocabulary ^0.10.0, is_conversation_vocabulary

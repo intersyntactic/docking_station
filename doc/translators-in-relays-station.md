@@ -7,6 +7,10 @@ station's half; the relay half is is_relay's.
 
 Status: proposal, not built. Not tempered. relay-a2 leads the relay half; docking-station leads the design.
 
+Superseded in part: in r5 (is_relayed_event_vocabulary 0.13.0) a relay records one entry for each
+translated event, with no head, evidence or receivedAt, and a decision names the event by that entry
+alone, with no `position`. The one-entry-per-delivery shape below is the older design.
+
 Superseded in part: relays keep no state (Nick, 16 Dec). A delivery entry is the head and then the
 evidence, with no learnt line, at head format 2 (is_relayed_event_vocabulary 0.11.0), and
 `TranslatesRelayedEvents` has no state, `remember` or learnt line. Section 7 (the relay's memory)
