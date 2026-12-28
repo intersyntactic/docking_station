@@ -47,9 +47,23 @@ Three facts, folded in logbook order for each containing address:
 - **The whole list:** `MembersOfAddress`, new. A list replaces everything known about that address
   before it.
 
-The list is a call out to the platform, so no relay makes it. It is an action like any other: it is
-proposed, the flight director allows or refuses it under a rules row, a driver makes the call, and
-its outcome is in the logbook for the station to read. The bot's own join is what asks for it.
+The list is a call out to the platform, so no relay makes it. The bot's own join starts a trajectory
+with no agent loop, the same kind section 4 uses. Its small sender proposes "list this conversation's
+members", the flight director allows it, a driver makes the call, and the trajectory closes after the
+outcome. Two conditions (flight_director): the proposal names no address, since the flight director
+takes the conversation from the trajectory's own start; and it is an action with a rules row of its
+own, never an ordinary fetch, so no agent can use that row to list other conversations.
+
+**A list goes out of date.** Platforms drop webhooks, and one missed "left" would leave the agent
+answering where its owner no longer is. So a list has an age limit. Past it the members are unknown,
+the answer is no, and a new list is asked for.
+
+**Reading the outcome widens what the station reads.** The logbook grants reads by kind, so a station
+that may read this outcome may read every action's outcome in the agency, tool results included.
+Whether there is a narrower way is asked of is_logbook.
+
+**The list is personal data,** and stays in the logbook for its lifetime. The outcome keeps ids only,
+no names.
 
 **The two ids a Teams person has.** A Teams message carries both the sender's channel id and their
 Entra id. A join carries only the channel id. If the members list gives both, the list is all the
@@ -77,7 +91,8 @@ logbook refuses an Allow on an entry no trajectory owns. Two ways:
   the logbook will accept from the flight director, which is a wider change to trusted code.
 
 (a) looks better: it adds no way to post outside a trajectory. deck_chief can do it with a small
-change (28 Dec, from reading its code). flight_director and is_logbook haven't answered yet.
+change, and flight_director prefers it too (28 Dec, both from reading their code). is_logbook hasn't
+answered yet.
 
 **What (a) costs: a slot.** Every trajectory holds a loop user and a suit while it is open, and each
 agency has 16 of each on enspyr-syd. Anyone who can message the agent where its owner can't see
@@ -86,8 +101,11 @@ wait. Posting once per conversation doesn't help, since the number of conversati
 So one loop user and one suit are kept for refusals, and refusals run one at a time (deck_chief's
 proposal). Real work then has 15 slots, and a flood delays only refusal lines.
 
+**While it is open.** An address has at most one open trajectory, so a message that arrives meanwhile
+is refused by the rule and never put on it.
+
 **What frees the slot.** The station closes the trajectory when the post's outcome is in, or when the
-flight director denies it. If neither ever comes, something must still close it, or one stuck refusal
+flight director denies it, and never before, since the logbook refuses a send on a closed trajectory. If neither ever comes, something must still close it, or one stuck refusal
 blocks every later one. The station has no timer today, so what that is isn't settled.
 
 The start is a case of its own in the station's entries, so that no program can start an agent loop
@@ -97,8 +115,10 @@ on a refused message.
 (https://github.com/intersyntactic/deck_chief/pull/83), and today the person who wrote hears
 nothing. The sender needs no makeup, so it could post a line there too.
 
-Either way the line's text comes from the rules table, like the hop count's question, and holds
-nothing the sender wrote.
+Either way the line's text comes from the rules table, like the hop count's question. The small
+sender never supplies it: it proposes an action that only names which fixed line, from a closed set,
+and the flight director fills in the words. The row for it can't ask for an approval, since the
+approval card would be posted in the very conversation the owner can't see.
 
 ## 5. What each repo would do
 
@@ -108,7 +128,7 @@ nothing the sender wrote.
 | slack_connector | translate joins and leaves; the members call. Its app lacks the scopes the call needs (`channels:read`, `groups:read`, `mpim:read`) |
 | teams_connector | translate leaves; the members call, if Teams' app permissions allow it |
 | WhatsApp connectors | say whether a group's members can be listed. If not, the agent answers in no group |
-| action_vocabulary, flight_rules, flight_director | the members call as an action, and its rules row |
+| action_vocabulary, flight_rules, flight_director | two small actions, the members call and the fixed line, each with a rules row of its own |
 | docking_station | the owner's ids in config, the fold, the rule, the new reason |
 | deck_chief, infra | the refusal's sender as a unit of its own, with a loop user and a suit kept for it, by section 4 |
 
@@ -135,6 +155,10 @@ there. The names stay a separate question.
    agency's 16 kept for refusals, once flight_director and is_logbook have checked it.
 7. **Should a person be told when their conversation couldn't start** because its makeup can't be
    read? *Proposed:* yes, by the same sender.
+8. **How old may a members list get?** Shorter means fewer answers where the owner has left, and more
+   calls to the platform. *Proposed:* one hour. That is a judgement, not a measurement.
+9. **May the station read every action's outcome,** if the logbook has no narrower way (section 3)?
+   *Proposed:* no answer yet; wait for is_logbook's.
 
 ## 7. Not checked
 
