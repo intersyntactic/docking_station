@@ -25,15 +25,16 @@ JsonObject operatorFileAsObject(String text) {
 }
 
 /// [read] of an operator's file, throwing only a [RefusalOfOperatorFile]:
-/// checked_json's refusal of a field becomes one saying where and what was
-/// wanted, and any other [FormatException] one saying only that a value is
-/// unreadable. Its caller names the file.
+/// checked_json's refusal of a field, or any other [FormatException], such as
+/// flight_rules' naming a given tool, becomes one with its message, so the
+/// operator learns which part to mend. Its caller names the file.
 T readingOperatorFile<T>(T Function() read) {
   try {
     return read();
   } on JsonFieldException catch (e) {
     throw RefusalOfOperatorFile(e.message);
-  } on FormatException {
-    throw const RefusalOfOperatorFile('a value in it is not one this reads');
+    // refusal-ok: what was read is the operator's own file, never sent text.
+  } on FormatException catch (e) {
+    throw RefusalOfOperatorFile(e.message);
   }
 }
