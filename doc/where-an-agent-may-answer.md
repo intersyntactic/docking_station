@@ -70,9 +70,11 @@ own, never an ordinary fetch, so no agent can use that row to list other convers
 answering where its owner no longer is. So a list has an age limit. Past it the members are unknown,
 the answer is no, and a new list is asked for.
 
-**Reading the outcome widens what the station reads.** The logbook grants reads by kind, so a station
-that may read this outcome may read every action's outcome in the agency, tool results included.
-Whether there is a narrower way is asked of is_logbook.
+**Reading the outcome needs a narrower read.** The logbook grants reads by kind, and every action's
+outcome is one kind, so an ordinary grant would show the station every outcome in the agency, tool
+results included. is_logbook proposes a small change: a line in its table that lets a named user read
+one driver's decisions, takes and outcomes. For that to be narrow, listing members needs a driver
+name of its own.
 
 **The list is personal data,** and stays in the logbook for its lifetime. The outcome keeps ids only,
 no names.
@@ -80,7 +82,8 @@ no names.
 **A join or a leave only expires the list.** Teams' documented example of a leave names the person by
 channel id alone, while the owner is known by Entra id. So the station doesn't work out who left: any
 join or leave makes the list unknown, and a new one is asked for. That needs no store of which
-channel id is which person, on any platform.
+channel id is which person, on any platform. Until a relay reports people joining and leaving, which
+Teams' and Slack's don't yet, the age limit is the only thing that expires a list.
 
 **Only a whole list counts.** Platforms send a long list in pages, so `MembersOfAddress` is written
 only from a complete set of pages.
@@ -110,8 +113,8 @@ logbook refuses an Allow on an entry no trajectory owns. Two ways:
   the logbook will accept from the flight director, which is a wider change to trusted code.
 
 (a) looks better: it adds no way to post outside a trajectory. deck_chief can do it with a small
-change, and flight_director prefers it too (28 Dec, both from reading their code). is_logbook hasn't
-answered yet.
+change, flight_director prefers it too, and nothing in the logbook stands in the way (28 Dec, all
+three from reading their code).
 
 **What (a) costs: a slot.** Every trajectory holds a loop user and a suit while it is open, and each
 agency has 16 of each on enspyr-syd. Anyone who can message the agent where its owner can't see
@@ -123,9 +126,19 @@ proposal). Real work then has 15 slots, and a flood delays only refusal lines.
 **While it is open.** An address has at most one open trajectory, so a message that arrives meanwhile
 is refused by the rule and never put on it.
 
-**What frees the slot.** The station closes the trajectory when the post's outcome is in, or when the
-flight director denies it, and never before, since the logbook refuses a send on a closed trajectory. If neither ever comes, something must still close it, or one stuck refusal
-blocks every later one. The station has no timer today, so what that is isn't settled.
+**What frees the slot.** The trajectory closes when the post's outcome is in or the flight director
+denies it, and never before, since the logbook refuses a send on a closed trajectory. The station
+can't be what notices: a denial names no driver, so the narrower read above doesn't show it. The deck
+chief already reads every kind and hands out the slot, so it would write the close. That needs
+`trajectory-closed` on its line in the logbook's table, and the station taking in a close it didn't
+write.
+
+When neither ever comes: the flight director may write the outcome itself once an Allow nobody took
+has expired. A driver that takes the call and never finishes still needs a time limit, which the deck
+chief would keep. deck_chief hasn't been asked about either yet.
+
+The reserved loop user is allowed to write proposals and nothing else, so whatever runs as it can't
+call a model.
 
 The start is a case of its own in the station's entries, so that no program can start an agent loop
 on a refused message.
@@ -148,7 +161,8 @@ approval card would be posted in the very conversation the owner can't see.
 | teams_connector | translate joins and leaves of people; the members call. Private and shared channels need a new app permission, `ChannelMember.Read.Group`, and consent in each team |
 | WhatsApp connectors | say whether a group's members can be listed. If not, the agent answers in no group |
 | action_vocabulary, flight_rules, flight_director | two small actions, the members call and the fixed line, each with a rules row of its own |
-| docking_station | the owner's ids in config, the fold, the rule, the new reason |
+| docking_station | the owner's ids in config, the fold, the rule, the new reason, taking in the deck chief's closes |
+| logbook | the narrower read |
 | deck_chief, infra | the refusal's sender as a unit of its own, with a loop user and a suit kept for it, by section 4 |
 
 The members list also serves @mentions: who may be mentioned in a channel is who has been seen
@@ -175,12 +189,13 @@ there. The names stay a separate question.
 7. **Should a person be told when their conversation couldn't start** because its makeup can't be
    read? *Proposed:* yes, by the same sender.
 8. **How old may a members list get?** Shorter means fewer answers where the owner has left, and more
-   calls to the platform. *Proposed:* one hour. That is a judgement, not a measurement.
+   calls to the platform. Until the relays report people joining and leaving, this is the only
+   protection. *Proposed:* one hour. That is a judgement, not a measurement.
 9. **May teams_connector measure this on the test bot, ENSCAM?** It would list members in a group chat,
    an ordinary channel and a private channel, then remove someone from each and see what arrives.
    *Proposed:* yes, before anything is built.
-10. **May the station read every action's outcome,** if the logbook has no narrower way (section 3)?
-   *Proposed:* no answer yet; wait for is_logbook's.
+10. **May the logbook gain a narrower read** (section 3), and may the deck chief close these
+    trajectories (section 4)? Each changes who may read or write what. *Proposed:* yes to both.
 
 ## 7. Not checked
 
