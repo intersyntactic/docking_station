@@ -12,6 +12,10 @@ resolution: workspace
 
 dependencies:
   checked_json: ^0.7.6
+  # The flight director's own reader of an action, and the evaluator that
+  # works out what a given tool proposes: what checks a tool at start.
+  is_action_vocabulary: ^0.6.0
+  is_tool_expression_language: ^0.4.0
   # An entry's hash, which is_logbook_client 0.6 no longer re-exports.
   is_content_id: ^0.2.0
   # The entries this service writes. The workspace resolves it to
