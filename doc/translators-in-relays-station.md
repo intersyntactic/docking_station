@@ -11,6 +11,7 @@ Superseded in part: relays keep no state (Nick, 16 Dec). A delivery entry is the
 evidence, with no learnt line, at head format 2 (is_relayed_event_vocabulary 0.11.0), and
 `TranslatesRelayedEvents` has no state, `remember` or learnt line. Section 7 (the relay's memory)
 and section 3's learnt line no longer hold; the rest does.
+What that memory was for, and what is still needed, is in `where-an-agent-may-answer.md`.
 
 ## 1. Why: hostile bytes are parsed at the edge
 

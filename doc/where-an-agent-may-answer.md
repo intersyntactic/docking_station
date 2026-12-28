@@ -1,0 +1,123 @@
+# Where an agent may answer, and who is in a conversation
+
+An agent answers only where its owner can see, and anywhere else gives one line saying so (Nick,
+28 Nov). Membership is checked as it is now, not as it was when the conversation began. This says
+what the docking station needs to know to hold that rule, where it learns it, and what is left to
+decide.
+
+Status: proposal, nothing built. Not tempered. Section 6 is for Nick. Moves the trust boundary.
+
+It also replaces the plan to give the station a memory for the relays, which keep none (Nick,
+16 Dec). Section 1 says why most of that memory isn't needed.
+
+## 1. What the relays' lost memory was for
+
+A relay translates each delivery from that delivery alone. Four things needed more than that:
+
+| What | Today, from the r5 translators | Still needed? |
+|---|---|---|
+| Who wrote a quoted message | Teams names a quoted bot, not a quoted person. WhatsApp's Cloud route gives only the quoted message's id | No. A quote names the message by the id it was admitted under. When that message is on the trajectory, the agent's history already holds its author. When it isn't, the author stays unknown, as now |
+| Whether a Slack reaction is on the agent's own post | A reaction is nothing to admit | No. A verdict is a press on an approval card, which carries its card's id and secret |
+| Which person joined, on Teams | Teams names a joiner only by channel id, so a join of people is nothing to admit | Yes, for section 2 |
+| Who is in the conversation at all | Nothing records it | Yes, for section 2 |
+
+So the station needs no store of messages and no fold for quotes. It needs members.
+
+## 2. The rule
+
+For each message that would be admitted, by the kind of conversation its relay names:
+
+| Conversation | The agent may answer when |
+|---|---|
+| One to one | the sender is the owner |
+| Public channel | the owner is in the workspace. Being in the channel isn't needed, since anyone in the workspace can open it |
+| Any other kind, not known included | the owner is a member of the conversation, or of the channel a thread sits in |
+
+Anything the station can't tell is a no. A Teams channel is "not known", because a bot's activity
+doesn't say whether the channel is standard or private, so a Teams channel always needs the members
+list.
+
+## 3. Where the station learns who is a member
+
+Three facts, folded in logbook order for each containing address:
+
+- **Joined:** `ActorsJoinedAddress`, which exists.
+- **Left:** `ActorsLeftAddress`, new in is_relayed_event_vocabulary, translated from what the
+  platform sends. Slack's relay translates neither joins nor leaves today.
+- **The whole list:** `MembersOfAddress`, new. A list replaces everything known about that address
+  before it.
+
+The list is a call out to the platform, so no relay makes it. It is an action like any other: it is
+proposed, the flight director allows or refuses it under a rules row, a driver makes the call, and
+its outcome is in the logbook for the station to read. The bot's own join is what asks for it.
+
+**The two ids a Teams person has.** A Teams message carries both the sender's channel id and their
+Entra id. A join carries only the channel id. If the members list gives both, the list is all the
+station needs, and a join by a channel id it doesn't know asks for a new list. That avoids a fact
+of its own pairing the two ids. Whether Teams' list gives both is not checked.
+
+**How much is kept.** Members are kept only for the addresses of open missions and dropped when the
+mission ends, so the state is bounded by what is open. An address with no list has no known members,
+so the answer there is no.
+
+## 4. What the station records
+
+A message refused by this rule is decided, like any other, as not admitted, with a reason of its
+own: the owner can't see this conversation. The message's text goes on no trajectory, and no agent
+loop starts.
+
+The refusal line is a post, so the flight director has to allow it, and today every post belongs to
+a trajectory. A refused message has none. **This is the hardest part of the design**, because the
+logbook refuses an Allow on an entry no trajectory owns. Two ways:
+
+- **(a) A trajectory with no agent loop.** The refusal starts a trajectory that only a small sender
+  may write on. It proposes one fixed line and the trajectory closes. Nothing changes in the
+  logbook, but the deck chief must learn to start one without a loop.
+- **(b) A new kind of allow** for a post tied to a decision rather than a trajectory. It changes what
+  the logbook will accept from the flight director, which is a wider change to trusted code.
+
+(a) looks better: it adds no way to post outside a trajectory. Neither has been put to deck_chief,
+flight_director or is_logbook yet.
+
+Either way the line's text comes from the rules table, like the hop count's question, and holds
+nothing the sender wrote.
+
+## 5. What each repo would do
+
+| Repo | Work |
+|---|---|
+| relayed_event_vocabulary | `ActorsLeftAddress`, and the members list's shape |
+| slack_connector | translate joins and leaves; the members call. Its app lacks the scopes the call needs (`channels:read`, `groups:read`, `mpim:read`) |
+| teams_connector | translate leaves; the members call, if Teams' app permissions allow it |
+| WhatsApp connectors | say whether a group's members can be listed. If not, the agent answers in no group |
+| action_vocabulary, flight_rules, flight_director | the members call as an action, and its rules row |
+| docking_station | the owner's ids in config, the fold, the rule, the new reason |
+| deck_chief | the refusal's sender, by section 4 |
+
+The members list also serves @mentions: who may be mentioned in a channel is who has been seen
+there. The names stay a separate question.
+
+## 6. For Nick
+
+1. **Does this apply to every agent, or is it a setting?** An agency with several people may want an
+   agent that answers whoever is in the channel. *Proposed:* a setting per agency, off when no owner
+   is configured. Today's explicit list of addresses stays in force either way.
+2. **When the owner leaves a conversation whose trajectory is open.** *Proposed:* the next message is
+   refused by the rule, and the trajectory is closed. Otherwise the agent works on where its owner
+   can't see.
+3. **A message that arrives before the members list does.** *Proposed:* refuse it. The station decides
+   messages in order, so waiting would hold up every other conversation.
+4. **How often the refusal line is posted.** *Proposed:* once per conversation until its members
+   change. Answering every message would be noise, and two agents could answer each other's refusals
+   forever.
+5. **New permissions:** listing members needs new scopes on the Slack app and a new permission on the
+   Teams app. Both widen what those apps can read. *Proposed:* accept, for agencies that turn the
+   setting on.
+6. **How the refusal gets posted:** (a) or (b) in section 4. *Proposed:* (a), once the three sessions
+   it touches have checked it.
+
+## 7. Not checked
+
+- The Slack facts (what the call needs, who can see a public channel, the join and leave events) are
+  slack_connector's, from earlier notes.
+- Nothing here has been checked against Teams' or WhatsApp's documentation for listing members.
