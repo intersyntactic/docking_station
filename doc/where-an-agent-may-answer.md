@@ -164,7 +164,7 @@ approval card would be posted in the very conversation the owner can't see.
 | slack_connector | translate joins and leaves, and subscribe the app to both events; the members call. It needs `channels:read` for public channels, `groups:read` for private ones and `mpim:read` for group DMs ([conversations.members](https://docs.slack.dev/reference/methods/conversations.members)), none of which the app has. They cover basic information about conversations, not their messages |
 | teams_connector | translate joins and leaves of people; the members call. Private and shared channels need a new app permission, `ChannelMember.Read.Group`, and consent in each team |
 | whatsapp_connector | the members call, which only the process holding the device's keys can make. The client can already list a group; nothing records it. Joins and leaves are received and dropped today, so they need a parser |
-| whatsapp_business_connector | say whether Meta's Cloud API can list a group's members. If not, the agent answers in no Cloud group |
+| whatsapp_business_connector | the members call, and translate its joins and leaves. Its relay writes entries for messages only today |
 | action_vocabulary, flight_rules, flight_director | two small actions, the members call and the fixed line, each with a rules row of its own |
 | docking_station | the owner's ids in config, the fold, the rule, the new reason, taking in the deck chief's closes |
 | logbook | the narrower read |
@@ -223,4 +223,11 @@ there. The names stay a separate question.
 - **WhatsApp, linked devices.** whatsapp_connector read its client's code on 28 Dec and ran nothing. In
   any group the agent can post to today, members come as LIDs with no phone number, so the config
   must hold the owner's LID.
-- WhatsApp Cloud: whether a group's members can be listed.
+- **WhatsApp Cloud.** From Meta's documentation, read for whatsapp_business_connector on 28 Dec and not
+  tried on a live group: a group's members can be listed
+  ([groups reference](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups/reference)),
+  and a webhook reports joins and leaves
+  ([groups webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups/webhooks)).
+  Members are identified by `user_id`, the id a group message's sender carries too, so the config must
+  hold the owner's `user_id`. The pages don't say whether it can be missing; a member without one
+  counts as unknown.
