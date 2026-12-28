@@ -30,8 +30,21 @@ For each message that would be admitted, by the kind of conversation its relay n
 | Conversation | The agent may answer when |
 |---|---|
 | One to one | the sender is the owner |
-| Public channel | the owner is in the workspace. Being in the channel isn't needed, since anyone in the workspace can open it |
+| Public channel | the config says the owner is a full member of the workspace. Otherwise as the row below |
 | Any other kind, not known included | the owner is a member of the conversation, or of the channel a thread sits in |
+
+A full member of a Slack workspace can open any public channel without joining it; a guest can't
+([What is a channel?](https://slack.com/help/articles/360017938993-What-is-a-channel)). Reading
+whether someone is a guest is another call with its own scope, so the config says it instead.
+
+**Not safe yet: channels shared with another company.** Such a channel can be public on one side and
+private on the other ([Slack Connect](https://docs.slack.dev/apis/slack-connect)). The relay takes the
+kind from the message's `channel_type`, and slack_connector found nothing saying whose side that
+describes when an outsider wrote the message. Until that is measured, a public channel needs the
+members list too.
+
+Each message is judged by its own kind, so a public channel made private needs a list from its next
+message on.
 
 Anything the station can't tell is a no. A Teams channel is "not known", because a bot's activity
 doesn't say whether the channel is standard or private, so a Teams channel always needs the members
@@ -68,6 +81,13 @@ no names.
 channel id alone, while the owner is known by Entra id. So the station doesn't work out who left: any
 join or leave makes the list unknown, and a new one is asked for. That needs no store of which
 channel id is which person, on any platform.
+
+**Only a whole list counts.** Platforms send a long list in pages, so `MembersOfAddress` is written
+only from a complete set of pages.
+
+**Not every leave is announced.** Slack documents leaves for public and private channels, not for group
+DMs ([member_left_channel](https://docs.slack.dev/reference/events/member_left_channel)). There the
+age limit is the only protection.
 
 **How much is kept.** Members are kept only for the addresses of open missions and dropped when the
 mission ends, so the state is bounded by what is open. An address with no list has no known members,
@@ -124,7 +144,7 @@ approval card would be posted in the very conversation the owner can't see.
 | Repo | Work |
 |---|---|
 | relayed_event_vocabulary | the members list's shape, and a fact that an address's members changed |
-| slack_connector | translate joins and leaves; the members call. Its app lacks the scopes the call needs (`channels:read`, `groups:read`, `mpim:read`) |
+| slack_connector | translate joins and leaves, and subscribe the app to both events; the members call. It needs `channels:read` for public channels, `groups:read` for private ones and `mpim:read` for group DMs ([conversations.members](https://docs.slack.dev/reference/methods/conversations.members)), none of which the app has. They cover basic information about conversations, not their messages |
 | teams_connector | translate joins and leaves of people; the members call. Private and shared channels need a new app permission, `ChannelMember.Read.Group`, and consent in each team |
 | WhatsApp connectors | say whether a group's members can be listed. If not, the agent answers in no group |
 | action_vocabulary, flight_rules, flight_director | two small actions, the members call and the fixed line, each with a rules row of its own |
@@ -164,8 +184,8 @@ there. The names stay a separate question.
 
 ## 7. Not checked
 
-- The Slack facts (what the call needs, who can see a public channel, the join and leave events) are
-  slack_connector's, from earlier notes.
+- **Slack, shared channels.** Whose side `channel_type` describes (section 2). slack_connector checked
+  the other Slack facts against Slack's documentation on 28 Dec; none was tried live.
 - **Teams, private channels.** teams_connector read Microsoft's documentation on 28 Dec: the bot can
   list a chat's or a channel's members with the token it already posts with
   ([get Teams context](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/get-teams-context)),
