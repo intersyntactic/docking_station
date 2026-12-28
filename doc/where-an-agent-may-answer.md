@@ -39,13 +39,12 @@ list.
 
 ## 3. Where the station learns who is a member
 
-Three facts, folded in logbook order for each containing address:
+Two facts, folded in logbook order for each containing address:
 
-- **Joined:** `ActorsJoinedAddress`, which exists.
-- **Left:** `ActorsLeftAddress`, new in is_relayed_event_vocabulary, translated from what the
-  platform sends. Slack's relay translates neither joins nor leaves today.
 - **The whole list:** `MembersOfAddress`, new. A list replaces everything known about that address
   before it.
+- **It changed:** someone joined or left, translated from what the platform sends. A bot's join is
+  `ActorsJoinedAddress` today; a person joining or leaving reaches the station from no relay yet.
 
 The list is a call out to the platform, so no relay makes it. The bot's own join starts a trajectory
 with no agent loop, the same kind section 4 uses. Its small sender proposes "list this conversation's
@@ -65,10 +64,10 @@ Whether there is a narrower way is asked of is_logbook.
 **The list is personal data,** and stays in the logbook for its lifetime. The outcome keeps ids only,
 no names.
 
-**The two ids a Teams person has.** A Teams message carries both the sender's channel id and their
-Entra id. A join carries only the channel id. If the members list gives both, the list is all the
-station needs, and a join by a channel id it doesn't know asks for a new list. That avoids a fact
-of its own pairing the two ids. Whether Teams' list gives both is not checked.
+**A join or a leave only expires the list.** Teams' documented example of a leave names the person by
+channel id alone, while the owner is known by Entra id. So the station doesn't work out who left: any
+join or leave makes the list unknown, and a new one is asked for. That needs no store of which
+channel id is which person, on any platform.
 
 **How much is kept.** Members are kept only for the addresses of open missions and dropped when the
 mission ends, so the state is bounded by what is open. An address with no list has no known members,
@@ -124,9 +123,9 @@ approval card would be posted in the very conversation the owner can't see.
 
 | Repo | Work |
 |---|---|
-| relayed_event_vocabulary | `ActorsLeftAddress`, and the members list's shape |
+| relayed_event_vocabulary | the members list's shape, and a fact that an address's members changed |
 | slack_connector | translate joins and leaves; the members call. Its app lacks the scopes the call needs (`channels:read`, `groups:read`, `mpim:read`) |
-| teams_connector | translate leaves; the members call, if Teams' app permissions allow it |
+| teams_connector | translate joins and leaves of people; the members call. Private and shared channels need a new app permission, `ChannelMember.Read.Group`, and consent in each team |
 | WhatsApp connectors | say whether a group's members can be listed. If not, the agent answers in no group |
 | action_vocabulary, flight_rules, flight_director | two small actions, the members call and the fixed line, each with a rules row of its own |
 | docking_station | the owner's ids in config, the fold, the rule, the new reason |
@@ -157,11 +156,24 @@ there. The names stay a separate question.
    read? *Proposed:* yes, by the same sender.
 8. **How old may a members list get?** Shorter means fewer answers where the owner has left, and more
    calls to the platform. *Proposed:* one hour. That is a judgement, not a measurement.
-9. **May the station read every action's outcome,** if the logbook has no narrower way (section 3)?
+9. **May teams_connector measure this on the test bot, ENSCAM?** It would list members in a group chat,
+   an ordinary channel and a private channel, then remove someone from each and see what arrives.
+   *Proposed:* yes, before anything is built.
+10. **May the station read every action's outcome,** if the logbook has no narrower way (section 3)?
    *Proposed:* no answer yet; wait for is_logbook's.
 
 ## 7. Not checked
 
 - The Slack facts (what the call needs, who can see a public channel, the join and leave events) are
   slack_connector's, from earlier notes.
-- Nothing here has been checked against Teams' or WhatsApp's documentation for listing members.
+- **Teams, private channels.** teams_connector read Microsoft's documentation on 28 Dec: the bot can
+  list a chat's or a channel's members with the token it already posts with
+  ([get Teams context](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/get-teams-context)),
+  and Microsoft warns that team membership must not be taken as membership of a private or shared
+  channel ([shared and private channels](https://learn.microsoft.com/en-us/microsoftteams/platform/build-apps-for-shared-private-channels)).
+  Not found: what the call returns for a private channel without the new permission. If that is the
+  whole team's list, the rule would say an owner can see a channel they can't. It has to be measured
+  before anything is built.
+- **Teams, member ids.** A listed member's Entra id is marked optional. A member without one counts as
+  unknown.
+- WhatsApp: whether a group's members can be listed.
