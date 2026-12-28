@@ -239,14 +239,20 @@ sealed class UnreadableForTrajectoryFollowers<M, T>
   String toString() => 'UnreadableForTrajectoryFollowers: ${why.message}';
 }
 
-/// The entry starts [trajectory], but its makeup, its post endpoint or its
-/// addresses can't be read. A follower refuses [trajectory] alone: what it
-/// may do was never learnt, and no other trajectory depends on this entry.
+/// The entry starts [trajectory], in [mission], but its makeup, its post
+/// endpoint or its addresses can't be read. A follower refuses [trajectory]
+/// alone: what it may do was never learnt, and no other trajectory depends
+/// on this entry. [mission]'s end ends it, as it does any other.
 final class UnreadableTrajectoryStart<M, T>
     extends UnreadableForTrajectoryFollowers<M, T> {
-  const UnreadableTrajectoryStart(super.why, {required this.trajectory});
+  const UnreadableTrajectoryStart(
+    super.why, {
+    required this.trajectory,
+    required this.mission,
+  });
 
   final TrajectoryId trajectory;
+  final MissionId mission;
 }
 
 /// The entry is a version of the rules table that can't be read. It may
@@ -678,7 +684,11 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
         makeup = _makeup(json, trajectoryMakeup);
         postEndpoint = _postEndpoint(json);
       } on Refusal catch (e) {
-        return UnreadableTrajectoryStart(e, trajectory: trajectoryStarted);
+        return UnreadableTrajectoryStart(
+          e,
+          trajectory: trajectoryStarted,
+          mission: mission,
+        );
       }
       final (address, containingAddress) = _addresses(json) ?? (null, null);
       if (address == null) {
@@ -687,6 +697,7 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
             TrajectoryFollowersSentence.addressesNotAddresses,
           ),
           trajectory: trajectoryStarted,
+          mission: mission,
         );
       }
       return TrajectoryStarts(

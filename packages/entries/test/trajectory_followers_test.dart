@@ -771,9 +771,15 @@ void main() {
     final translated =
         start['translatedEvent'] as Map<String, Object?>; // cast-ok: test
 
-    // What only the started trajectory needs.
+    final startInMission = {...start, 'mission': _b}..remove('startsMission');
+    final startingMission = {...start, 'startsMission': true}
+      ..remove('mission');
+
+    // What only the started trajectory needs, in a mission already begun and
+    // in one this entry begins.
     for (final broken in <Map<String, Object?>>[
-      {...start, 'trajectoryMakeup': 'not an object'},
+      {...startInMission, 'trajectoryMakeup': 'not an object'},
+      {...startingMission, 'trajectoryMakeup': 'not an object'},
       {
         ...start,
         'translatedEvent': {...translated, 'postEndpoint': 'nowhere'},
@@ -786,11 +792,17 @@ void main() {
       final entry = _raw(startKind, broken);
       expect(
         _read(entry),
-        isA<UnreadableTrajectoryStart<JsonObject, JsonObject>>().having(
-          (u) => u.trajectory.hex,
-          'trajectory',
-          ObjectId.of(entry).hex,
-        ),
+        isA<UnreadableTrajectoryStart<JsonObject, JsonObject>>()
+            .having(
+              (u) => u.trajectory.hex,
+              'trajectory',
+              ObjectId.of(entry).hex,
+            )
+            .having(
+              (u) => u.mission.hex,
+              'mission',
+              broken['mission'] ?? ObjectId.of(entry).hex,
+            ),
         reason: '$broken',
       );
     }

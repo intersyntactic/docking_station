@@ -41,7 +41,7 @@ is_logbook_vocabulary ^0.12.0 and is_model_vocabulary ^0.11.1:
 - For followers of trajectories, an entry that can't be read says what it
   was. `UnreadableForTrajectoryFollowers` is sealed:
   `UnreadableTrajectoryStart` names the one trajectory whose makeup, post
-  endpoint or addresses can't be read, `UnreadableRulesVersion` is a rules
+  endpoint or addresses can't be read, and its mission, `UnreadableRulesVersion` is a rules
   table that can't be, and `OtherEntryUnreadable` is any other entry, by its
   `kind`. A follower can refuse one trajectory, or start none, rather than
   stop.
