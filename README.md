@@ -17,6 +17,8 @@ One `pubspec.lock` at the root resolves both, so the service always builds
 against `packages/entries` at the same commit. A service version is tagged
 only on a commit whose `packages/entries` version is already on pub.dev with
 the same contents, since every other reader takes the entries package from
-there.
+there. The `service tag` workflow checks it on every service tag, and
+`dart run packages/service/tool/check_entries_are_published.dart` checks it
+before one; a tag that fails is not deployed.
 
 Design notes are in [`doc/`](doc/).
