@@ -93,7 +93,8 @@ only from a complete set of pages.
 
 **Not every leave is announced.** Slack documents leaves for public and private channels, not for group
 DMs ([member_left_channel](https://docs.slack.dev/reference/events/member_left_channel)). There the
-age limit is the only protection.
+age limit would be the only protection, so until it is known whether anyone can leave a group DM, one
+counts as unknown and the agent doesn't answer there.
 
 **How much is kept.** Members are kept only for the addresses of open missions and dropped when the
 mission ends, so the state is bounded by what is open. An address with no list has no known members,
@@ -195,9 +196,13 @@ there. The names stay a separate question.
 8. **How old may a members list get?** Shorter means fewer answers where the owner has left, and more
    calls to the platform. Until the relays report people joining and leaving, this is the only
    protection. *Proposed:* one hour. That is a judgement, not a measurement.
-9. **May teams_connector measure this on the test bot, ENSCAM?** It would list members in a group chat,
-   an ordinary channel and a private channel, then remove someone from each and see what arrives.
-   *Proposed:* yes, before anything is built.
+9. **May two tests run before anything is built?** *Proposed:* yes to both.
+   - **Teams, on the test bot ENSCAM:** list members in a group chat, an ordinary channel and a
+     private channel, then remove someone from each and see what arrives.
+   - **Slack, in two developer sandboxes** joined to each other and to no real workspace: see whose
+     side `channel_type` describes in a shared channel, and whether anyone can leave a group DM. It
+     needs a Slack Developer Program account with a payment method on it, which Slack says isn't
+     charged ([developer sandboxes](https://docs.slack.dev/tools/developer-sandboxes)).
 10. **May the logbook gain a narrower read** (section 3), and may the deck chief close these
     trajectories (section 4)? Each changes who may read or write what. *Proposed:* yes to both.
 
