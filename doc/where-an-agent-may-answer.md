@@ -130,16 +130,19 @@ proposal). Real work then has 15 slots, and a flood delays only refusal lines.
 **While it is open.** An address has at most one open trajectory, so a message that arrives meanwhile
 is refused by the rule and never put on it.
 
-**What frees the slot.** The trajectory closes when the post's outcome is in or the flight director
-denies it, and never before, since the logbook refuses a send on a closed trajectory. The station
-can't be what notices: a denial names no driver, so the narrower read above doesn't show it. The deck
-chief already reads every kind and hands out the slot, so it would write the close. That needs
-`trajectory-closed` on its line in the logbook's table, and the station taking in a close it didn't
-write.
+**What frees the slot.** The trajectory closes when its proposal has an outcome, and never before,
+since the logbook refuses a send on a closed trajectory. A denial counts: the flight director answers
+one by writing an outcome, `NothingRan`. The deck chief already reads outcomes and hands out the slot,
+so it would write the close. The station would take in a close it didn't write. deck_chief says this
+is workable (28 Dec, from reading its code).
 
-When neither ever comes: the flight director may write the outcome itself once an Allow nobody took
-has expired. A driver that takes the call and never finishes still needs a time limit, which the deck
-chief would keep. deck_chief hasn't been asked about either yet.
+**The grant is wider than the need.** The logbook grants by kind, so `trajectory-closed` on the deck
+chief's line would let it close any trajectory, not only refusals. The other way is for the station to
+close them, but then it would read every outcome in the agency.
+
+**When no outcome ever comes,** the deck chief closes the trajectory after a time limit, which starts
+again if it restarts. A driver that already took the call may still post afterwards. So that close
+means "stop waiting", never "nothing was posted".
 
 The reserved loop user is allowed to write proposals and nothing else, so whatever runs as it can't
 call a model.
@@ -204,7 +207,8 @@ there. The names stay a separate question.
      needs a Slack Developer Program account with a payment method on it, which Slack says isn't
      charged ([developer sandboxes](https://docs.slack.dev/tools/developer-sandboxes)).
 10. **May the logbook gain a narrower read** (section 3), and may the deck chief close these
-    trajectories (section 4)? Each changes who may read or write what. *Proposed:* yes to both.
+    trajectories (section 4)? The second would let it close any trajectory, since the logbook grants by
+    kind. *Proposed:* yes to both.
 
 ## 7. Not checked
 
