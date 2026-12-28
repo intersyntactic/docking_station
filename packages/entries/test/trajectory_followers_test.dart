@@ -674,7 +674,7 @@ void main() {
       );
       expect(
         read,
-        isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
+        isA<UnreadableRulesVersion<JsonObject, JsonObject>>().having(
           (u) => u.why.message,
           'why',
           allOf(equals('not a rules table'), isNot(contains('who'))),
@@ -682,7 +682,7 @@ void main() {
       );
       expect(
         _read(Uint8List.fromList(utf8.encode('rules-version\n-\n[1]'))),
-        isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>(),
+        isA<UnreadableRulesVersion<JsonObject, JsonObject>>(),
       );
     });
   });
@@ -737,14 +737,135 @@ void main() {
     );
     expect(
       read,
-      isA<UnreadableForTrajectoryFollowers<JsonObject, JsonObject>>().having(
-        (u) => u.why.message,
-        'why',
-        allOf(
-          equals('`trajectoryMakeup` is not a makeup'),
-          isNot(contains('givenTools')),
+      isA<UnreadableTrajectoryStart<JsonObject, JsonObject>>()
+          .having(
+            (u) => u.why.message,
+            'why',
+            allOf(
+              equals('`trajectoryMakeup` is not a makeup'),
+              isNot(contains('givenTools')),
+            ),
+          )
+          .having(
+            (u) => u.trajectory.hex,
+            'trajectory',
+            ObjectId.of(startEntry).hex,
+          ),
+    );
+  });
+
+  test('an unreadable entry names a trajectory only when it is exactly a '
+      'start, and is a rules version only by its kind', () {
+    final written = {
+      for (final decision in everyDecision(DecidedBy.rules))
+        if (encodeDecision(decision) case (final kind, final body))
+          decision: (
+            kind.name,
+            jsonDecode(utf8.decode(body))
+                as Map<String, Object?>, // cast-ok: test
+          ),
+    };
+    final (startKind, start) = written.entries
+        .firstWhere((e) => e.key is SaidStartsTrajectory)
+        .value;
+    final translated =
+        start['translatedEvent'] as Map<String, Object?>; // cast-ok: test
+
+    // What only the started trajectory needs.
+    for (final broken in <Map<String, Object?>>[
+      {...start, 'trajectoryMakeup': 'not an object'},
+      {
+        ...start,
+        'translatedEvent': {...translated, 'postEndpoint': 'nowhere'},
+      },
+      {
+        ...start,
+        'translatedEvent': {...translated, 'addressInExternalSystem': 'x'},
+      },
+    ]) {
+      final entry = _raw(startKind, broken);
+      expect(
+        _read(entry),
+        isA<UnreadableTrajectoryStart<JsonObject, JsonObject>>().having(
+          (u) => u.trajectory.hex,
+          'trajectory',
+          ObjectId.of(entry).hex,
         ),
+        reason: '$broken',
+      );
+    }
+
+    // A start that is unreadable for any other reason isn't known to be one.
+    for (final broken in <Map<String, Object?>>[
+      {...start, 'extra': 1},
+      {...start, 'decisionFormat': 6},
+      {...start, 'by': 'nobody'},
+      {...start, 'event': 'x'},
+      {...start, 'trajectory': _c},
+    ]) {
+      expect(
+        _read(_raw(startKind, broken)),
+        isA<OtherEntryUnreadable<JsonObject, JsonObject>>().having(
+          (u) => u.kind,
+          'kind',
+          DecisionKindForTrajectoryFollowers.eventAdmittedToMission,
+        ),
+        reason: '$broken',
+      );
+    }
+
+    // Every decision in a format not read, and every kind whose body is not
+    // JSON, but a rules version.
+    for (final (kind, json) in written.values) {
+      expect(
+        _read(_raw(kind, {...json, 'decisionFormat': 6})),
+        isA<OtherEntryUnreadable<JsonObject, JsonObject>>(),
+        reason: kind,
+      );
+    }
+    for (final kind in DecisionKindForTrajectoryFollowers.values) {
+      final read = _read(
+        Uint8List.fromList(utf8.encode('${kind.wire}\n-\nnot json')),
+      );
+      expect(
+        read,
+        kind == DecisionKindForTrajectoryFollowers.rulesVersion
+            ? isA<UnreadableRulesVersion<JsonObject, JsonObject>>()
+            : isA<OtherEntryUnreadable<JsonObject, JsonObject>>().having(
+                (u) => u.kind,
+                'kind',
+                kind,
+              ),
+        reason: kind.wire,
+      );
+    }
+    expect(
+      _read(Uint8List.fromList(utf8.encode('no header'))),
+      isA<OtherEntryUnreadable<JsonObject, JsonObject>>().having(
+        (u) => u.kind,
+        'kind',
+        isNull,
       ),
+    );
+  });
+
+  test('a join is read whatever its makeup, which is never parsed', () {
+    final entry = _entry(
+      JoinStartsMission(
+        event,
+        by: DecidedBy.rules,
+        translatedEvent: joined,
+        trajectoryMakeup: makeup,
+      ),
+    );
+    expect(
+      readForTrajectoryFollowers<JsonObject, JsonObject>(
+        entry,
+        logbookId: ObjectId.of(entry),
+        trajectoryMakeup: (json) => fail('parsed a join\'s makeup'),
+        rulesTable: (json) => json,
+      ),
+      isA<EventJoinsMission<JsonObject, JsonObject>>(),
     );
   });
 

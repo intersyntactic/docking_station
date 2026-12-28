@@ -18,7 +18,8 @@
 /// and its post endpoint are read and the rest is never decoded: nothing
 /// here imports the packages that decode it, and a test holds that. Every
 /// other field is read as strictly as `decodeDecision` reads it, except an
-/// `event-not-admitted-to-mission` entry's, which no follower acts on.
+/// `event-not-admitted-to-mission` entry's, which no follower acts on, and
+/// a join's makeup, which starts no trajectory.
 library;
 
 import 'dart:convert';
@@ -53,10 +54,9 @@ import 'refusal.dart';
 /// What an entry the docking station writes says to a follower of
 /// trajectories, with a trajectory's makeup read as [M] and a rules table as
 /// [T]. Every entry reads as exactly one case, so a follower can pass it
-/// every entry and switch on the result. A reader that enforces rules must
-/// stop on [UnreadableForTrajectoryFollowers]: a trajectory it skipped is
-/// one whose makeup it never learnt, and a rules version it skipped is a
-/// withdrawal it never saw.
+/// every entry and switch on the result. No follower may pass over an
+/// [UnreadableForTrajectoryFollowers] as if it weren't there; each of its
+/// cases says what the follower does instead.
 sealed class DecisionReadForTrajectoryFollowers<M, T> {
   const DecisionReadForTrajectoryFollowers();
 }
@@ -227,9 +227,9 @@ final class NotADecision<M, T>
   const NotADecision();
 }
 
-/// The entry has a kind the docking station writes, but is not one
-/// `encodeDecision` writes, for the reason [why].
-final class UnreadableForTrajectoryFollowers<M, T>
+/// The entry has a kind the docking station writes, or no header to name
+/// one, but is not an entry the docking station writes, for the reason [why].
+sealed class UnreadableForTrajectoryFollowers<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
   const UnreadableForTrajectoryFollowers(this.why);
 
@@ -237,6 +237,35 @@ final class UnreadableForTrajectoryFollowers<M, T>
 
   @override
   String toString() => 'UnreadableForTrajectoryFollowers: ${why.message}';
+}
+
+/// The entry starts [trajectory], but its makeup, its post endpoint or its
+/// addresses can't be read. A follower refuses [trajectory] alone: what it
+/// may do was never learnt, and no other trajectory depends on this entry.
+final class UnreadableTrajectoryStart<M, T>
+    extends UnreadableForTrajectoryFollowers<M, T> {
+  const UnreadableTrajectoryStart(super.why, {required this.trajectory});
+
+  final TrajectoryId trajectory;
+}
+
+/// The entry is a version of the rules table that can't be read. It may
+/// withdraw what the version before it allowed, so a follower grants nothing
+/// and starts nothing under the older one, until a version it can read.
+final class UnreadableRulesVersion<M, T>
+    extends UnreadableForTrajectoryFollowers<M, T> {
+  const UnreadableRulesVersion(super.why);
+}
+
+/// Any other entry that can't be read. It may be a close, a mission's end or
+/// an event on a trajectory already started, so a follower that keeps account
+/// of what is open stops.
+final class OtherEntryUnreadable<M, T>
+    extends UnreadableForTrajectoryFollowers<M, T> {
+  const OtherEntryUnreadable(super.why, {required this.kind});
+
+  /// The entry's kind; null when it has no header to name one.
+  final DecisionKindForTrajectoryFollowers? kind;
 }
 
 /// Why [readForTrajectoryFollowers] found an entry unreadable, where no one
@@ -362,17 +391,24 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
 }) {
   // An ObjectId always holds a well-formed hash, so its hex always parses.
   final entryId = EntryId.parse(logbookId.hex)!;
-  UnreadableForTrajectoryFollowers<M, T> unreadable(
-    TrajectoryFollowersSentence why,
-  ) => UnreadableForTrajectoryFollowers(Refusal.because(why));
 
   final first = entry.indexOf(0x0a);
   final second = first < 0 ? -1 : entry.indexOf(0x0a, first + 1);
-  if (second < 0) return unreadable(TrajectoryFollowersSentence.noHeader);
+  if (second < 0) {
+    return OtherEntryUnreadable(
+      const Refusal.because(TrajectoryFollowersSentence.noHeader),
+      kind: null,
+    );
+  }
   final kind = DecisionKindForTrajectoryFollowers.parse(
     ascii.decode(Uint8List.sublistView(entry, 0, first), allowInvalid: true),
   );
   if (kind == null) return NotADecision();
+  UnreadableForTrajectoryFollowers<M, T> unreadable(
+    TrajectoryFollowersSentence why,
+  ) => kind == DecisionKindForTrajectoryFollowers.rulesVersion
+      ? UnreadableRulesVersion(Refusal.because(why))
+      : OtherEntryUnreadable(Refusal.because(why), kind: kind);
 
   final JsonObject written;
   try {
@@ -398,8 +434,9 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
         choice: CallSettingsChosen.fromJson(written),
       );
     } on Refusal catch (e) {
-      return UnreadableForTrajectoryFollowers(
+      return OtherEntryUnreadable(
         Refusal.within(e, TrajectoryFollowersSentence.notASettingsChoice),
+        kind: kind,
       );
     } on FormatException {
       return unreadable(TrajectoryFollowersSentence.notASettingsChoice);
@@ -560,16 +597,21 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
   JsonObject json,
   M Function(JsonObject json) trajectoryMakeup,
 ) {
+  UnreadableForTrajectoryFollowers<M, T> refusedFor(Refusal why) =>
+      OtherEntryUnreadable(
+        why,
+        kind: DecisionKindForTrajectoryFollowers.eventAdmittedToMission,
+      );
   UnreadableForTrajectoryFollowers<M, T> unreadable(
     TrajectoryFollowersSentence why,
-  ) => UnreadableForTrajectoryFollowers(Refusal.because(why));
+  ) => refusedFor(Refusal.because(why));
 
   UnreadableForTrajectoryFollowers<M, T>? unlessExactly(AdmissionFields shape) {
     final fields = shape.fields;
     if (json.keys.length == 3 + fields.length && fields.every(json.has)) {
       return null;
     }
-    return UnreadableForTrajectoryFollowers(Refusal.because(shape));
+    return refusedFor(Refusal.because(shape));
   }
 
   // Which event it is decides where it may go, so a case this version
@@ -627,22 +669,30 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
       if (unlessExactly(shape) case final notExactly?) {
         return notExactly;
       }
+      // Its shape is exactly a start's, so from here on what can't be read is
+      // that trajectory's alone.
+      final trajectoryStarted = TrajectoryId.startedBy(entry);
       final M makeup;
       final PostEndpoint? postEndpoint;
       try {
         makeup = _makeup(json, trajectoryMakeup);
         postEndpoint = _postEndpoint(json);
       } on Refusal catch (e) {
-        return UnreadableForTrajectoryFollowers(e);
+        return UnreadableTrajectoryStart(e, trajectory: trajectoryStarted);
       }
       final (address, containingAddress) = _addresses(json) ?? (null, null);
       if (address == null) {
-        return unreadable(TrajectoryFollowersSentence.addressesNotAddresses);
+        return UnreadableTrajectoryStart(
+          const Refusal.because(
+            TrajectoryFollowersSentence.addressesNotAddresses,
+          ),
+          trajectory: trajectoryStarted,
+        );
       }
       return TrajectoryStarts(
         event: event,
         by: by,
-        trajectory: TrajectoryId.startedBy(entry),
+        trajectory: trajectoryStarted,
         mission: mission,
         address: address,
         containingAddress: containingAddress,
@@ -704,14 +754,15 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
           case final notExactly?) {
         return notExactly;
       }
-      // Read though nothing here returns them, as on anything that starts,
-      // so a follower refuses what decodeDecision refuses in the fields it
-      // reads. The joiners are never read, as the library doc says.
+      // Read though nothing here returns it, so a follower refuses what
+      // decodeDecision refuses in it. The makeup is left unread, though
+      // decodeDecision reads it: no trajectory starts from a join, so one
+      // that can't be read must stop none. The joiners are never read, as
+      // the library doc says.
       try {
-        _makeup(json, trajectoryMakeup);
         _postEndpoint(json);
       } on Refusal catch (e) {
-        return UnreadableForTrajectoryFollowers(e);
+        return refusedFor(e);
       }
       return EventJoinsMission(
         event: event,

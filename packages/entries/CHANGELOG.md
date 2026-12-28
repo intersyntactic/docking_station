@@ -38,6 +38,15 @@ is_logbook_vocabulary ^0.12.0 and is_model_vocabulary ^0.11.1:
   (`ShownMessageVerdictKind`: approved or held off). Both readers refuse a verdict
   whose `from`, `to`, secret hash or verdict shape is not one they read,
   or whose verdict holds other fields than its shape has.
+- For followers of trajectories, an entry that can't be read says what it
+  was. `UnreadableForTrajectoryFollowers` is sealed:
+  `UnreadableTrajectoryStart` names the one trajectory whose makeup, post
+  endpoint or addresses can't be read, `UnreadableRulesVersion` is a rules
+  table that can't be, and `OtherEntryUnreadable` is any other entry, by its
+  `kind`. A follower can refuse one trajectory, or start none, rather than
+  stop.
+- For followers of trajectories, a join's makeup is no longer parsed, so one
+  that can't be read doesn't make the join unreadable.
 
 ## 0.37.0
 
