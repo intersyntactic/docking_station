@@ -76,8 +76,26 @@ logbook refuses an Allow on an entry no trajectory owns. Two ways:
 - **(b) A new kind of allow** for a post tied to a decision rather than a trajectory. It changes what
   the logbook will accept from the flight director, which is a wider change to trusted code.
 
-(a) looks better: it adds no way to post outside a trajectory. Neither has been put to deck_chief,
-flight_director or is_logbook yet.
+(a) looks better: it adds no way to post outside a trajectory. deck_chief can do it with a small
+change (28 Dec, from reading its code). flight_director and is_logbook haven't answered yet.
+
+**What (a) costs: a slot.** Every trajectory holds a loop user and a suit while it is open, and each
+agency has 16 of each on enspyr-syd. Anyone who can message the agent where its owner can't see
+could start refusals in many conversations at once, take every slot, and make the owner's own work
+wait. Posting once per conversation doesn't help, since the number of conversations isn't bounded.
+So one loop user and one suit are kept for refusals, and refusals run one at a time (deck_chief's
+proposal). Real work then has 15 slots, and a flood delays only refusal lines.
+
+**What frees the slot.** The station closes the trajectory when the post's outcome is in, or when the
+flight director denies it. If neither ever comes, something must still close it, or one stuck refusal
+blocks every later one. The station has no timer today, so what that is isn't settled.
+
+The start is a case of its own in the station's entries, so that no program can start an agent loop
+on a refused message.
+
+**The same sender could serve one more case.** A trajectory whose makeup can't be read is refused
+(https://github.com/intersyntactic/deck_chief/pull/83), and today the person who wrote hears
+nothing. The sender needs no makeup, so it could post a line there too.
 
 Either way the line's text comes from the rules table, like the hop count's question, and holds
 nothing the sender wrote.
@@ -92,7 +110,7 @@ nothing the sender wrote.
 | WhatsApp connectors | say whether a group's members can be listed. If not, the agent answers in no group |
 | action_vocabulary, flight_rules, flight_director | the members call as an action, and its rules row |
 | docking_station | the owner's ids in config, the fold, the rule, the new reason |
-| deck_chief | the refusal's sender, by section 4 |
+| deck_chief, infra | the refusal's sender as a unit of its own, with a loop user and a suit kept for it, by section 4 |
 
 The members list also serves @mentions: who may be mentioned in a channel is who has been seen
 there. The names stay a separate question.
@@ -113,8 +131,10 @@ there. The names stay a separate question.
 5. **New permissions:** listing members needs new scopes on the Slack app and a new permission on the
    Teams app. Both widen what those apps can read. *Proposed:* accept, for agencies that turn the
    setting on.
-6. **How the refusal gets posted:** (a) or (b) in section 4. *Proposed:* (a), once the three sessions
-   it touches have checked it.
+6. **How the refusal gets posted:** (a) or (b) in section 4. *Proposed:* (a), with one slot of each
+   agency's 16 kept for refusals, once flight_director and is_logbook have checked it.
+7. **Should a person be told when their conversation couldn't start** because its makeup can't be
+   read? *Proposed:* yes, by the same sender.
 
 ## 7. Not checked
 
