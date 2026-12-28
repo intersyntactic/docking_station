@@ -128,7 +128,9 @@ final class EventGoesOnTrajectory<M, T>
 /// [verdict], pressing a button whose secret has the sha256
 /// [approvalCardSecretSha256]. Each button of a card has its own secret, so
 /// a follower compares the hash with that of the button [verdict] names:
-/// matching either one would let a refusal's secret approve.
+/// matching either one would let a refusal's secret approve. The hash alone is
+/// not enough: a follower also checks that [to] is that card's post on
+/// [trajectory], and that [from] may answer it.
 final class VerdictGoesOnTrajectory<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
   const VerdictGoesOnTrajectory({
@@ -461,8 +463,8 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
 
 /// The verdict [json]'s `translatedEvent` holds, as its `from`, `to`,
 /// `approvalCardSecretSha256` and the `shape` of its `verdict`; null when any
-/// is not one this reads. The verdict holds exactly the fields its shape has, as `decodeDecision`
-/// reads it.
+/// is not one this reads. The verdict holds exactly the fields its shape has,
+/// as `decodeDecision` reads it.
 VerdictGoesOnTrajectory<M, T>? _verdict<M, T>(
   JsonObject json,
   ObjectId event,

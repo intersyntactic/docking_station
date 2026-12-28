@@ -12,15 +12,15 @@ resolution: workspace
 
 dependencies:
   checked_json: ^0.7.6
-  # trajectory_followers.dart takes ObjectId from here alone, so the flight
-  # director that imports it reaches no logbook code at all.
+  # Where trajectory_followers.dart takes ObjectId from.
   is_content_id: ^0.2.1
   # Addresses and where posts go, declared there alone, so every package
   # shares one type.
   is_conversation_vocabulary: ^0.17.0
   is_logbook_vocabulary: ^0.12.0
   # A settings choice's model, account and effort, spelled as the flight
-  # director and flight_rules spell them.
+  # director and flight_rules spell them. Through it trajectory_followers.dart
+  # reaches is_logbook_vocabulary, whose files the import test names.
   is_model_vocabulary: ^0.11.1
   # The refusal every decoder here throws.
   is_refusal_vocabulary: ^0.2.0
