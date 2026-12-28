@@ -76,6 +76,9 @@ results included. is_logbook proposes a small change: a line in its table that l
 one driver's decisions, takes and outcomes. For that to be narrow, listing members needs a driver
 name of its own.
 
+**What no list can stop.** Someone can leave between the check and the reply, so a reply can still land
+just after the owner has gone.
+
 **The list is personal data,** and stays in the logbook for its lifetime. The outcome keeps ids only,
 no names.
 
@@ -159,7 +162,8 @@ approval card would be posted in the very conversation the owner can't see.
 | relayed_event_vocabulary | the members list's shape, and a fact that an address's members changed |
 | slack_connector | translate joins and leaves, and subscribe the app to both events; the members call. It needs `channels:read` for public channels, `groups:read` for private ones and `mpim:read` for group DMs ([conversations.members](https://docs.slack.dev/reference/methods/conversations.members)), none of which the app has. They cover basic information about conversations, not their messages |
 | teams_connector | translate joins and leaves of people; the members call. Private and shared channels need a new app permission, `ChannelMember.Read.Group`, and consent in each team |
-| WhatsApp connectors | say whether a group's members can be listed. If not, the agent answers in no group |
+| whatsapp_connector | the members call, which only the process holding the device's keys can make. The client can already list a group; nothing records it. Joins and leaves are received and dropped today, so they need a parser |
+| whatsapp_business_connector | say whether Meta's Cloud API can list a group's members. If not, the agent answers in no Cloud group |
 | action_vocabulary, flight_rules, flight_director | two small actions, the members call and the fixed line, each with a rules row of its own |
 | docking_station | the owner's ids in config, the fold, the rule, the new reason, taking in the deck chief's closes |
 | logbook | the narrower read |
@@ -211,4 +215,7 @@ there. The names stay a separate question.
   before anything is built.
 - **Teams, member ids.** A listed member's Entra id is marked optional. A member without one counts as
   unknown.
-- WhatsApp: whether a group's members can be listed.
+- **WhatsApp, linked devices.** whatsapp_connector read its client's code on 28 Dec and ran nothing. In
+  any group the agent can post to today, members come as LIDs with no phone number, so the config
+  must hold the owner's LID.
+- WhatsApp Cloud: whether a group's members can be listed.
