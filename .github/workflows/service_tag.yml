@@ -1,0 +1,21 @@
+name: service tag
+
+# A service tag must sit on a commit whose packages/entries is already on
+# pub.dev, at the same version and with the same contents. A tag that fails
+# here is not to be deployed.
+
+on:
+  push:
+    tags: ['is_docking_station_service-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  entries-are-published:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - run: dart run packages/service/tool/check_entries_are_published.dart
