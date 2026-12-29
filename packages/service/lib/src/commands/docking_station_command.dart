@@ -114,8 +114,15 @@ Future<int> runDockingStationCommand(
   err.writeln(
     'docking station: reading ${sources.map((s) => s.value).join(', ')}; '
     '${addressesLetIn.addresses.length} addresses let in, '
+    '${_letInWhole(addressesLetIn)}'
     'start entry of kind $startKind',
   );
+  for (final address in addressesLetIn.makeupAddressesNotListed) {
+    err.writeln(
+      'docking station: check this address in the makeup file, since its '
+      'platform is let in whole and a mistyped one is not refused: $address',
+    );
+  }
   try {
     await runDockingStation(
       subscribe: (kinds) => reader.subscribe(kinds: kinds),
@@ -132,6 +139,13 @@ Future<int> runDockingStationCommand(
   }
   return abort('stopped: the logbook\'s subscription ended', 1);
 }
+
+/// The platforms [letIn] lets in whole, for the line said at start; nothing
+/// when there are none.
+String _letInWhole(AddressesLetIn letIn) => letIn.platformsLetInWhole.isEmpty
+    ? ''
+    : 'every address on '
+          '${letIn.platformsLetInWhole.map((p) => p.value).join(', ')} let in, ';
 
 /// [path]'s contents as [read] reads them, or null once [abort] has said
 /// why, naming [what].
