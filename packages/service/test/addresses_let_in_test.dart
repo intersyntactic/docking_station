@@ -324,6 +324,20 @@ void main() {
       expect(_asWritten(letIn.takeIn(_said(otherBook))), _closed);
     });
 
+    test('has the makeup file\'s addresses there named for checking, and no '
+        'listed one', () {
+      final letIn = parse(
+        config(['xflow'], addressesLetIn: [_chat]),
+        makeups: _readMakeups({
+          'default': _closed,
+          'byMissionAddress': {book: _open, _chat: _open},
+        }),
+      );
+      expect(letIn.makeupAddressesNotListed, [
+        AddressInExternalSystem.parse(book),
+      ]);
+    });
+
     test('is none when the config names none', () {
       final letIn = _parse(_config([_channel, _chat]));
       expect(letIn.platformsLetInWhole, isEmpty);

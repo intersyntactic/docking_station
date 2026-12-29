@@ -50,12 +50,20 @@ A platform can be let in whole instead, so that nobody lists its addresses:
 
     {"sources": ["xflow"], "addressesLetIn": [], "platformsLetInWhole": ["xflow"]}
 
-Each address on it is still its own mission, and the makeup file may still
-name one. Whoever can get a message through that platform's relay can then
-start a mission at any address there, so let in whole only a platform whose
-relay checks who is sending. `addressesLetIn` stays in the file, empty or
-naming addresses on other platforms: one on a platform let in whole is
-refused, since it reads as if only that address were let in.
+Each address on it is still its own mission. Whoever can get a message through
+that platform's relay can then start a mission at any address there, so let in
+whole only a platform whose relay takes messages from nobody but the people or
+devices you enrolled, as xflow's does. A webhook's signature is not enough: it
+proves which platform sent the delivery, not who wrote the message.
+
+The makeup file may still name an address there. It must be the containing
+address where there is one (xflow's book, not a conversation in it). A mistyped
+one is not refused, and its mission gets the default makeup, so the docking
+station names each at start for you to check.
+
+`addressesLetIn` stays in the file, empty or naming addresses on other
+platforms: one on a platform let in whole is refused, since it reads as if
+only that address were let in.
 
 ## How a relay takes part: it translates, and decides nothing
 

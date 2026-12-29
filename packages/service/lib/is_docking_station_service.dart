@@ -58,7 +58,8 @@ export 'src/write_rules_version.dart';
 /// whose `sources` [relayedEventSourcesIn] reads. `platformsLetInWhole` may
 /// be left out, and `addressesLetIn` may be empty only beside it. Whoever can
 /// get a message through a platform's relay can start a mission on a platform
-/// let in whole, so only that relay's own check stands before it.
+/// let in whole, so its relay must take messages only from people or devices
+/// the operator enrolled.
 ///
 /// Read strictly: an unknown key, an address or platform that isn't one or is
 /// named twice, or a file that lets nothing in refuses the whole file, since
@@ -173,6 +174,15 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
 
   /// The trajectory makeup each mission taken in starts with.
   final TrajectoryMakeupByMissionAddress makeups;
+
+  /// The addresses the makeup file names that are let in only because their
+  /// platform is let in whole. No list says these are the addresses meant, so
+  /// a mistyped one can't be refused: its mission gets the default makeup.
+  /// The docking station names them at start for the operator to check.
+  List<AddressInExternalSystem> get makeupAddressesNotListed => [
+    for (final address in makeups.byMissionAddress.keys)
+      if (!addresses.contains(address)) address,
+  ];
 
   @override
   TrajectoryMakeup? takeIn(AdmissibleEvent first) {

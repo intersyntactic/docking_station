@@ -117,6 +117,12 @@ Future<int> runDockingStationCommand(
     '${_letInWhole(addressesLetIn)}'
     'start entry of kind $startKind',
   );
+  for (final address in addressesLetIn.makeupAddressesNotListed) {
+    err.writeln(
+      'docking station: check this address in the makeup file, since its '
+      'platform is let in whole and a mistyped one is not refused: $address',
+    );
+  }
   try {
     await runDockingStation(
       subscribe: (kinds) => reader.subscribe(kinds: kinds),
