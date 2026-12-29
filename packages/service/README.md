@@ -46,6 +46,17 @@ the addresses it lets in:
 Adding a source is a line there, a sender-table line for its relay and a
 `reads:` grant for the docking station, and no release.
 
+A platform can be let in whole instead, so that nobody lists its addresses:
+
+    {"sources": ["xflow"], "addressesLetIn": [], "platformsLetInWhole": ["xflow"]}
+
+Each address on it is still its own mission, and the makeup file may still
+name one. Whoever can get a message through that platform's relay can then
+start a mission at any address there, so let in whole only a platform whose
+relay checks who is sending. `addressesLetIn` stays in the file, empty or
+naming addresses on other platforms: one on a platform let in whole is
+refused, since it reads as if only that address were let in.
+
 ## How a relay takes part: it translates, and decides nothing
 
 A relay, such as the Teams relay, runs its source's translator
