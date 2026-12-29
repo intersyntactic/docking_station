@@ -71,9 +71,9 @@ entry for what a follower of trajectories acts on, as one case of
 | `TrajectoryClosedRead` | closes a trajectory, whoever asked |
 | `NotADecision` | is of a kind the docking station never writes |
 | `UnreadableTrajectoryStart` | starts a trajectory, but its makeup, post endpoint or addresses can't be read: refuse that trajectory |
-| `UnreadableEventOnTrajectory` | admits something onto a trajectory, but can't be read: stop that trajectory |
+| `UnreadableEventOnTrajectory` | admits something onto a trajectory, but can't be read: stop that trajectory, and remember it, since more may follow |
 | `UnreadableTrajectoryClose` | closes a trajectory, but the rest can't be read: take it as the close |
-| `UnreadableMissionEnd` | ends a mission, but the rest can't be read: take it as the end |
+| `UnreadableMissionEnd` | ends a mission, but the rest can't be read: take it as the end of whatever is open in it |
 | `UnreadableRulesVersion` | is a version of the rules table that can't be read: grant and start nothing until one that can |
 | `OtherEntryUnreadable` | is of a kind the docking station writes, or has no header, and is none of the above: stop |
 

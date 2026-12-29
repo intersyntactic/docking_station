@@ -265,8 +265,11 @@ final class UnreadableRulesVersion<M, T>
 
 /// The entry admits something onto [trajectory], already started, but can't be
 /// read. A follower stops [trajectory] alone: it would otherwise run on
-/// without knowing what it missed. One that knows no such trajectory stops
-/// itself, as at an [OtherEntryUnreadable].
+/// without knowing what it missed. The docking station isn't told, and may
+/// admit more onto it, so a follower remembers each trajectory it stopped or
+/// refused, or that closed, and passes over later ones about it. At one about
+/// a trajectory it never met, it stops itself, as at an
+/// [OtherEntryUnreadable].
 final class UnreadableEventOnTrajectory<M, T>
     extends UnreadableForTrajectoryFollowers<M, T> {
   const UnreadableEventOnTrajectory(super.why, {required this.trajectory});
@@ -275,8 +278,9 @@ final class UnreadableEventOnTrajectory<M, T>
 }
 
 /// The entry closes [trajectory], but who closed it, why or its mission can't
-/// be read. A follower takes it as the close. One that knows no such
-/// trajectory stops itself, as at an [OtherEntryUnreadable].
+/// be read. A follower takes it as the close, also of a trajectory it stopped
+/// or refused. At one about a trajectory it never met, it stops itself, as at
+/// an [OtherEntryUnreadable].
 final class UnreadableTrajectoryClose<M, T>
     extends UnreadableForTrajectoryFollowers<M, T> {
   const UnreadableTrajectoryClose(super.why, {required this.trajectory});
@@ -285,8 +289,9 @@ final class UnreadableTrajectoryClose<M, T>
 }
 
 /// The entry ends [mission], but something else in it can't be read. A
-/// follower takes it as the end, of every trajectory in [mission]. One that
-/// knows no such mission stops itself, as at an [OtherEntryUnreadable].
+/// follower takes it as the end of every trajectory it holds in [mission],
+/// which may be none: a mission can start with a join, or outlive its
+/// trajectories.
 final class UnreadableMissionEnd<M, T>
     extends UnreadableForTrajectoryFollowers<M, T> {
   const UnreadableMissionEnd(super.why, {required this.mission});
@@ -546,8 +551,8 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
 
 /// The decision [json], of [kind], unreadable for [why], as the one trajectory
 /// or mission it names when it names one. Its format may be one this doesn't
-/// read: taking a `trajectory` or `mission` there at its word only ever stops
-/// an agent.
+/// read: taking a `trajectory` or `mission` there at its word stops that one
+/// and grants nothing.
 UnreadableForTrajectoryFollowers<M, T> _unreadableDecision<M, T>(
   Refusal why,
   DecisionKindForTrajectoryFollowers kind,
@@ -556,10 +561,10 @@ UnreadableForTrajectoryFollowers<M, T> _unreadableDecision<M, T>(
   final trajectory = _id(json, 'trajectory', TrajectoryId.parse);
   final mission = _id(json, 'mission', MissionId.parse);
   return switch (kind) {
-    // One that also says it starts something may start a trajectory no
-    // follower would learn of, so it isn't put down to [trajectory] alone.
+    // One that also has a field of a start or a join may start a trajectory
+    // no follower would learn of, so it isn't put down to [trajectory] alone.
     DecisionKindForTrajectoryFollowers.eventAdmittedToMission
-        when trajectory != null && !_startsFields.any(json.has) =>
+        when trajectory != null && !_startOrJoinFields.any(json.has) =>
       UnreadableEventOnTrajectory(why, trajectory: trajectory),
     DecisionKindForTrajectoryFollowers.trajectoryClosed
         when trajectory != null =>
@@ -576,8 +581,14 @@ UnreadableForTrajectoryFollowers<M, T> _unreadableDecision<M, T>(
   };
 }
 
-/// The fields only an admission that starts a trajectory or a mission has.
-const _startsFields = {'startsTrajectory', 'startsMission', 'trajectoryMakeup'};
+/// The fields only a start or a join has, never an admission onto a trajectory
+/// already started.
+const _startOrJoinFields = {
+  'startsTrajectory',
+  'startsMission',
+  'mission',
+  'trajectoryMakeup',
+};
 
 /// The verdict [json]'s `translatedEvent` holds, as its `from`, `to`,
 /// `approvalCardSecretSha256` and the `shape` of its `verdict`; null when any

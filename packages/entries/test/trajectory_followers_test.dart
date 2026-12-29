@@ -974,13 +974,14 @@ void main() {
       }
     });
 
-    test('is any other entry when an admission also says it starts '
-        'something', () {
+    test('is any other entry when an admission also has a field of a start '
+        'or a join', () {
       for (final (decision, kind, json) in written) {
         if (decision is! SaidOnTrajectory) continue;
         for (final starts in <String, Object?>{
           'startsTrajectory': true,
           'startsMission': true,
+          'mission': _b,
           'trajectoryMakeup': <String, Object?>{},
         }.entries) {
           expect(
