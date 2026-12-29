@@ -42,9 +42,12 @@ is_logbook_vocabulary ^0.12.0 and is_model_vocabulary ^0.11.1:
   was. `UnreadableForTrajectoryFollowers` is sealed:
   `UnreadableTrajectoryStart` names the one trajectory whose makeup, post
   endpoint or addresses can't be read, and its mission, `UnreadableRulesVersion` is a rules
-  table that can't be, and `OtherEntryUnreadable` is any other entry, by its
-  `kind`. A follower can refuse one trajectory, or start none, rather than
-  stop.
+  table that can't be, `UnreadableEventOnTrajectory` and
+  `UnreadableTrajectoryClose` name the one trajectory an event was going on or
+  a close closed, `UnreadableMissionEnd` names the mission ended, and
+  `OtherEntryUnreadable` is any other entry, by its `kind`. A follower can
+  refuse, stop or close one trajectory, end one mission, or start none, rather
+  than stop.
 - For followers of trajectories, a join's makeup is no longer parsed, so one
   that can't be read doesn't make the join unreadable.
 

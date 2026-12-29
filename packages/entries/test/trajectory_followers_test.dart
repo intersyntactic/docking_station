@@ -826,15 +826,7 @@ void main() {
       );
     }
 
-    // Every decision in a format not read, and every kind whose body is not
-    // JSON, but a rules version.
-    for (final (kind, json) in written.values) {
-      expect(
-        _read(_raw(kind, {...json, 'decisionFormat': 6})),
-        isA<OtherEntryUnreadable<JsonObject, JsonObject>>(),
-        reason: kind,
-      );
-    }
+    // Every kind whose body is not JSON, but a rules version.
     for (final kind in DecisionKindForTrajectoryFollowers.values) {
       final read = _read(
         Uint8List.fromList(utf8.encode('${kind.wire}\n-\nnot json')),
@@ -859,6 +851,146 @@ void main() {
         isNull,
       ),
     );
+  });
+
+  group('an unreadable entry that still names its trajectory or mission', () {
+    // Each decision the docking station writes, with its fields.
+    final written = [
+      for (final by in DecidedBy.values)
+        for (final decision in everyDecision(by))
+          if (encodeDecision(decision) case (final kind, final body))
+            (
+              decision,
+              kind.name,
+              jsonDecode(utf8.decode(body))
+                  as Map<String, Object?>, // cast-ok: test
+            ),
+    ];
+
+    // What an unreadable form of [decision] reads as: what it names.
+    Matcher namedBy(AdmissionDecision decision) => switch (decision) {
+      SaidOnTrajectory(:final trajectory) ||
+      EventAboutEarlierMessageOnTrajectory(:final trajectory) ||
+      ShownMessageJudgedOnTrajectory(
+        :final trajectory,
+      ) => isA<UnreadableEventOnTrajectory<JsonObject, JsonObject>>().having(
+        (u) => u.trajectory,
+        'trajectory',
+        trajectory,
+      ),
+      TrajectoryClosed(:final trajectory) =>
+        isA<UnreadableTrajectoryClose<JsonObject, JsonObject>>().having(
+          (u) => u.trajectory,
+          'trajectory',
+          trajectory,
+        ),
+      MissionEnded(:final mission) =>
+        isA<UnreadableMissionEnd<JsonObject, JsonObject>>().having(
+          (u) => u.mission,
+          'mission',
+          mission,
+        ),
+      SaidStartsTrajectory() || JoinAdmitted() || EventNotAdmittedToMission() =>
+        isA<OtherEntryUnreadable<JsonObject, JsonObject>>(),
+    };
+
+    for (final (what, broken) in <(String, Map<String, Object?>)>[
+      ('a format this does not read', {'decisionFormat': 6}),
+      ('no one this reads as deciding', {'by': 'nobody'}),
+      ('an event that is no entry', {'event': 'x'}),
+    ]) {
+      test('names it, with $what', () {
+        for (final (decision, kind, json) in written) {
+          expect(
+            _read(_raw(kind, {...json, ...broken})),
+            namedBy(decision),
+            reason: '$json',
+          );
+        }
+      });
+    }
+
+    test('names it, with a field too many', () {
+      for (final (decision, kind, json) in written) {
+        // No field but `event` and `by` is checked in one not admitted.
+        if (decision is EventNotAdmittedToMission) continue;
+        expect(
+          _read(_raw(kind, {...json, 'extra': 1})),
+          namedBy(decision),
+          reason: '$json',
+        );
+      }
+    });
+
+    test('names it, with a translated event this does not read', () {
+      for (final (decision, kind, json) in written) {
+        if (decision is EventNotAdmittedToMission ||
+            !json.containsKey('translatedEvent')) {
+          continue;
+        }
+        expect(
+          _read(
+            _raw(kind, {
+              ...json,
+              'translatedEvent': {'case': 'message-unsaid'},
+            }),
+          ),
+          namedBy(decision),
+          reason: '$json',
+        );
+      }
+    });
+
+    test('names a close whose mission is no id', () {
+      for (final (decision, kind, json) in written) {
+        if (decision is! TrajectoryClosed) continue;
+        expect(
+          _read(_raw(kind, {...json, 'mission': 'x'})),
+          namedBy(decision),
+          reason: '$json',
+        );
+      }
+    });
+
+    test('is any other entry when that id is no id', () {
+      for (final (decision, kind, json) in written) {
+        final id = decision is MissionEnded ? 'mission' : 'trajectory';
+        if (!json.containsKey(id)) continue;
+        for (final broken in [
+          {...json, id: 'x'},
+          {...json, id: 1},
+          {...json}..remove(id),
+        ]) {
+          expect(
+            _read(_raw(kind, broken)),
+            isA<OtherEntryUnreadable<JsonObject, JsonObject>>().having(
+              (u) => u.kind?.wire,
+              'kind',
+              kind,
+            ),
+            reason: '$broken',
+          );
+        }
+      }
+    });
+
+    test('is any other entry when an admission also says it starts '
+        'something', () {
+      for (final (decision, kind, json) in written) {
+        if (decision is! SaidOnTrajectory) continue;
+        for (final starts in <String, Object?>{
+          'startsTrajectory': true,
+          'startsMission': true,
+          'trajectoryMakeup': <String, Object?>{},
+        }.entries) {
+          expect(
+            _read(_raw(kind, {...json, starts.key: starts.value})),
+            isA<OtherEntryUnreadable<JsonObject, JsonObject>>(),
+            reason: starts.key,
+          );
+        }
+      }
+    });
   });
 
   test('a join is read whatever its makeup, which is never parsed', () {
