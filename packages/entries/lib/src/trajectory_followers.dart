@@ -263,9 +263,46 @@ final class UnreadableRulesVersion<M, T>
   const UnreadableRulesVersion(super.why);
 }
 
+/// The entry admits something onto [trajectory], already started, but can't be
+/// read. A follower stops [trajectory] alone: it would otherwise run on
+/// without knowing what it missed. The docking station isn't told, and may
+/// admit more onto it, so a follower remembers each trajectory it stopped or
+/// refused, or that closed, and passes over later ones about it. At one about
+/// a trajectory it never met, it stops itself, as at an
+/// [OtherEntryUnreadable].
+final class UnreadableEventOnTrajectory<M, T>
+    extends UnreadableForTrajectoryFollowers<M, T> {
+  const UnreadableEventOnTrajectory(super.why, {required this.trajectory});
+
+  final TrajectoryId trajectory;
+}
+
+/// The entry closes [trajectory], but who closed it, why or its mission can't
+/// be read. A follower takes it as the close, also of a trajectory it stopped
+/// or refused. At one about a trajectory it never met, it stops itself, as at
+/// an [OtherEntryUnreadable].
+final class UnreadableTrajectoryClose<M, T>
+    extends UnreadableForTrajectoryFollowers<M, T> {
+  const UnreadableTrajectoryClose(super.why, {required this.trajectory});
+
+  final TrajectoryId trajectory;
+}
+
+/// The entry ends [mission], but something else in it can't be read. A
+/// follower takes it as the end of every trajectory it holds in [mission],
+/// which may be none: a mission can start with a join, or outlive its
+/// trajectories.
+final class UnreadableMissionEnd<M, T>
+    extends UnreadableForTrajectoryFollowers<M, T> {
+  const UnreadableMissionEnd(super.why, {required this.mission});
+
+  final MissionId mission;
+}
+
 /// Any other entry that can't be read. It may be a close, a mission's end or
-/// an event on a trajectory already started, so a follower that keeps account
-/// of what is open stops.
+/// an event on a trajectory already started, whose trajectory or mission
+/// can't be read either, so a follower that keeps account of what is open
+/// stops.
 final class OtherEntryUnreadable<M, T>
     extends UnreadableForTrajectoryFollowers<M, T> {
   const OtherEntryUnreadable(super.why, {required this.kind});
@@ -448,35 +485,41 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
       return unreadable(TrajectoryFollowersSentence.notASettingsChoice);
     }
   }
+  UnreadableForTrajectoryFollowers<M, T> unreadableDecision(
+    TrajectoryFollowersSentence why,
+  ) => _unreadableDecision(Refusal.because(why), kind, written);
+
   final json = withoutKnownDecisionFormat(written);
   if (json == null) {
-    return unreadable(TrajectoryFollowersSentence.decisionFormatNotRead);
+    return unreadableDecision(
+      TrajectoryFollowersSentence.decisionFormatNotRead,
+    );
   }
   final by = switch (json.raw('by')) {
     final String name => DecidedBy.values.asNameMap()[name],
     _ => null,
   };
   if (by == null) {
-    return unreadable(TrajectoryFollowersSentence.byNotWhoDecided);
+    return unreadableDecision(TrajectoryFollowersSentence.byNotWhoDecided);
   }
 
   // A close by an operator is the one decision at no event.
   if (kind == DecisionKindForTrajectoryFollowers.trajectoryClosed &&
       !json.has('event')) {
     return _closedByOperator(by, json) ??
-        unreadable(TrajectoryFollowersSentence.notACloseByAnOperator);
+        unreadableDecision(TrajectoryFollowersSentence.notACloseByAnOperator);
   }
   final event = eventEntryIn(json);
   if (event == null) {
-    return unreadable(TrajectoryFollowersSentence.eventNotAnEntry);
+    return unreadableDecision(TrajectoryFollowersSentence.eventNotAnEntry);
   }
 
   return switch (kind) {
     // Returned above, before the fields only a decision has.
-    DecisionKindForTrajectoryFollowers.rulesVersion => unreadable(
+    DecisionKindForTrajectoryFollowers.rulesVersion => unreadableDecision(
       TrajectoryFollowersSentence.rulesVersionReadAsDecision,
     ),
-    DecisionKindForTrajectoryFollowers.callSettingsChosen => unreadable(
+    DecisionKindForTrajectoryFollowers.callSettingsChosen => unreadableDecision(
       TrajectoryFollowersSentence.settingsChoiceReadAsDecision,
     ),
     DecisionKindForTrajectoryFollowers.eventAdmittedToMission => _admitted(
@@ -496,13 +539,56 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
       final mission? when json.keys.length == 3 => MissionEndedRead(
         mission: mission,
       ),
-      _ => unreadable(TrajectoryFollowersSentence.notAMissionEnded),
+      _ => unreadableDecision(TrajectoryFollowersSentence.notAMissionEnded),
     },
     DecisionKindForTrajectoryFollowers.trajectoryClosed =>
       _closedBecausePersonAsked(json) ??
-          unreadable(TrajectoryFollowersSentence.notACloseAPersonAskedFor),
+          unreadableDecision(
+            TrajectoryFollowersSentence.notACloseAPersonAskedFor,
+          ),
   };
 }
+
+/// The decision [json], of [kind], unreadable for [why], as the one trajectory
+/// or mission it names when it names one. Its format may be one this doesn't
+/// read: taking a `trajectory` or `mission` there at its word stops that one
+/// and grants nothing.
+UnreadableForTrajectoryFollowers<M, T> _unreadableDecision<M, T>(
+  Refusal why,
+  DecisionKindForTrajectoryFollowers kind,
+  JsonObject json,
+) {
+  final trajectory = _id(json, 'trajectory', TrajectoryId.parse);
+  final mission = _id(json, 'mission', MissionId.parse);
+  return switch (kind) {
+    // One that also has a field of a start or a join may start a trajectory
+    // no follower would learn of, so it isn't put down to [trajectory] alone.
+    DecisionKindForTrajectoryFollowers.eventAdmittedToMission
+        when trajectory != null && !_startOrJoinFields.any(json.has) =>
+      UnreadableEventOnTrajectory(why, trajectory: trajectory),
+    DecisionKindForTrajectoryFollowers.trajectoryClosed
+        when trajectory != null =>
+      UnreadableTrajectoryClose(why, trajectory: trajectory),
+    DecisionKindForTrajectoryFollowers.missionEnded when mission != null =>
+      UnreadableMissionEnd(why, mission: mission),
+    DecisionKindForTrajectoryFollowers.eventAdmittedToMission ||
+    DecisionKindForTrajectoryFollowers.trajectoryClosed ||
+    DecisionKindForTrajectoryFollowers.missionEnded ||
+    DecisionKindForTrajectoryFollowers.eventNotAdmittedToMission ||
+    DecisionKindForTrajectoryFollowers.rulesVersion ||
+    DecisionKindForTrajectoryFollowers.callSettingsChosen =>
+      OtherEntryUnreadable(why, kind: kind),
+  };
+}
+
+/// The fields only a start or a join has, never an admission onto a trajectory
+/// already started.
+const _startOrJoinFields = {
+  'startsTrajectory',
+  'startsMission',
+  'mission',
+  'trajectoryMakeup',
+};
 
 /// The verdict [json]'s `translatedEvent` holds, as its `from`, `to`,
 /// `approvalCardSecretSha256` and the `shape` of its `verdict`; null when any
@@ -604,9 +690,10 @@ DecisionReadForTrajectoryFollowers<M, T> _admitted<M, T>(
   M Function(JsonObject json) trajectoryMakeup,
 ) {
   UnreadableForTrajectoryFollowers<M, T> refusedFor(Refusal why) =>
-      OtherEntryUnreadable(
+      _unreadableDecision(
         why,
-        kind: DecisionKindForTrajectoryFollowers.eventAdmittedToMission,
+        DecisionKindForTrajectoryFollowers.eventAdmittedToMission,
+        json,
       );
   UnreadableForTrajectoryFollowers<M, T> unreadable(
     TrajectoryFollowersSentence why,

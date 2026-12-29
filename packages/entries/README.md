@@ -70,12 +70,17 @@ entry for what a follower of trajectories acts on, as one case of
 | `MissionEndedRead` | ends a mission |
 | `TrajectoryClosedRead` | closes a trajectory, whoever asked |
 | `NotADecision` | is of a kind the docking station never writes |
-| `UnreadableForTrajectoryFollowers` | is of a decision kind, but not as the docking station writes it |
+| `UnreadableTrajectoryStart` | starts a trajectory, but its makeup, post endpoint or addresses can't be read: refuse that trajectory |
+| `UnreadableEventOnTrajectory` | admits something onto a trajectory, but can't be read: stop that trajectory, and remember it, since more may follow |
+| `UnreadableTrajectoryClose` | closes a trajectory, but the rest can't be read: take it as the close |
+| `UnreadableMissionEnd` | ends a mission, but the rest can't be read: take it as the end of whatever is open in it |
+| `UnreadableRulesVersion` | is a version of the rules table that can't be read: grant and start nothing until one that can |
+| `OtherEntryUnreadable` | is of a kind the docking station writes, or has no header, and is none of the above: stop |
 
 The flight director and the trajectory runner read with it. It never decodes the
 translated event, which is what strangers sent, and a test walks its import
-graph to hold that. A reader that enforces rules stops on
-`UnreadableForTrajectoryFollowers`. The operator writes rules version 1
+graph to hold that. The unreadable cases are all
+`UnreadableForTrajectoryFollowers`, and none may be passed over. The operator writes rules version 1
 before the docking station admits anything, so a start met before any rules
 version is one to stop on too.
 
