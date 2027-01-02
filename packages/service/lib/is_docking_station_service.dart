@@ -3,8 +3,9 @@
 /// [DecidedSoFar], what its decisions add up to when read back;
 /// [runDockingStation], which reads the logbook and sends each decision to
 /// it), and the rules it runs under for now: a list of the addresses in
-/// external systems let in, the trajectory makeup each mission they start
-/// begins with, and a message starting a turn when it is for the agent.
+/// external systems let in and of the platforms let in whole, the trajectory
+/// makeup each mission they start begins with, and a message starting a turn
+/// when it is for the agent.
 ///
 /// The list and the turn rule stand in for calls still open, where a new
 /// chat or channel comes in by a rule rather than by a person's yes. Which
@@ -21,7 +22,7 @@ library;
 import 'package:checked_json/checked_json.dart'
     show JsonFieldException, JsonObject, VouchedJsonValue, WantedPhrase;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem, missionAddress;
+    show AddressInExternalSystem, PlatformName, missionAddress;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
@@ -45,27 +46,39 @@ export 'src/write_rules_version.dart';
 /// The addresses in external systems whose missions come in, each under the
 /// trajectory makeup [makeups] gives its address. A channel on the list lets
 /// in each of its threads, as the mission they sit in; a chat on the list
-/// lets itself in. Anything else is not taken in.
+/// lets itself in. A platform let in whole lets in every address on it, each
+/// still its own mission. Anything else is not taken in.
 ///
 /// The list is read from the service's config file, a JSON object:
 ///
 ///     {"sources": ["teams", ...],
-///      "addressesLetIn": ["teams:19:abc@thread.tacv2", ...]}
+///      "addressesLetIn": ["teams:19:abc@thread.tacv2", ...],
+///      "platformsLetInWhole": ["xflow", ...]}
 ///
-/// whose `sources` [relayedEventSourcesIn] reads.
+/// whose `sources` [relayedEventSourcesIn] reads. `platformsLetInWhole` may
+/// be left out, and `addressesLetIn` may be empty only beside it. Whoever can
+/// get a message through a platform's relay can start a mission on a platform
+/// let in whole, so its relay must take messages only from people or devices
+/// the operator enrolled.
 ///
-/// Read strictly: an unknown key, an address that isn't one, an address
-/// named twice, or an empty list refuses the whole file, since a service
-/// that started with half a list would turn away missions nobody meant to.
+/// Read strictly: an unknown key, an address or platform that isn't one or is
+/// named twice, or a file that lets nothing in refuses the whole file, since
+/// a service that started with half a list would turn away missions nobody
+/// meant to.
 final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
-  AddressesLetIn._(this.addresses, this.makeups);
+  AddressesLetIn._(this.addresses, this.platformsLetInWhole, this.makeups);
 
   /// The list in [config], the config file's contents, with [makeups] for
-  /// the missions it lets in. Throws a [RefusalOfOperatorFile] naming what is
-  /// wrong, including a makeup given for an address not on the list, which
-  /// no mission could ever start with.
+  /// the missions it lets in, checked against [sources], the config's
+  /// sources as [relayedEventSourcesIn] read them. Throws a
+  /// [RefusalOfOperatorFile] naming what is wrong, including an address on a
+  /// platform none of [sources] is, or such a platform let in whole, which no
+  /// delivery could ever name; an address on a platform let in whole, which
+  /// reads as if only that address were let in; and a makeup given for an
+  /// address not let in, which no mission could ever start with.
   factory AddressesLetIn.parse(
     String config, {
+    required Set<RelayedEventSource> sources,
     required TrajectoryMakeupByMissionAddress makeups,
   }) => readingOperatorFile(() {
     final json = operatorFileAsObject(config);
@@ -85,25 +98,91 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
         throw RefusalOfOperatorFile('$address is named twice');
       }
     }
-    if (addresses.isEmpty) {
-      throw const RefusalOfOperatorFile('addressesLetIn names no address');
-    }
-    for (final address in makeups.byMissionAddress.keys) {
-      if (!addresses.contains(address)) {
-        throw RefusalOfOperatorFile(
-          'the makeup file gives a makeup for $address, which '
-          'addressesLetIn does not let in',
+    final platformsLetInWhole = <PlatformName>{};
+    if (json.keys.contains('platformsLetInWhole')) {
+      for (final (i, text) in json.strings('platformsLetInWhole').indexed) {
+        final platform =
+            PlatformName.parse(text) ??
+            (throw JsonFieldException.at(
+              json.path.named('platformsLetInWhole').element(i),
+              const WantedPhrase(
+                'a platform: lower-case letters, digits and dashes, such as '
+                'xflow',
+              ),
+            ));
+        if (!platformsLetInWhole.add(platform)) {
+          throw RefusalOfOperatorFile(
+            'the platform ${platform.value} is named twice',
+          );
+        }
+      }
+      if (platformsLetInWhole.isEmpty) {
+        throw const RefusalOfOperatorFile(
+          'platformsLetInWhole names no platform',
         );
       }
     }
-    return AddressesLetIn._(Set.unmodifiable(addresses), makeups);
+    if (addresses.isEmpty && platformsLetInWhole.isEmpty) {
+      throw const RefusalOfOperatorFile('addressesLetIn names no address');
+    }
+    // A relay may name only addresses on its own platform, so an address on
+    // a platform no source is could never arrive.
+    final platforms = {for (final source in sources) source.platform};
+    for (final address in addresses) {
+      if (!platforms.contains(address.platform)) {
+        throw RefusalOfOperatorFile(
+          '$address is on the platform ${address.platform.value}, which no '
+          'source in sources is',
+        );
+      }
+      if (platformsLetInWhole.contains(address.platform)) {
+        throw RefusalOfOperatorFile(
+          'addressesLetIn names $address, but platformsLetInWhole already '
+          'lets in every address on ${address.platform.value}',
+        );
+      }
+    }
+    for (final platform in platformsLetInWhole) {
+      if (!platforms.contains(platform)) {
+        throw RefusalOfOperatorFile(
+          'platformsLetInWhole names ${platform.value}, which no source in '
+          'sources is',
+        );
+      }
+    }
+    final letIn = AddressesLetIn._(
+      Set.unmodifiable(addresses),
+      Set.unmodifiable(platformsLetInWhole),
+      makeups,
+    );
+    for (final address in makeups.byMissionAddress.keys) {
+      if (!letIn._letsIn(address)) {
+        throw RefusalOfOperatorFile(
+          'the makeup file gives a makeup for $address, which the config '
+          'does not let in',
+        );
+      }
+    }
+    return letIn;
   });
 
   /// The addresses on the list.
   final Set<AddressInExternalSystem> addresses;
 
-  /// The trajectory makeup each mission the list takes in starts with.
+  /// The platforms whose every address is let in, as well as [addresses].
+  final Set<PlatformName> platformsLetInWhole;
+
+  /// The trajectory makeup each mission taken in starts with.
   final TrajectoryMakeupByMissionAddress makeups;
+
+  /// The addresses the makeup file names that are let in only because their
+  /// platform is let in whole. No list says these are the addresses meant, so
+  /// a mistyped one can't be refused: its mission gets the default makeup.
+  /// The docking station names them at start for the operator to check.
+  List<AddressInExternalSystem> get makeupAddressesNotListed => [
+    for (final address in makeups.byMissionAddress.keys)
+      if (!addresses.contains(address)) address,
+  ];
 
   @override
   TrajectoryMakeup? takeIn(AdmissibleEvent first) {
@@ -111,8 +190,12 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
       address: first.addressInExternalSystem,
       containingAddress: first.containingAddress,
     );
-    return addresses.contains(mission) ? makeups.forMission(mission) : null;
+    return _letsIn(mission) ? makeups.forMission(mission) : null;
   }
+
+  bool _letsIn(AddressInExternalSystem mission) =>
+      addresses.contains(mission) ||
+      platformsLetInWhole.contains(mission.platform);
 }
 
 /// The makeup file: the trajectory makeup a mission starts with, by the
@@ -211,8 +294,8 @@ final class StartsATurnWhenForTheAgent implements TurnRule {
 }
 
 /// The keys the config file may have: [relayedEventSourcesIn] reads one,
-/// [AddressesLetIn.parse] the other.
-const _configKeys = {'sources', 'addressesLetIn'};
+/// [AddressesLetIn.parse] the others.
+const _configKeys = {'sources', 'addressesLetIn', 'platformsLetInWhole'};
 
 /// The sources whose relayed deliveries the docking station reads, from
 /// [config], the config file's contents: its `sources`, a list of source

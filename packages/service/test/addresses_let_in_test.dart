@@ -50,10 +50,23 @@ final _makeups = _readMakeups(_makeupFile);
 String _config(Object? addressesLetIn) =>
     jsonEncode({'addressesLetIn': addressesLetIn});
 
+/// The sources [_parse] checks a list against: `teams` alone, the platform
+/// every address here is on.
+final _teams = {RelayedEventSource.parse('teams')!};
+
 AddressesLetIn _parse(
   String config, {
+  Set<RelayedEventSource>? sources,
   TrajectoryMakeupByMissionAddress? makeups,
-}) => AddressesLetIn.parse(config, makeups: makeups ?? _makeups);
+}) => AddressesLetIn.parse(
+  config,
+  sources: sources ?? _teams,
+  makeups: makeups ?? _makeups,
+);
+
+Set<RelayedEventSource> _sources(List<String> names) => {
+  for (final name in names) RelayedEventSource.parse(name)!,
+};
 
 /// Something said at [address], in [containing], [forTheAgent] or not.
 MessageSaid _said(
@@ -199,6 +212,179 @@ void main() {
     test('a makeup for an address it does not let in', () {
       // The makeup file names _chat; this list lets in only the channel.
       refuses(_config([_channel]));
+    });
+
+    test('an address on a platform no source is, naming it', () {
+      for (final (address, platform) in [
+        ('team:19:chat@thread.v2', 'team'),
+        ('slack:C0123', 'slack'),
+        ('whatsapp:chat:1', 'whatsapp'),
+      ]) {
+        expect(
+          () => _parse(_config([_chat, address])),
+          throwsA(
+            isA<RefusalOfOperatorFile>().having(
+              (e) => '$e',
+              'message',
+              allOf(contains(address), contains('platform $platform,')),
+            ),
+          ),
+          reason: address,
+        );
+      }
+    });
+  });
+
+  group('takes a list whose every address is on a source\'s platform', () {
+    test('with sources no address is on, such as a relay feeding only '
+        'files', () {
+      final list = _parse(
+        _config([_chat]),
+        sources: _sources(['teams', 'slack', 'github']),
+      );
+      expect(list.addresses, {AddressInExternalSystem.parse(_chat)});
+    });
+
+    test('with addresses on several platforms, each a source', () {
+      const whatsApp = 'whatsapp-business:chat:1502234819641860';
+      final list = _parse(
+        _config([_chat, whatsApp]),
+        sources: _sources(['teams', 'whatsapp-business']),
+      );
+      expect(list.addresses, hasLength(2));
+    });
+  });
+
+  group('a platform let in whole', () {
+    const book = 'xflow:book:a';
+    const otherBook = 'xflow:book:b';
+    final noMakeupByAddress = _readMakeups({
+      'default': _closed,
+      'byMissionAddress': <String, Object?>{},
+    });
+
+    String config(
+      Object? platformsLetInWhole, {
+      List<String> addressesLetIn = const [],
+    }) => jsonEncode({
+      'sources': ['xflow', 'teams'],
+      'addressesLetIn': addressesLetIn,
+      'platformsLetInWhole': platformsLetInWhole,
+    });
+
+    AddressesLetIn parse(
+      String config, {
+      TrajectoryMakeupByMissionAddress? makeups,
+    }) => _parse(
+      config,
+      sources: _sources(['xflow', 'teams']),
+      makeups: makeups ?? noMakeupByAddress,
+    );
+
+    void refuses(String config, String why) => expect(
+      () => parse(config),
+      throwsA(
+        isA<RefusalOfOperatorFile>().having((e) => e.why, 'why', contains(why)),
+      ),
+      reason: config,
+    );
+
+    test('takes in every address there, by the address a thread sits in', () {
+      final letIn = parse(config(['xflow']));
+      expect(_asWritten(letIn.takeIn(_said(book))), _closed);
+      expect(_asWritten(letIn.takeIn(_said(otherBook))), _closed);
+      expect(
+        _asWritten(letIn.takeIn(_said('$book;passage=1', containing: book))),
+        _closed,
+      );
+    });
+
+    test('takes in nothing on another platform that is not listed, one '
+        'whose name starts the same among them', () {
+      final letIn = parse(config(['xflow'], addressesLetIn: [_channel]));
+      expect(letIn.takeIn(_said(_chat)), isNull);
+      expect(letIn.takeIn(_said('xflow-other:book:a')), isNull);
+      expect(
+        _asWritten(
+          letIn.takeIn(_said('$_channel;messageid=1', containing: _channel)),
+        ),
+        _closed,
+      );
+    });
+
+    test('lets the makeup file name one address there', () {
+      final letIn = parse(
+        config(['xflow']),
+        makeups: _readMakeups({
+          'default': _closed,
+          'byMissionAddress': {book: _open},
+        }),
+      );
+      expect(_asWritten(letIn.takeIn(_said(book))), _open);
+      expect(_asWritten(letIn.takeIn(_said(otherBook))), _closed);
+    });
+
+    test('has the makeup file\'s addresses there named for checking, and no '
+        'listed one', () {
+      final letIn = parse(
+        config(['xflow'], addressesLetIn: [_chat]),
+        makeups: _readMakeups({
+          'default': _closed,
+          'byMissionAddress': {book: _open, _chat: _open},
+        }),
+      );
+      expect(letIn.makeupAddressesNotListed, [
+        AddressInExternalSystem.parse(book),
+      ]);
+    });
+
+    test('is none when the config names none', () {
+      final letIn = _parse(_config([_channel, _chat]));
+      expect(letIn.platformsLetInWhole, isEmpty);
+    });
+
+    test('is refused when no source is it', () {
+      refuses(config(['slack']), 'names slack, which no source');
+    });
+
+    test('is refused beside an address on it', () {
+      refuses(
+        config(['xflow'], addressesLetIn: [book]),
+        'already lets in every address on xflow',
+      );
+    });
+
+    test('is refused when it is no platform, is named twice, or the list is '
+        'empty or no list', () {
+      refuses(config(['xflow:*']), 'platformsLetInWhole');
+      refuses(config(['*']), 'platformsLetInWhole');
+      refuses(config(['']), 'platformsLetInWhole');
+      refuses(config(['xflow', 'xflow']), 'named twice');
+      refuses(config(<String>[]), 'names no platform');
+      refuses(config('xflow'), 'platformsLetInWhole');
+      refuses(config(null), 'platformsLetInWhole');
+      refuses(config(true), 'platformsLetInWhole');
+    });
+
+    test('is what lets addressesLetIn be empty: without one, a config that '
+        'lets in nothing is refused', () {
+      refuses(
+        jsonEncode({
+          'sources': ['xflow'],
+          'addressesLetIn': <String>[],
+        }),
+        'names no address',
+      );
+    });
+
+    test('leaves addressesLetIn needed in the file, though it may be '
+        'empty', () {
+      refuses(
+        jsonEncode({
+          'platformsLetInWhole': ['xflow'],
+        }),
+        'addressesLetIn',
+      );
     });
   });
 
