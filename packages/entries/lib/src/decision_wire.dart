@@ -77,6 +77,15 @@ import 'refusal.dart';
         ..['mission'] = mission.hex
         ..['operator'] = operator.value
         ..['reason'] = reason;
+    case TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt(
+      :final trajectory,
+      :final mission,
+      :final deckChiefEntry,
+    ):
+      json
+        ..['trajectory'] = trajectory.hex
+        ..['mission'] = mission.hex
+        ..[deckChiefEntryField] = deckChiefEntry.hex;
     case EventNotAdmittedToMission():
       json['why'] = _why(decision);
       if (decision case NotAdmittedKeyedEvent(
@@ -172,9 +181,11 @@ AdmissionDecision? decodeDecision(Kind kind, Uint8List body) {
   if (json == null) return null;
   final by = _read(json.raw('by'), _decidedBy);
   if (by == null) return null;
-  // A close by an operator is the one decision at no event.
+  // A close at no event is an operator's, or answers the deck chief's entry.
   if (kind == DockingStationEntryKind.trajectoryClosed && !json.has('event')) {
-    return _closedByOperator(by, json);
+    return json.has(deckChiefEntryField)
+        ? _closedBecauseDeckChiefStoppedOrRefusedIt(by, json)
+        : _closedByOperator(by, json);
   }
   final event = eventEntryIn(json);
   if (event == null) return null;
@@ -237,6 +248,25 @@ TrajectoryClosedByOperator? _closedByOperator(DecidedBy by, JsonObject json) {
     mission: mission,
     operator: operator,
     reason: reason,
+  );
+}
+
+TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt?
+_closedBecauseDeckChiefStoppedOrRefusedIt(DecidedBy by, JsonObject json) {
+  final trajectory = _read(json.raw('trajectory'), TrajectoryId.parse);
+  final mission = _read(json.raw('mission'), MissionId.parse);
+  final deckChiefEntry = deckChiefEntryIn(json);
+  if (by != DecidedBy.rules ||
+      trajectory == null ||
+      mission == null ||
+      deckChiefEntry == null ||
+      json.keys.length != 4) {
+    return null;
+  }
+  return TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt(
+    trajectory: trajectory,
+    mission: mission,
+    deckChiefEntry: deckChiefEntry,
   );
 }
 

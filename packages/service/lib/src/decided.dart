@@ -14,6 +14,16 @@ import 'package:is_node_vocabulary/is_node_vocabulary.dart'
 
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 
+/// Why no agent runs on an open trajectory, as the deck chief recorded it.
+enum WhyNoAgentRuns {
+  /// It stopped the agent at an event it couldn't read. The conversation can
+  /// still be told so, until the trajectory is closed.
+  stoppedAtUnreadableEntry,
+
+  /// It never started one. Nothing can be posted on the trajectory.
+  refusedAtStart,
+}
+
 /// Every decision so far, as the questions deciding the next event asks.
 ///
 /// How it is used: the docking station subscribes to the logbook's events,
@@ -41,6 +51,10 @@ final class DecidedSoFar {
   // Choices admitted with no `call-settings-chosen` entry yet, by event, in
   // the order they were admitted.
   final _owedChoices = <ObjectId, CallSettingsChosen>{};
+  // The open trajectories no agent runs on, in the order the deck chief said
+  // so, each with its entry.
+  final _withoutAgent =
+      <TrajectoryId, ({ObjectId deckChiefEntry, WhyNoAgentRuns why})>{};
 
   /// The last decision or settings choice: what the next one names as
   /// previous. Null before the first.
@@ -90,6 +104,27 @@ final class DecidedSoFar {
   /// trajectory never started, or closed since, or whose mission ended.
   MissionId? missionOfOpenTrajectory(TrajectoryId trajectory) =>
       _trajectoryMissions[trajectory];
+
+  /// The open trajectories no agent runs on, each with the deck chief's entry
+  /// saying so and why, in the order it said so. A close is owed for each.
+  Map<TrajectoryId, ({ObjectId deckChiefEntry, WhyNoAgentRuns why})>
+  get withoutAgent => Map.unmodifiable(_withoutAgent);
+
+  /// Takes in [deckChiefEntry], the deck chief's entry saying no agent runs on
+  /// [trajectory], for [why]. It is no link in the decisions' chain, so [tip]
+  /// stays. Nothing comes of it when [trajectory] isn't open: it has been
+  /// closed since, or was never started here.
+  void takeNoAgentRuns(
+    ObjectId deckChiefEntry,
+    TrajectoryId trajectory,
+    WhyNoAgentRuns why,
+  ) {
+    if (!_trajectoryMissions.containsKey(trajectory)) return;
+    _withoutAgent.putIfAbsent(
+      trajectory,
+      () => (deckChiefEntry: deckChiefEntry, why: why),
+    );
+  }
 
   /// The trajectory the message [message] in [addressInExternalSystem] was
   /// admitted under: where a change to it goes. Null when it was never
@@ -141,7 +176,8 @@ final class DecidedSoFar {
             )] =
             event;
         _forget({trajectory});
-      case TrajectoryClosedByOperator(:final trajectory):
+      case TrajectoryClosedByOperator(:final trajectory) ||
+          TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt(:final trajectory):
         _forget({trajectory});
       case RelayedEventUnreadable():
         break;
@@ -170,6 +206,7 @@ final class DecidedSoFar {
     _trajectoryMissions.removeWhere(
       (trajectory, _) => closed.contains(trajectory),
     );
+    _withoutAgent.removeWhere((trajectory, _) => closed.contains(trajectory));
   }
 
   void _admit(ObjectId entry, EventAdmittedToMission admitted) {

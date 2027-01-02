@@ -93,7 +93,7 @@ first rule, `DecidesWhichAddressStartsAMission`. It is asked about the
 outermost address, a channel or a chat, on its first event, and its answer
 (the mission's trajectory makeup, or none) is recorded. Every thread within then joins
 the mission without asking. Whether something said starts a turn is the
-second, `TurnRule`. Each rule is asked at most once per event, and what it
+second, `TurnRule`. What a rule
 answered is kept in the decision, so a rule can change between restarts
 without changing anything already decided.
 
@@ -103,7 +103,7 @@ Every event is decided exactly once and recorded as one entry, on one chain:
 |---|---|
 | `event-admitted-to-mission` | The event comes in, on a trajectory or into a mission |
 | `event-not-admitted-to-mission` | It stays out; `why` says which case |
-| `trajectory-closed` | A person at the address asked to close a trajectory, or an operator closed it; the logbook closes its chains |
+| `trajectory-closed` | A person at the address asked to close a trajectory, an operator closed it, or the deck chief had stopped or refused it; the logbook closes its chains |
 | `mission-ended` | A mission is over; the logbook closes its chains |
 
 The start entry, `docking-station-set-up`, is written once at setup by
@@ -118,6 +118,30 @@ lets send `trajectory-closed` and nothing else, so no request into the
 running docking station can close anything. The running docking station
 need not stop: whichever of the two sends second is told it is not the
 chain's tip, reads the other's entry, and goes on.
+
+The docking station itself closes a trajectory no agent runs on, which the deck
+chief records as one of two entries:
+
+- `trajectory-stopped-at-unreadable-entry`: it stopped the agent at an event it
+  couldn't read. The docking station closes the trajectory 30 seconds later,
+  since nothing can be posted on a closed one and the conversation is told
+  first. It doesn't check that anyone was told. The config file's
+  `secondsBeforeClosingStoppedTrajectory` changes the wait, and a restart
+  begins it again. A message that would start a new trajectory there closes the
+  old one at once and starts it. Any other message changes nothing.
+- `refused-at-start`: it never started one. Nothing can be posted there, so the
+  trajectory is closed at once.
+
+Either way, the next message for the agent starts a new trajectory in the same
+mission. Two cases stay open until a person or an operator closes them: the deck
+chief never got its entry into the logbook (it gives up after about six minutes
+of refusals), or the docking station can't read the entry, which it notes as an
+`ERROR`.
+
+Deploy every reader of `trajectory-closed` entries before this docking station,
+and the deck chief with them. The logbook must let the docking station read both
+of the deck chief's kinds, or it refuses the whole subscription;
+`subscribed_kinds` prints them.
 
 What may leave the machine is the newest `rules-version` entry, a version
 of flight_rules' rules table, which the flight director reads. An operator writes

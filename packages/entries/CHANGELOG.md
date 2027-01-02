@@ -48,6 +48,12 @@ is_logbook_vocabulary ^0.12.0 and is_model_vocabulary ^0.11.1:
   `OtherEntryUnreadable` is any other entry, by its `kind`. A follower can
   refuse, stop or close one trajectory, end one mission, or start none, rather
   than stop.
+- A new close, `TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt`, of a
+  trajectory the deck chief stopped or refused at start. It is decided by
+  the rules and names the deck chief's entry in `deckChiefEntry`, with no
+  `event`. Followers of trajectories read it as `TrajectoryClosedRead`, like
+  any close. Every reader of a `trajectory-closed` entry moves to this
+  version before a docking station writes one.
 - For followers of trajectories, a join's makeup is no longer parsed, so one
   that can't be read doesn't make the join unreadable.
 

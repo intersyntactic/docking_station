@@ -258,6 +258,11 @@ List<AdmissionDecision> everyDecision(DecidedBy by) {
       operator: OperatorName.parse('nick')!,
       reason: 'clearing test trajectories',
     ),
+    TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt(
+      trajectory: trajectory,
+      mission: mission,
+      deckChiefEntry: event,
+    ),
     CloseAskedForTrajectoryNotOpenAtAddress(
       event,
       by: by,

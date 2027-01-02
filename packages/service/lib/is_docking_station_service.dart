@@ -287,9 +287,38 @@ final class StartsATurnWhenForTheAgent implements TurnRule {
       };
 }
 
-/// The keys the config file may have: [relayedEventSourcesIn] reads one,
-/// [AddressesLetIn.parse] the others.
-const _configKeys = {'sources', 'addressesLetIn', 'platformsLetInWhole'};
+/// The keys the config file may have: [relayedEventSourcesIn] reads the first,
+/// [waitBeforeClosingStoppedTrajectoryIn] the last, and [AddressesLetIn.parse]
+/// the others.
+const _configKeys = {
+  'sources',
+  'addressesLetIn',
+  'platformsLetInWhole',
+  'secondsBeforeClosingStoppedTrajectory',
+};
+
+/// How long the docking station leaves a trajectory the deck chief stopped
+/// open, so that its conversation can be told, before closing it: [config]'s
+/// `secondsBeforeClosingStoppedTrajectory`, a whole number of seconds, or 30
+/// when it has none. Nothing can be posted on a closed trajectory.
+///
+/// Read strictly: an unknown key, or anything but a whole number of 0 or more,
+/// throws a [RefusalOfOperatorFile].
+Duration waitBeforeClosingStoppedTrajectoryIn(String config) =>
+    readingOperatorFile(() {
+      final json = operatorFileAsObject(config);
+      _onlyKeys(json, _configKeys, 'the config');
+      if (!json.has('secondsBeforeClosingStoppedTrajectory')) {
+        return const Duration(seconds: 30);
+      }
+      final seconds = json.integer('secondsBeforeClosingStoppedTrajectory');
+      if (seconds < 0) {
+        throw const RefusalOfOperatorFile(
+          'secondsBeforeClosingStoppedTrajectory is less than 0',
+        );
+      }
+      return Duration(seconds: seconds);
+    });
 
 /// The sources whose relayed deliveries the docking station reads, from
 /// [config], the config file's contents: its `sources`, a list of source

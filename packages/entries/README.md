@@ -32,14 +32,14 @@ This package uses them but does not export them.
 The docking station records one entry per event, each of a kind in
 `DockingStationEntryKind.decisions`. A relay records one entry for each
 event it translated, so a decision names its event by that entry's hash,
-written `"event": <hex>`. An operator's close is the one decision at no
-event:
+written `"event": <hex>`. A close by an operator, or of a trajectory the
+deck chief stopped or refused, is at no event:
 
 | Entry kind | Decision |
 |---|---|
 | `event-admitted-to-mission` | One of `EventAdmittedToMission`'s cases, each holding only the events that may go where it says: something said on a trajectory (`SaidOnTrajectory`) or starting one (`SaidStartsTrajectory`), a change or verdict on a trajectory (`EventAboutEarlierMessageOnTrajectory`), a join into a mission (`JoinIntoMission`) or starting one (`JoinStartsMission`). Only something said that starts a turn starts a trajectory |
 | `event-not-admitted-to-mission` | One of `EventNotAdmittedToMission`'s cases; `why` says which |
-| `trajectory-closed` | One of `TrajectoryClosed`'s cases: a person at the address asked (`TrajectoryClosedBecausePersonAsked`), or an operator closed it from outside the conversation (`TrajectoryClosedByOperator`) |
+| `trajectory-closed` | One of `TrajectoryClosed`'s cases: a person at the address asked (`TrajectoryClosedBecausePersonAsked`), an operator closed it from outside the conversation (`TrajectoryClosedByOperator`), or the deck chief had stopped it or refused it at start, so no agent runs on it (`TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt`, which names the deck chief's entry) |
 | `mission-ended` | `MissionEnded`: a mission is over |
 
 `decodeDecision` reads any of them back, strictly: an entry it doesn't

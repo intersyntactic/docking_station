@@ -6,9 +6,13 @@
 ///     --read-socket=PATH                   the logbook's read socket
 ///     --write-socket=PATH                  the logbook's write socket
 ///     --config=/etc/.../config.json        the sources read and the
-///                                          addresses let in, as
-///                                          [relayedEventSourcesIn] and
-///                                          [AddressesLetIn] read them
+///                                          addresses let in, and the
+///                                          wait before closing what the
+///                                          deck chief stopped, as
+///                                          [relayedEventSourcesIn],
+///                                          [AddressesLetIn] and
+///                                          [waitBeforeClosingStoppedTrajectoryIn]
+///                                          read them
 ///     --trajectory-makeup=/etc/.../trajectory-makeup.json
 ///                                          the trajectory makeup each
 ///                                          mission starts with, read as
@@ -31,7 +35,8 @@ import '../../is_docking_station_service.dart'
         RefusalOfOperatorFile,
         StartsATurnWhenForTheAgent,
         TrajectoryMakeupByMissionAddress,
-        relayedEventSourcesIn;
+        relayedEventSourcesIn,
+        waitBeforeClosingStoppedTrajectoryIn;
 import '../run.dart';
 
 const _options = {
@@ -109,6 +114,14 @@ Future<int> runDockingStationCommand(
   );
   if (addressesLetIn == null) return 78;
 
+  final waitBeforeClosingStopped = await _read(
+    given['config']!,
+    'the config',
+    waitBeforeClosingStoppedTrajectoryIn,
+    abort,
+  );
+  if (waitBeforeClosingStopped == null) return 78;
+
   final reader = LogbookReader(given['read-socket']!);
   final writer = LogbookWriter(given['write-socket']!);
   err.writeln(
@@ -131,6 +144,7 @@ Future<int> runDockingStationCommand(
       sources: sources,
       missions: addressesLetIn,
       turns: const StartsATurnWhenForTheAgent(),
+      waitBeforeClosingStopped: waitBeforeClosingStopped,
     );
   } on LogbookNoRestartChanges catch (e) {
     return abort(e.why, 65);

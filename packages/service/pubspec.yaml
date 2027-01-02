@@ -21,6 +21,8 @@ dependencies:
   # The entries this service writes. The workspace resolves it to
   # packages/entries at the same commit.
   is_docking_station_entries: ^0.38.0
+  # The entries saying the deck chief stopped or refused a trajectory.
+  is_deck_chief_entries: ^0.5.0
   is_conversation_vocabulary: ^0.17.0
   is_flight_rules: ^0.34.0
   is_logbook_client: ^0.17.0

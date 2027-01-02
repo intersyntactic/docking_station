@@ -199,8 +199,9 @@ final class MissionEndedRead<M, T>
   final MissionId mission;
 }
 
-/// The entry closes [trajectory], in [mission], whether a person asked or
-/// an operator closed it. `decodeDecision` reads which, and why.
+/// The entry closes [trajectory], in [mission], whether a person asked, an
+/// operator closed it, or the deck chief had stopped or refused it.
+/// `decodeDecision` reads which, and why.
 final class TrajectoryClosedRead<M, T>
     extends DecisionReadForTrajectoryFollowers<M, T> {
   const TrajectoryClosedRead({required this.trajectory, required this.mission});
@@ -321,6 +322,9 @@ enum TrajectoryFollowersSentence implements RefusableSentence {
   decisionFormatNotRead('`$decisionFormatField` is not a format this reads'),
   byNotWhoDecided('`by` is not who decided'),
   notACloseByAnOperator('not a close by an operator'),
+  notACloseOfWhatTheDeckChiefStopped(
+    'not a close of what the deck chief stopped or refused',
+  ),
   eventNotAnEntry('`event` is not an entry hash'),
   rulesVersionReadAsDecision('a rules version read as a decision'),
   settingsChoiceReadAsDecision('a settings choice read as a decision'),
@@ -503,9 +507,15 @@ DecisionReadForTrajectoryFollowers<M, T> readForTrajectoryFollowers<M, T>(
     return unreadableDecision(TrajectoryFollowersSentence.byNotWhoDecided);
   }
 
-  // A close by an operator is the one decision at no event.
+  // A close at no event is an operator's, or answers the deck chief's entry.
   if (kind == DecisionKindForTrajectoryFollowers.trajectoryClosed &&
       !json.has('event')) {
+    if (json.has(deckChiefEntryField)) {
+      return _closedBecauseDeckChiefStoppedOrRefusedIt(by, json) ??
+          unreadableDecision(
+            TrajectoryFollowersSentence.notACloseOfWhatTheDeckChiefStopped,
+          );
+    }
     return _closedByOperator(by, json) ??
         unreadableDecision(TrajectoryFollowersSentence.notACloseByAnOperator);
   }
@@ -677,6 +687,22 @@ TrajectoryClosedRead<M, T>? _closedByOperator<M, T>(
       reason is! String ||
       reason.trim().isEmpty ||
       json.keys.length != 5) {
+    return null;
+  }
+  return TrajectoryClosedRead(trajectory: trajectory, mission: mission);
+}
+
+TrajectoryClosedRead<M, T>? _closedBecauseDeckChiefStoppedOrRefusedIt<M, T>(
+  DecidedBy by,
+  JsonObject json,
+) {
+  final trajectory = _id(json, 'trajectory', TrajectoryId.parse);
+  final mission = _id(json, 'mission', MissionId.parse);
+  if (by != DecidedBy.rules ||
+      trajectory == null ||
+      mission == null ||
+      deckChiefEntryIn(json) == null ||
+      json.keys.length != 4) {
     return null;
   }
   return TrajectoryClosedRead(trajectory: trajectory, mission: mission);

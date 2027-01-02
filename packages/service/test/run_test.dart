@@ -16,6 +16,8 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
 import 'package:is_docking_station_service/is_docking_station_service.dart';
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
+import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
+    show RefusedAtStart, TrajectoryStoppedAtUnreadableEntry;
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show ProposalCheck;
@@ -27,7 +29,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndAccount, ModelName;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
-    show ActorId, DecidedBy, TrajectoryId;
+    show ActorId, DecidedBy, EntryId, MissionId, TrajectoryId;
 import 'package:test/test.dart';
 
 final ann = ActorId.parse('teams:t/p')!;
@@ -177,6 +179,31 @@ final class _Logbook {
   Entry writeRules() =>
       add(DockingStationEntryKind.rulesVersion.name, null, utf8.encode('{}'));
 
+  /// The deck chief's entry that it stopped [trajectory].
+  Entry stop(TrajectoryId trajectory) => add(
+    TrajectoryStoppedAtUnreadableEntry.kind.name,
+    null,
+    TrajectoryStoppedAtUnreadableEntry(
+      usersAssigned: EntryId.parse('a' * 64)!,
+      trajectory: trajectory,
+      unreadable: EntryId.parse('b' * 64)!,
+    ).toBody(),
+  );
+
+  /// The deck chief's entry that it refused [trajectory] at its start.
+  Entry refuseAtStart(TrajectoryId trajectory) =>
+      add(RefusedAtStart.kind.name, null, RefusedAtStart(trajectory).toBody());
+
+  /// The trajectory the last admission that starts one started.
+  TrajectoryId get lastStarted => TrajectoryId.parse(
+    _entries
+        .lastWhere(
+          (e) => decodeDecision(e.kind, e.body) is SaidStartsTrajectory,
+        )
+        .id
+        .hex,
+  )!;
+
   /// [decision], sent by another docking station, naming the tip.
   void decideElsewhere(AdmissionDecision decision) {
     final (kind, body) = encodeDecision(decision);
@@ -250,6 +277,7 @@ final class _Logbook {
     for (final (_, subscriber) in _subscribers) {
       await subscriber.close();
     }
+    _subscribers.clear();
   }
 }
 
@@ -312,16 +340,76 @@ final class _EverySaid implements TurnRule {
   bool startsTurn(MessageSaid said, WhereSaidGoes where) => true;
 }
 
+/// Something said starts a turn on a trajectory already open, and never starts
+/// a trajectory: a person writing in a channel without naming the agent.
+final class _OnlyOnOpenTrajectory implements TurnRule {
+  const _OnlyOnOpenTrajectory();
+
+  @override
+  bool startsTurn(MessageSaid said, WhereSaidGoes where) => switch (where) {
+    SaidGoesOnTrajectory() => true,
+    SaidWouldStartTrajectory() => false,
+  };
+}
+
+/// How long these tests leave a stopped trajectory open.
+const _wait = Duration(seconds: 7);
+
+/// Timers that end only when a test says so.
+final class _Timers {
+  final started = <_TimerByHand>[];
+
+  Timer start(Duration wait, void Function() then) {
+    final timer = _TimerByHand(wait, then);
+    started.add(timer);
+    return timer;
+  }
+
+  /// Those neither ended nor cancelled.
+  List<_TimerByHand> get active => [
+    for (final timer in started)
+      if (timer.isActive) timer,
+  ];
+}
+
+final class _TimerByHand implements Timer {
+  _TimerByHand(this.wait, this._then);
+
+  final Duration wait;
+  final void Function() _then;
+
+  @override
+  bool isActive = true;
+
+  @override
+  int get tick => 0;
+
+  @override
+  void cancel() => isActive = false;
+
+  void end() {
+    isActive = false;
+    _then();
+  }
+}
+
 /// The sources the docking station reads in these tests: `teams` alone, the platform every address here is on.
 final _sources = {RelayedEventSource.parse('teams')!};
 
-Future<void> _run(_Logbook logbook, {List<String>? notes}) => runDockingStation(
+Future<void> _run(
+  _Logbook logbook, {
+  List<String>? notes,
+  TurnRule turns = const _EverySaid(),
+  Timer Function(Duration, void Function()) startTimer = Timer.new,
+}) => runDockingStation(
   subscribe: logbook.subscribe,
   send: logbook.send,
   startKind: Kind.parse(_startKind)!,
   sources: _sources,
   missions: const _TakesIn(),
-  turns: const _EverySaid(),
+  turns: turns,
+  waitBeforeClosingStopped: _wait,
+  startTimer: startTimer,
   note: (notes ?? <String>[]).add,
 );
 
@@ -368,28 +456,31 @@ CallSettingsChosen _choiceAt(ObjectId event, String model) =>
       how: const ChosenInDialog(),
     );
 
-SaidStartsTrajectory _startsChat(ObjectId event, String key) =>
-    SaidStartsTrajectory(
-      event,
-      by: DecidedBy.rules,
-      translatedEvent: MessageSaid(
-        addressInExternalSystem: chat,
-        containingAddress: null,
-        addressedTo: null,
-        postEndpoint: null,
-        conversationKind: ConversationKind.notKnown,
-        forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
-        byAPerson: WhetherSaidByAPerson.saidByAPerson,
-        key: EventKey.parse(key)!,
-        node: UserSaid(
-          author: ann,
-          source: SourceMessageId.parse('chat|$key')!,
-          text: ReceivedText.withBadCharactersReplaced('hi'),
-        ),
-      ),
-      mission: const StartsMission(),
-      trajectoryMakeup: _makeup.toJson(),
-    );
+SaidStartsTrajectory _startsChat(
+  ObjectId event,
+  String key, {
+  AddressInExternalSystem? at,
+}) => SaidStartsTrajectory(
+  event,
+  by: DecidedBy.rules,
+  translatedEvent: MessageSaid(
+    addressInExternalSystem: at ?? chat,
+    containingAddress: null,
+    addressedTo: null,
+    postEndpoint: null,
+    conversationKind: ConversationKind.notKnown,
+    forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+    byAPerson: WhetherSaidByAPerson.saidByAPerson,
+    key: EventKey.parse(key)!,
+    node: UserSaid(
+      author: ann,
+      source: SourceMessageId.parse('chat|$key')!,
+      text: ReceivedText.withBadCharactersReplaced('hi'),
+    ),
+  ),
+  mission: const StartsMission(),
+  trajectoryMakeup: _makeup.toJson(),
+);
 
 void main() {
   test('once caught up, decides each waiting event, each naming the '
@@ -735,7 +826,7 @@ void main() {
   });
 
   test('the start entry\'s kind is no event\'s, decision\'s, rules '
-      'version\'s or settings choice\'s', () async {
+      'version\'s, settings choice\'s or the deck chief\'s', () async {
     for (final kind in [
       'teams-event',
       'teams-event',
@@ -744,6 +835,8 @@ void main() {
       'mission-ended',
       'rules-version',
       'call-settings-chosen',
+      'trajectory-stopped-at-unreadable-entry',
+      'refused-at-start',
     ]) {
       final logbook = _Logbook();
       await expectLater(
@@ -754,6 +847,7 @@ void main() {
           sources: _sources,
           missions: const _TakesIn(),
           turns: const _EverySaid(),
+          waitBeforeClosingStopped: _wait,
         ),
         throwsA(isA<ArgumentError>()),
         reason: kind,
@@ -903,6 +997,307 @@ void main() {
         await close(logbook, started),
         isA<OperatorCloseMayOrMayNotBeIn>(),
       );
+    });
+  });
+
+  group('a trajectory no agent runs on', () {
+    Matcher closeOf(TrajectoryId trajectory, Entry deckChiefEntry) =>
+        isA<TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt>()
+            .having((c) => c.trajectory, 'trajectory', trajectory)
+            .having((c) => c.mission.hex, 'mission', trajectory.hex)
+            .having(
+              (c) => c.deckChiefEntry,
+              'deckChiefEntry',
+              deckChiefEntry.id,
+            );
+
+    /// A logbook whose one decision starts a trajectory, with the docking
+    /// station running on it.
+    Future<
+      ({
+        _Logbook logbook,
+        Future<void> running,
+        _Timers timers,
+        TrajectoryId trajectory,
+      })
+    >
+    startedOne({
+      TurnRule turns = const _EverySaid(),
+      List<String>? notes,
+    }) async {
+      final logbook = _Logbook();
+      logbook.decideElsewhere(
+        _startsChat(logbook.recordEvent({'said': 'hi', 'key': 'a'}).id, 'a'),
+      );
+      final timers = _Timers();
+      final running = _run(
+        logbook,
+        turns: turns,
+        notes: notes,
+        startTimer: timers.start,
+      );
+      await pumpEventQueue();
+      return (
+        logbook: logbook,
+        running: running,
+        timers: timers,
+        trajectory: logbook.lastStarted,
+      );
+    }
+
+    test('stopped, is closed once the wait is over, and the next message '
+        'starts another in the same mission', () async {
+      final notes = <String>[];
+      final (:logbook, :running, :timers, :trajectory) = await startedOne(
+        notes: notes,
+      );
+      final stop = logbook.stop(trajectory);
+      await pumpEventQueue();
+      expect(logbook.sent, isEmpty);
+      expect(timers.active.single.wait, _wait);
+
+      timers.active.single.end();
+      await pumpEventQueue();
+      final (previous, close) = logbook.sent.single;
+      expect(previous, logbook.decisionEntries.first);
+      expect(close, closeOf(trajectory, stop));
+      expect(notes.last, contains(trajectory.hex));
+
+      logbook.recordEvent({'said': 'again', 'key': 'b'});
+      await pumpEventQueue();
+      expect(
+        logbook.decisions.last,
+        isA<SaidStartsTrajectory>().having(
+          (s) => s.mission,
+          'mission',
+          isA<InMission>().having(
+            (m) => m.mission.hex,
+            'mission',
+            trajectory.hex,
+          ),
+        ),
+      );
+      expect(logbook.sent, hasLength(2));
+      await logbook.close();
+      await running;
+    });
+
+    test('refused at start, is closed at once', () async {
+      final (:logbook, :running, :timers, :trajectory) = await startedOne();
+      final refused = logbook.refuseAtStart(trajectory);
+      await pumpEventQueue();
+      expect(logbook.sent.single.$2, closeOf(trajectory, refused));
+      expect(timers.started, isEmpty);
+      await logbook.close();
+      await running;
+    });
+
+    test('is closed before the wait is over by a message that starts another '
+        'in its place', () async {
+      final (:logbook, :running, :timers, :trajectory) = await startedOne();
+      final stop = logbook.stop(trajectory);
+      await pumpEventQueue();
+      final again = logbook.recordEvent({'said': 'again', 'key': 'b'});
+      await pumpEventQueue();
+
+      final [(_, close), (previous, starts)] = logbook.sent;
+      expect(close, closeOf(trajectory, stop));
+      expect(previous, logbook.decisionEntries[1]);
+      expect(starts, isA<SaidStartsTrajectory>());
+      expect(starts.event, again.id);
+      expect(timers.active, isEmpty);
+      await logbook.close();
+      await running;
+    });
+
+    test('stays open for the whole wait when a message would start none in '
+        'its place', () async {
+      final (:logbook, :running, :timers, :trajectory) = await startedOne(
+        turns: const _OnlyOnOpenTrajectory(),
+      );
+      final stop = logbook.stop(trajectory);
+      logbook.recordEvent({'said': 'again', 'key': 'b'});
+      await pumpEventQueue();
+      expect(logbook.sent.single.$2, isA<SaidOnTrajectory>());
+
+      timers.active.single.end();
+      await pumpEventQueue();
+      expect(logbook.sent, hasLength(2));
+      expect(logbook.sent.last.$2, closeOf(trajectory, stop));
+      await logbook.close();
+      await running;
+    });
+
+    test('stays open for the whole wait when a message already decided comes '
+        'again', () async {
+      final (:logbook, :running, :timers, :trajectory) = await startedOne();
+      logbook.stop(trajectory);
+      logbook.recordEvent({'said': 'hi, edited', 'key': 'a'});
+      await pumpEventQueue();
+      expect(logbook.sent.single.$2, isA<DuplicateEvent>());
+      expect(timers.active, hasLength(1));
+      await logbook.close();
+      await running;
+    });
+
+    test('is closed after the whole wait again when the docking station '
+        'starts again', () async {
+      final (:logbook, :running, :timers, :trajectory) = await startedOne();
+      final stop = logbook.stop(trajectory);
+      await pumpEventQueue();
+      await logbook.close();
+      await running;
+      expect(timers.active, isEmpty, reason: 'stopping cancels the wait');
+      expect(logbook.sent, isEmpty);
+
+      final again = _Timers();
+      final runningAgain = _run(logbook, startTimer: again.start);
+      await pumpEventQueue();
+      expect(logbook.sent, isEmpty);
+      again.active.single.end();
+      await pumpEventQueue();
+      expect(logbook.sent.single.$2, closeOf(trajectory, stop));
+      await logbook.close();
+      await runningAgain;
+
+      final third = _Timers();
+      final runningThird = _run(logbook, startTimer: third.start);
+      await pumpEventQueue();
+      expect(third.started, isEmpty);
+      expect(logbook.sent, hasLength(1));
+      await logbook.close();
+      await runningThird;
+    });
+
+    test(
+      'closed by someone else during the wait, is not closed again',
+      () async {
+        final (:logbook, :running, :timers, :trajectory) = await startedOne();
+        logbook.stop(trajectory);
+        await pumpEventQueue();
+        final [timer] = timers.active;
+        logbook.decideElsewhere(
+          TrajectoryClosedByOperator(
+            trajectory: trajectory,
+            mission: MissionId.parse(trajectory.hex)!,
+            operator: OperatorName.parse('nick')!,
+            reason: 'clearing test trajectories',
+          ),
+        );
+        await pumpEventQueue();
+        expect(timer.isActive, isFalse);
+        expect(logbook.sent, isEmpty);
+        await logbook.close();
+        await running;
+      },
+    );
+
+    test('is closed once another docking station\'s decision, written first, '
+        'is taken', () async {
+      final (:logbook, :running, :timers, :trajectory) = await startedOne();
+      final stop = logbook.stop(trajectory);
+      await pumpEventQueue();
+      logbook.beforeNextSend = () => logbook.decideElsewhere(
+        RelayedEventUnreadable(ObjectId.parse('c' * 64)!, by: DecidedBy.rules),
+      );
+      timers.active.single.end();
+      await pumpEventQueue();
+      expect(
+        logbook.decisions.whereType<TrajectoryClosed>().single,
+        closeOf(trajectory, stop),
+      );
+      expect(logbook.sent, hasLength(2));
+      await logbook.close();
+      await running;
+    });
+
+    test('stopped while another is, is closed as its own wait ends', () async {
+      final (:logbook, :running, :timers, :trajectory) = await startedOne();
+      logbook.decideElsewhere(
+        _startsChat(
+          ObjectId.parse('c' * 64)!,
+          'a',
+          at: AddressInExternalSystem.parse('teams:other-chat')!,
+        ),
+      );
+      final other = logbook.lastStarted;
+      logbook
+        ..stop(trajectory)
+        ..stop(other);
+      await pumpEventQueue();
+      final [first, second] = timers.active;
+      List<TrajectoryId> closed() => [
+        for (final close in logbook.decisions.whereType<TrajectoryClosed>())
+          close.trajectory,
+      ];
+      second.end();
+      await pumpEventQueue();
+      expect(closed(), [other]);
+      first.end();
+      await pumpEventQueue();
+      expect(closed(), [other, trajectory]);
+      await logbook.close();
+      await running;
+    });
+
+    test(
+      'started in place of one closed, is stopped and closed in its turn',
+      () async {
+        final (:logbook, :running, :timers, :trajectory) = await startedOne();
+        logbook.stop(trajectory);
+        await pumpEventQueue();
+        logbook.recordEvent({'said': 'again', 'key': 'b'});
+        await pumpEventQueue();
+        final second = logbook.lastStarted;
+        expect(second, isNot(trajectory));
+        logbook.stop(second);
+        await pumpEventQueue();
+        timers.active.single.end();
+        await pumpEventQueue();
+        expect(
+          [
+            for (final close in logbook.decisions.whereType<TrajectoryClosed>())
+              close.trajectory,
+          ],
+          [trajectory, second],
+        );
+        await logbook.close();
+        await running;
+      },
+    );
+
+    test('that is not open here changes nothing', () async {
+      final (:logbook, :running, :timers, trajectory: _) = await startedOne();
+      logbook
+        ..stop(TrajectoryId.parse('d' * 64)!)
+        ..refuseAtStart(TrajectoryId.parse('e' * 64)!);
+      await pumpEventQueue();
+      expect(logbook.sent, isEmpty);
+      expect(timers.started, isEmpty);
+      await logbook.close();
+      await running;
+    });
+
+    test('whose entry can\'t be read is noted and left open, and deciding '
+        'goes on', () async {
+      final notes = <String>[];
+      final (:logbook, :running, :timers, trajectory: _) = await startedOne(
+        notes: notes,
+      );
+      for (final kind in [
+        TrajectoryStoppedAtUnreadableEntry.kind,
+        RefusedAtStart.kind,
+      ]) {
+        final entry = logbook.add(kind.name, null, utf8.encode('{}'));
+        await pumpEventQueue();
+        expect(notes.last, startsWith('ERROR: ${entry.id.hex}: '));
+      }
+      logbook.recordEvent({'said': 'again', 'key': 'b'});
+      await pumpEventQueue();
+      expect(logbook.sent.single.$2, isA<SaidOnTrajectory>());
+      expect(timers.started, isEmpty);
+      await logbook.close();
+      await running;
     });
   });
 

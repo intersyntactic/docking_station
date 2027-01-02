@@ -1014,6 +1014,66 @@ void main() {
     );
   });
 
+  group('a close of what the deck chief stopped or refused', () {
+    final closed = TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt(
+      trajectory: everyDecisionTrajectory,
+      mission: everyDecisionMission,
+      deckChiefEntry: event,
+    );
+    final (kind, body) = encodeDecision(closed);
+    final written =
+        jsonDecode(utf8.decode(body)) as Map<String, Object?>; // cast-ok: test
+
+    test('is written with the deck chief\'s entry and no event', () {
+      expect(written, {
+        'decisionFormat': 5,
+        'by': 'rules',
+        'trajectory': everyDecisionTrajectory.hex,
+        'mission': everyDecisionMission.hex,
+        'deckChiefEntry': event.hex,
+      });
+      final back = decodeDecision(kind, body);
+      expect(
+        back,
+        isA<TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt>().having(
+          (c) => c.deckChiefEntry,
+          'deckChiefEntry',
+          event,
+        ),
+      );
+    });
+
+    for (final (what, broken) in <(String, Map<String, Object?>)>[
+      ('decided by a person', {...written, 'by': 'person'}),
+      ('naming no entry', {...written, 'deckChiefEntry': 'x'}),
+      ('also naming an event', {...written, 'event': event.hex}),
+      (
+        'also an operator\'s',
+        {...written, 'operator': 'nick', 'reason': 'stuck'},
+      ),
+      ('with a mission that is no id', {...written, 'mission': 'x'}),
+    ]) {
+      test('$what is refused by both readers, and still names its '
+          'trajectory', () {
+        expect(
+          decodeDecision(
+            kind,
+            Uint8List.fromList(utf8.encode(jsonEncode(broken))),
+          ),
+          isNull,
+        );
+        expect(
+          _read(_raw(kind.name, broken)),
+          isA<UnreadableTrajectoryClose<JsonObject, JsonObject>>().having(
+            (u) => u.trajectory,
+            'trajectory',
+            everyDecisionTrajectory,
+          ),
+        );
+      });
+    }
+  });
+
   test('a verdict kind is what each approval card button says, and no '
       'other', () {
     expect(
