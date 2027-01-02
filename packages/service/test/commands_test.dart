@@ -1,6 +1,7 @@
 // The commands' answers to arguments they refuse, the kinds
 // printSubscribedKinds prints for the sources a config names, and how the
 // config's sources are read.
+import 'dart:convert' show jsonEncode;
 import 'dart:io';
 
 import 'package:is_docking_station_service/is_docking_station_service.dart';
@@ -53,6 +54,43 @@ void main() {
     });
   });
 
+  group('waitBeforeClosingStoppedTrajectoryIn', () {
+    String withWait(Object? seconds) => jsonEncode({
+      'sources': ['teams'],
+      'addressesLetIn': ['teams:c'],
+      'secondsBeforeClosingStoppedTrajectory': seconds,
+    });
+
+    test('is 30 seconds when the config has none', () {
+      expect(
+        waitBeforeClosingStoppedTrajectoryIn(
+          '{"sources": ["teams"], "addressesLetIn": ["teams:c"]}',
+        ),
+        const Duration(seconds: 30),
+      );
+    });
+
+    test('is the seconds the config says, 0 included', () {
+      for (final seconds in [0, 5, 120]) {
+        expect(
+          waitBeforeClosingStoppedTrajectoryIn(withWait(seconds)),
+          Duration(seconds: seconds),
+        );
+        expect(relayedEventSourcesIn(withWait(seconds)), hasLength(1));
+      }
+    });
+
+    test('refuses anything but a whole number of 0 or more', () {
+      for (final bad in [-1, 1.5, '30', null]) {
+        expect(
+          () => waitBeforeClosingStoppedTrajectoryIn(withWait(bad)),
+          throwsA(isA<RefusalOfOperatorFile>()),
+          reason: '$bad',
+        );
+      }
+    });
+  });
+
   group('printSubscribedKinds', () {
     test('prints each command\'s kinds, the station\'s with its config\'s '
         'sources', () async {
@@ -67,7 +105,14 @@ void main() {
       expect(lines, hasLength(4));
       expect(lines[0], startsWith('docking_station '));
       expect(lines[0].split(' '), contains('test-event'));
-      expect(lines[0].split(' '), contains('station-start'));
+      expect(
+        lines[0].split(' '),
+        containsAll([
+          'station-start',
+          'trajectory-stopped-at-unreadable-entry',
+          'refused-at-start',
+        ]),
+      );
       expect(lines[1], startsWith('close_trajectory '));
       expect(lines[2], startsWith('write_rules_version '));
     });

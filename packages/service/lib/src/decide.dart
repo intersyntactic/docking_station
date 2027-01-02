@@ -5,7 +5,8 @@ import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show missionAddress;
-import 'package:is_node_vocabulary/is_node_vocabulary.dart' show DecidedBy;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
+    show DecidedBy, TrajectoryId;
 
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
@@ -184,6 +185,30 @@ AdmissionDecision decide(
       }
       return notAdmitted();
   }
+}
+
+/// The trajectory to close before [addressed] is decided: the one open at its
+/// address, when no agent runs on it and [addressed] is a message that would
+/// start a new one in its place. Null otherwise. A message that would start
+/// none changes nothing, since once its trajectory is closed it would be
+/// dropped.
+TrajectoryId? trajectoryToCloseBefore(
+  AddressedEvent addressed,
+  DecidedSoFar decided, {
+  required TurnRule turns,
+}) {
+  if (addressed is! MessageSaid) return null;
+  final MessageSaid(:addressInExternalSystem, :key) = addressed;
+  final trajectory = decided.trajectoryOf(addressInExternalSystem);
+  if (trajectory == null ||
+      !decided.withoutAgent.containsKey(trajectory) ||
+      decided.decidedAt(addressInExternalSystem, key) != null) {
+    return null;
+  }
+  final mission = InMission(decided.missionOfTrajectory(trajectory));
+  return turns.startsTurn(addressed, SaidWouldStartTrajectory(mission))
+      ? trajectory
+      : null;
 }
 
 /// The mission [first]'s address goes in, with its trajectory makeup: the

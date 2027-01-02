@@ -2,12 +2,15 @@
 /// and sending each decision to it.
 library;
 
+import 'dart:async' show Completer, StreamIterator, Timer;
 import 'dart:convert' show jsonEncode, utf8;
 import 'dart:io' show stderr;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
+import 'package:is_deck_chief_entries/is_deck_chief_entries.dart'
+    show RefusedAtStart, TrajectoryStoppedAtUnreadableEntry;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show
         AlreadyRecorded,
@@ -25,7 +28,8 @@ import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show Kind, SenderWritableKind;
 // A relay's entry holds one translated event and never what an outsider
 // sent.
-import 'package:is_node_vocabulary/is_node_vocabulary.dart' show DecidedBy;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
+    show DecidedBy, TrajectoryId;
 import 'package:is_relayed_event_vocabulary/relayed_translation.dart';
 
 import 'decide.dart';
@@ -77,7 +81,14 @@ Set<Kind> kindsTheDockingStationReads({
   ...DockingStationEntryKind.decisions,
   DockingStationEntryKind.callSettingsChosen,
   DockingStationEntryKind.rulesVersion,
+  ..._deckChiefKinds,
   startKind,
+};
+
+/// The deck chief's entries saying no agent runs on a trajectory.
+final _deckChiefKinds = {
+  TrajectoryStoppedAtUnreadableEntry.kind,
+  RefusedAtStart.kind,
 };
 
 /// Runs the docking station until [subscribe]'s stream ends, which it never
@@ -99,6 +110,15 @@ Set<Kind> kindsTheDockingStationReads({
 /// got in is sent when it starts again, and one already in is not.
 /// [subscribe] and [send] are a `LogbookReader`'s and a `LogbookWriter`'s,
 /// or stand-ins.
+///
+/// It also reads the deck chief's entries saying no agent runs on a trajectory,
+/// and closes each such trajectory still open. One refused at start is closed
+/// at once. One stopped is closed after [waitBeforeClosingStopped], timed with
+/// [startTimer], so that its conversation can be told first, or as soon as a
+/// message comes that would start a new one in its place. Started again, it
+/// waits the whole time again. An entry of the deck chief's it can't read is
+/// noted, and its trajectory stays open until a person or an operator closes
+/// it.
 ///
 /// [note] is given one line for each rules version read, naming its entry
 /// id, and one when caught up with none, so a gate that stays shut is
@@ -137,6 +157,8 @@ Future<void> runDockingStation({
   required Set<RelayedEventSource> sources,
   required DecidesWhichAddressStartsAMission missions,
   required TurnRule turns,
+  required Duration waitBeforeClosingStopped,
+  Timer Function(Duration wait, void Function() then) startTimer = Timer.new,
   void Function(String line) note = writeLineToStderr,
 }) async {
   // Only its sources' deliveries: the sender table lets one relay write each
@@ -148,13 +170,14 @@ Future<void> runDockingStation({
   final choiceKind = DockingStationEntryKind.callSettingsChosen;
   if (RelayedEventSource.ofKind(startKind) != null ||
       DockingStationEntryKind.decisions.contains(startKind) ||
+      _deckChiefKinds.contains(startKind) ||
       startKind == rulesVersionKind ||
       startKind == choiceKind) {
     throw ArgumentError.value(
       startKind,
       'startKind',
-      'is the kind of an event, a decision, a rules version or a settings '
-          'choice',
+      'is the kind of an event, a decision, a rules version, a settings '
+          'choice or an entry of the deck chief\'s',
     );
   }
   final decided = DecidedSoFar();
@@ -163,6 +186,50 @@ Future<void> runDockingStation({
   // Each relay's entry after the start entry read but not yet decided, as
   // read, in the logbook's order.
   final waiting = <ObjectId, _EntryReadOrRefused>{};
+
+  // The wait of each stopped trajectory still open, and those whose wait is
+  // over. [waitOver] completes when one ends, and is then replaced.
+  final waits = <TrajectoryId, Timer>{};
+  final waited = <TrajectoryId>{};
+  var waitOver = Completer<void>();
+
+  // Starts the wait of each stopped trajectory that has none, and ends that
+  // of each one closed since.
+  void keepWaits() {
+    final withoutAgent = decided.withoutAgent;
+    waits.removeWhere((trajectory, timer) {
+      if (withoutAgent.containsKey(trajectory)) return false;
+      timer.cancel();
+      return true;
+    });
+    waited.removeWhere((trajectory) => !withoutAgent.containsKey(trajectory));
+    for (final MapEntry(key: trajectory, value: (deckChiefEntry: _, :why))
+        in withoutAgent.entries) {
+      switch (why) {
+        case WhyNoAgentRuns.refusedAtStart:
+          break;
+        case WhyNoAgentRuns.stoppedAtUnreadableEntry:
+          waits.putIfAbsent(
+            trajectory,
+            () => startTimer(waitBeforeClosingStopped, () {
+              waited.add(trajectory);
+              if (!waitOver.isCompleted) waitOver.complete();
+            }),
+          );
+      }
+    }
+  }
+
+  // The first trajectory no agent runs on whose close is due now.
+  TrajectoryId? closeDue() => decided.withoutAgent.entries
+      .where(
+        (e) => switch (e.value.why) {
+          WhyNoAgentRuns.refusedAtStart => true,
+          WhyNoAgentRuns.stoppedAtUnreadableEntry => waited.contains(e.key),
+        },
+      )
+      .firstOrNull
+      ?.key;
 
   // Sends [body] after the decisions' tip, [what] naming it in a stop.
   // Null when another docking station has written first: what it wrote
@@ -183,8 +250,40 @@ Future<void> runDockingStation({
     ),
   };
 
-  // Writes each owed settings choice, then decides each waiting item, in
-  // order, writing the choice an admission owes before the next item.
+  // Closes [trajectory], which no agent runs on. False when another docking
+  // station has written first.
+  Future<bool> closeWithoutAgent(
+    TrajectoryId trajectory,
+    ObjectId start,
+  ) async {
+    final (:deckChiefEntry, :why) = decided.withoutAgent[trajectory]!;
+    final close = TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt(
+      trajectory: trajectory,
+      mission: decided.missionOfTrajectory(trajectory),
+      deckChiefEntry: deckChiefEntry,
+    );
+    final (kind, body) = encodeDecision(close);
+    final entry = await sendAfterTip(
+      kind,
+      body,
+      start,
+      'the close of ${trajectory.hex}',
+    );
+    if (entry == null) return false;
+    decided.take(entry, close);
+    note(
+      '${trajectory.hex}: closed, since the deck chief '
+      '${switch (why) {
+        WhyNoAgentRuns.stoppedAtUnreadableEntry => 'stopped it',
+        WhyNoAgentRuns.refusedAtStart => 'refused it at start',
+      }}: ${deckChiefEntry.hex}',
+    );
+    return true;
+  }
+
+  // Writes each owed settings choice and each close that is due, then decides
+  // each waiting item, in order, writing the choice an admission owes, and
+  // the close a message needs first, before the next item.
   // Returns early when another docking station has written first.
   Future<void> decideWaiting(ObjectId start) async {
     while (true) {
@@ -199,8 +298,24 @@ Future<void> runDockingStation({
         decided.takeChoice(entry, choice);
         continue;
       }
+      if (closeDue() case final trajectory?) {
+        if (!await closeWithoutAgent(trajectory, start)) return;
+        continue;
+      }
       if (waiting.isEmpty) return;
       final MapEntry(key: event, value: read) = waiting.entries.first;
+      final closesFirst = switch (read) {
+        _Read(:final translation) => trajectoryToCloseBefore(
+          translation.event,
+          decided,
+          turns: turns,
+        ),
+        _Refused() => null,
+      };
+      if (closesFirst != null) {
+        if (!await closeWithoutAgent(closesFirst, start)) return;
+        continue;
+      }
       final decision = switch (read) {
         _Read(:final translation) => decide(
           event,
@@ -243,7 +358,25 @@ Future<void> runDockingStation({
     sources: sources,
     startKind: startKind,
   );
-  await for (final item in subscribe(kinds)) {
+  // Takes in the deck chief's [entry], saying no agent runs on [trajectory],
+  // which is null when the entry can't be read.
+  void takeNoAgentRuns(
+    ObjectId entry,
+    TrajectoryId? trajectory,
+    WhyNoAgentRuns why,
+  ) {
+    if (trajectory == null) {
+      note(
+        'ERROR: ${entry.hex}: the deck chief\'s entry could not be read, so '
+        'the trajectory it names is not closed',
+      );
+      return;
+    }
+    decided.takeNoAgentRuns(entry, trajectory, why);
+  }
+
+  // Takes [item] in, deciding nothing.
+  void take(Subscribed item) {
     switch (item) {
       case Entry(:final id, :final kind) when kind == rulesVersionKind:
         rulesWritten = true;
@@ -270,12 +403,25 @@ Future<void> runDockingStation({
         if (start == null) break;
         waiting[id] = _readRelayed(id, kind, item.body);
       case Entry(:final id, :final kind) when kind == startKind:
-        if (start != null) {
+        if (start case final first?) {
           throw LogbookNoRestartChanges(
-            'a second start entry ${id.hex}, after ${start.hex}',
+            'a second start entry ${id.hex}, after ${first.hex}',
           );
         }
         start = id;
+      case Entry(:final id, :final kind)
+          when kind == TrajectoryStoppedAtUnreadableEntry.kind:
+        takeNoAgentRuns(
+          id,
+          TrajectoryStoppedAtUnreadableEntry.parse(item.body)?.trajectory,
+          WhyNoAgentRuns.stoppedAtUnreadableEntry,
+        );
+      case Entry(:final id, :final kind) when kind == RefusedAtStart.kind:
+        takeNoAgentRuns(
+          id,
+          RefusedAtStart.parse(item.body)?.trajectory,
+          WhyNoAgentRuns.refusedAtStart,
+        );
       case Entry(:final id, :final kind):
         if (start == null) {
           throw LogbookNoRestartChanges(
@@ -292,9 +438,34 @@ Future<void> runDockingStation({
       case CaughtUp():
         caughtUp = true;
     }
-    if (caughtUp && start != null) {
+  }
+
+  final items = StreamIterator(subscribe(kinds));
+  Future<bool>? next;
+  try {
+    while (true) {
+      final coming = next ??= items.moveNext();
+      // Raced only while a wait is on, so a long backlog adds no listener to
+      // [waitOver] for each entry.
+      final itemCame =
+          waits.isEmpty ||
+          await Future.any([
+            coming.then((_) => true),
+            waitOver.future.then((_) => false),
+          ]);
+      if (itemCame) {
+        if (!await coming) return;
+        next = null;
+        take(items.current);
+      } else {
+        waitOver = Completer();
+      }
+      final from = start;
+      if (!caughtUp || from == null) continue;
+      keepWaits();
       if (rulesWritten) {
-        await decideWaiting(start);
+        await decideWaiting(from);
+        keepWaits();
       } else if (!saidWaitingForRules) {
         // Once, so a service that can't read or hasn't been given a rules
         // version says why it decides nothing.
@@ -305,6 +476,11 @@ Future<void> runDockingStation({
         );
       }
     }
+  } finally {
+    for (final timer in waits.values) {
+      timer.cancel();
+    }
+    await items.cancel();
   }
 }
 

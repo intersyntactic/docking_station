@@ -9,8 +9,11 @@
 /// goes on its address's trajectory, since what it judges was shown there;
 /// a join goes into the mission, on no trajectory.
 ///
-/// A rule is asked at most once per event, in the logbook's order, and what
-/// it answered is kept in the decision, never asked again on a restart. So
+/// A rule is asked about an event in the logbook's order, until the event is
+/// decided, and what it answered is kept in the decision, never asked again on
+/// a restart. The turn rule is asked twice about a message at an address whose
+/// trajectory no agent runs on: whether to close that one first, then where the
+/// message goes. So
 /// a rule can change between restarts without changing anything it already
 /// decided.
 library;
