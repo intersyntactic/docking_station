@@ -113,7 +113,8 @@ final class StartsMission extends MissionPlacement {
 /// does.
 ///
 /// Every entry says who, as `"by": <who>`, where `<who>` is `rules` or
-/// `person`. Every decision but [TrajectoryClosedByOperator] is decided at an
+/// `person`. Every decision but [TrajectoryClosedByOperator] and
+/// [TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt] is decided at an
 /// event, and is a [DecidedAtEvent].
 sealed class AdmissionDecision {
   const AdmissionDecision({required this.by});
@@ -432,6 +433,25 @@ final class TrajectoryClosedByOperator extends TrajectoryClosed {
 
   /// Why, in the operator's words.
   final String reason;
+}
+
+/// Closed because the deck chief stopped it at an event it couldn't read, or
+/// refused it at its start: no agent runs on it, so nothing said on it would
+/// be answered. [deckChiefEntry] is the deck chief's entry saying so, whose
+/// kind says which. No event caused it, so it names none, and it is decided
+/// [DecidedBy.rules].
+///
+///     {"by": "rules", "trajectory": <id>, "mission": <id>,
+///      "deckChiefEntry": <hex>}
+final class TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt
+    extends TrajectoryClosed {
+  const TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt({
+    required super.trajectory,
+    required super.mission,
+    required this.deckChiefEntry,
+  }) : super(by: DecidedBy.rules);
+
+  final ObjectId deckChiefEntry;
 }
 
 /// [event] not admitted to any mission: nothing comes of it, and nothing

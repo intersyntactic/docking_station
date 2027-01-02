@@ -141,7 +141,8 @@ final class DecidedSoFar {
             )] =
             event;
         _forget({trajectory});
-      case TrajectoryClosedByOperator(:final trajectory):
+      case TrajectoryClosedByOperator(:final trajectory) ||
+          TrajectoryClosedBecauseDeckChiefStoppedOrRefusedIt(:final trajectory):
         _forget({trajectory});
       case RelayedEventUnreadable():
         break;
