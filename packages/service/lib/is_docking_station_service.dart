@@ -25,9 +25,8 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, PlatformName, missionAddress;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
-import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
-    show ProposalCheck;
 
+import 'src/proposes_an_action.dart';
 import 'src/refusal_of_operator_file.dart';
 import 'src/rules.dart';
 
@@ -206,7 +205,8 @@ final class AddressesLetIn implements DecidesWhichAddressStartsAMission {
 ///
 /// `<makeup>` is what flight_rules' [TrajectoryMakeup.fromJson] reads. Read
 /// strictly: an unknown key at the top, a missing default, a key that isn't
-/// an address or is named twice, or a makeup that isn't one throws a
+/// an address or is named twice, a makeup that isn't one, or a given tool
+/// that proposes nothing the flight director reads, throws a
 /// [RefusalOfOperatorFile] naming the part, so a typo stops the service before
 /// any mission starts with it.
 final class TrajectoryMakeupByMissionAddress {
@@ -218,14 +218,10 @@ final class TrajectoryMakeupByMissionAddress {
   ) => readingOperatorFile(() {
     final json = operatorFileAsObject(text);
     _onlyKeys(json, const {'default', 'byMissionAddress'}, 'the makeup file');
-    // Each given tool's proposal is checked by the flight director when it
-    // is called; no published package evaluates a tool's fixed input here
-    // yet.
-    const check = ProposalCheck.none;
     // The operator wrote the whole makeup file; no sender shapes any of it.
     final defaultMakeup = TrajectoryMakeup.fromJson(
       VouchedJsonValue.notWrittenBySender(json.value('default')),
-      check: check,
+      check: proposesAnActionTheFlightDirectorReads,
       field: 'default',
     );
     final byMissionAddress = <AddressInExternalSystem, TrajectoryMakeup>{};
@@ -247,7 +243,7 @@ final class TrajectoryMakeupByMissionAddress {
       }
       byMissionAddress[address] = TrajectoryMakeup.fromJson(
         VouchedJsonValue.notWrittenBySender(makeup),
-        check: check,
+        check: proposesAnActionTheFlightDirectorReads,
         field: '$where',
       );
     }
