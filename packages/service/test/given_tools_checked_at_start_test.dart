@@ -96,7 +96,7 @@ void main() {
           isA<RefusalOfOperatorFile>().having(
             (r) => r.why,
             'why',
-            'default.givenTools[0]: not a one-action tool',
+            '`default.givenTools[0]` is not a one-action tool',
           ),
         ),
         reason: '$steps',

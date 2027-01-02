@@ -222,7 +222,6 @@ final class TrajectoryMakeupByMissionAddress {
     final defaultMakeup = TrajectoryMakeup.fromJson(
       VouchedJsonValue.notWrittenBySender(json.value('default')),
       check: proposesAnActionTheFlightDirectorReads,
-      field: 'default',
     );
     final byMissionAddress = <AddressInExternalSystem, TrajectoryMakeup>{};
     for (final (:where, :key, value: makeup)
@@ -244,7 +243,6 @@ final class TrajectoryMakeupByMissionAddress {
       byMissionAddress[address] = TrajectoryMakeup.fromJson(
         VouchedJsonValue.notWrittenBySender(makeup),
         check: proposesAnActionTheFlightDirectorReads,
-        field: '$where',
       );
     }
     return TrajectoryMakeupByMissionAddress._(

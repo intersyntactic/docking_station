@@ -67,15 +67,19 @@ const _allowedConversationVocabularyFiles = {
 /// is_logbook_vocabulary's files, each named so that one added later is read
 /// before the flight director reaches it. They parse entry kinds, user ids,
 /// which kinds each user may send, the heads of attached, decision and take
-/// bodies, and the logbook's answers to a write. The rest of a body is passed
-/// on as unread bytes.
+/// bodies, which trajectory an admission is to, the agent's own text on its
+/// way to a driver, and the logbook's answers to a write. None decodes what
+/// people said: the rest of a body is passed on as unread bytes, or its other
+/// fields are never read.
 const _allowedLogbookVocabularyFiles = {
   'is_logbook_vocabulary.dart',
+  'admission_trajectory.dart',
   'attached_body.dart',
   'body_lines.dart',
   'dispatch.dart',
   'kind.dart',
   'kinds_each_user_may_send.dart',
+  'live_text.dart',
   'take_body.dart',
   'user_id.dart',
   'write_answer.dart',

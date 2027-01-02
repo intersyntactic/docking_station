@@ -25,6 +25,9 @@ RulesTable _table(String model) => RulesTable.fromJson(
       'postShapes': <String, Object?>{},
       'rules': <Object?>[],
       'askWhetherToGoOn': 'That took {rounds} rounds. Shall I go on?',
+      'refusalNotices': <Object?>[],
+      'noticeLimits': <Object?>[],
+      'replyLengths': <Object?>[],
     }),
   ),
 );
